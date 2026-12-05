@@ -489,17 +489,19 @@ function tasksOf(x) {
   notes[x.path].text.split('\n').forEach((l, i) => {
     const m = TASK.exec(l); if (!m) return;
     const rest = m[3], due = (/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(rest) || [])[1] || '', doneAt = (/✅\s*(\d{4}-\d{2}-\d{2})/u.exec(rest) || [])[1] || '';
+    const start = (/🛫\s*(\d{4}-\d{2}-\d{2})/u.exec(rest) || [])[1] || '';
     const rem = (/⏰\s*(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2})/u.exec(rest) || [])[1] || '';
     const text = rest.replace(/⏰\s*\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/gu, '').replace(/[📅✅⏳🛫]\s*\d{4}-\d{2}-\d{2}/gu, '').replace(/🆔\s*[\w-]+/gu, '').replace(/\s+/g, ' ').trim();
     const id = (/🆔\s*([\w-]+)/u.exec(rest) || [])[1] || '';
-    if (text) out.push({ path: x.path, line: i, raw: l, done: m[2] !== ' ', text, due, doneAt, note: x, id, rem });
+    if (text) out.push({ path: x.path, line: i, raw: l, done: m[2] !== ' ', text, due, doneAt, note: x, id, rem, start });
   });
   return out;
 }
 function buildIndex() {
   const idx = Object.keys(notes).filter(isNotePath).map(info);
   return {
-    idx, tasks: idx.filter(x => x.kind !== 'archive').flatMap(tasksOf),
+    idx, // 🛫 date de début : la tâche reste cachée des listes jusqu'à ce jour-là
+    tasks: idx.filter(x => x.kind !== 'archive').flatMap(tasksOf).filter(t => !(t.start > today())),
     box: idx.filter(x => x.kind === 'boite').sort((a, b) => b.stamp - a.stamp),
     projs: idx.filter(x => x.kind === 'projet'), doms: idx.filter(x => x.kind === 'domaine'),
     asks: idx.filter(x => x.ask).sort((a, b) => (a.fm.demande || '').localeCompare(b.fm.demande || '')),
@@ -830,7 +832,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.15.1</p>
+      <p class="foot">Cerveau · v2.16.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
