@@ -832,7 +832,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.16.0</p>
+      <p class="foot">Cerveau · v2.16.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -934,7 +934,7 @@ function vToday(I, lateAll) {
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
   if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`) + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
   h += lbl('Projets en cours', projs.length ? 'Tous' : '', 'projets') + (projs.length ? `<div class="list">${projs.slice(0, 3).map(projRow).join('')}</div>` : `<div class="list"><p class="empty">Aucun projet en cours.</p></div><div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button></div>`);
-  h += `<div class="duo"><button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button><button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>`;
+  h += `<div class="duo">${sphere ? '' : `<button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button>`}<button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>`;
   return h;
 }
 
@@ -988,9 +988,9 @@ function oldProjects() {
 /* ---------- Notes (PARA) ---------- */
 // Ce que montre l'écran Notes : notes à garder, journal et archives (les compteurs comptent exactement ça)
 function notesOf(I) {
-  const all = I.idx.filter(x => inS(x) && (x.kind === 'ressource' || x.kind === 'autre')).sort((a, b) => b.stamp - a.stamp);
+  const all = I.idx.filter(x => inS(x) && (x.kind === 'ressource' || x.kind === 'autre' || (x.kind === 'domaine' && !SPHERES.some(s => s.id === x.title)))).sort((a, b) => b.stamp - a.stamp);
   const keep = all.filter(x => !isTip(x)), T = all.filter(isTip);
-  const J = I.idx.filter(x => x.kind === 'journal').sort((a, b) => b.title.localeCompare(a.title));
+  const J = sphere ? [] : I.idx.filter(x => x.kind === 'journal').sort((a, b) => b.title.localeCompare(a.title));
   const A = I.idx.filter(x => x.kind === 'archive' && inS(x)).sort((a, b) => b.stamp - a.stamp);
   return { keep, T, J, A, n: all.length + J.length + A.length };
 }
