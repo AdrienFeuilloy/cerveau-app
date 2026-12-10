@@ -810,6 +810,9 @@ const ring = () => `<svg class="mr" viewBox="0 0 20 20" aria-hidden="true"><circ
 const hudm = (left, right = '', cls = '') => `<div class="hudm brk ${cls}" aria-hidden="true">${ring()}<span>${left}</span>${right ? `<span class="rt">${right}</span>` : ''}</div>`;
 const askRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl ask">◆</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(plain(x.fm.consigne || '') || excerpt(x) || 'Consigne dans la note')}</span></span><span class="r">${x.fm.demande ? frDate(x.fm.demande, { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 const GROUPES = [['Inspiration', 'Images, références, idées qui donnent envie'], ['Technique', 'Comment faire : réglages, outils, méthodes'], ['Planning', 'Organisation, routines, calendriers'], ['Modèles', 'Gabarits à recopier'], ['Astuces', 'Trucs courts, avec un tag (bouton 💡 d’une note)']];
+const groupesRessources = () => { const have = [...new Set(buildIndex().idx.filter(y => y.kind === 'ressource' && y.sub).map(y => y.sub))].sort((a, b) => a.localeCompare(b, 'fr')); return [...have, ...GROUPES.map(g => g[0]).filter(g => !have.some(h => norm(h) === norm(g)))]; };
+const groupChips = id => `<div class="chips" id="${id}">${['', ...groupesRessources()].map(g => `<button type="button" class="chip ${g ? '' : 'on'}" data-v="${esc(g)}">${esc(g || 'Sans groupe')}</button>`).join('')}</div>`;
+const groupDir = g => dirOf('ressource') + (g ? '/' + g.split(' / ').join('/') : '');
 const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' › ');
 const noteRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc([locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
@@ -834,7 +837,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.18.0</p>
+      <p class="foot">Cerveau · v2.19.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1398,8 +1401,15 @@ function classify(path, chain = false) {
       deleteNote(path); relink(x.title, titleOf(np));
       return done('Nouveau projet créé', np);
     }
+    if (d === 'ressource') { // la note va dans un groupe (sous-dossier de Ressources), ou à la racine
+      more.innerHTML = `<div style="margin-top:14px"><span class="sub">Groupe</span>${groupChips('cG')}<button class="btn block" id="cRg" style="margin-top:12px">Ranger la note</button></div>`;
+      const getG = chipGroup(pan, 'cG');
+      $('#cRg', pan).onclick = () => { const g = getG(); saveNote(path, withDom()); moveNote(path, uniquePath(groupDir(g), title())); done(g ? `Rangé dans Ressources › ${g}` : 'Rangé dans les ressources'); };
+      setTimeout(() => more.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
+      return;
+    }
     saveNote(path, withDom()); moveNote(path, uniquePath(dirOf(d), title()));
-    done(d === 'ressource' ? 'Rangé dans les ressources' : 'Archivé');
+    done('Archivé');
   });
   $('#cDel', pan).onclick = () => { if (!confirm(`Supprimer « ${x.title} » ?`)) return; deleteNote(path); done('Supprimé'); };
   if (chain) $('#cSkip', pan).onclick = () => { const L = buildIndex().box, i = L.findIndex(b => b.path === path), nb = L[(i + 1) % L.length]; if (nb && nb.path !== path) classify(nb.path, true); else closeLayer(); };
@@ -1660,7 +1670,7 @@ function moveSheet(path) {
   const pan = layer('Déplacer', `<p class="hint" style="margin-top:0">« ${esc(x.title)} »</p>
     <span class="sub">Ranger dans</span><div class="chips" id="mK">${KINDS.filter(k => k.id !== 'journal').map(k => `<button type="button" class="chip ${k.id === x.kind ? 'on' : ''}" data-v="${k.id}">${k.label}</button>`).join('')}</div>
     <span class="sub" style="margin-top:10px">Domaine</span>${domChips('mS', x.dom)}
-    <div class="fld" style="margin-top:12px"><label for="mSub">Sous-dossier (facultatif)</label><input id="mSub" value="${esc(x.sub.replace(/ \/ /g, '/'))}" placeholder="Ex. Recettes, Clients/2026…"></div>
+    <div class="fld" style="margin-top:12px"><label for="mSub">Sous-dossier (facultatif)</label><input id="mSub" list="mSubL" value="${esc(x.sub.replace(/ \/ /g, '/'))}" placeholder="Ex. Recettes, Clients/2026…"><datalist id="mSubL">${groupesRessources().map(g => `<option value="${esc(g.replace(/ \/ /g, '/'))}">`).join('')}</datalist></div>
     <button class="btn block" id="mOk">Déplacer</button>`);
   const getK = chipGroup(pan, 'mK'), getS = chipGroup(pan, 'mS');
   $('#mOk', pan).onclick = () => {
