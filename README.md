@@ -56,6 +56,8 @@ demande: 2026-11-20
 
 Traitement : la réponse est ajoutée sous `## Réponse de l'assistant`, puis l'en-tête passe à `assistant: fait` avec `traite: AAAA-MM-JJ`. Les notes à traiter apparaissent dans « Aujourd'hui » et dans le compteur du bloc d'état.
 
+Bouton **Lancer Claude** (écran « Aujourd'hui », section « Pour l'assistant ») ou bouton **Traiter** d'une notification : l'appli écrit `JSON_LANCER.json` dans le dépôt privé, ce qui déclenche le traitement de toutes les notes « à traiter » d'un coup.
+
 ## Discuter avec l'IA
 
 Bouton 💬 en haut (ou « Discuter avec l'IA » sur ordinateur) : une discussion avec Claude, en direct. Sans clé saisie, tous les boutons du chat sont masqués : il reste 🛠️ et « ◆ Confier à l'assistant ».
