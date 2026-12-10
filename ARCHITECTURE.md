@@ -23,3 +23,4 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - **Chat**, **vue réseau** (`openNet`), **réglages** (`settings`).
 - **Clics** : un écouteur global gère `data-go`, `data-open`, `data-act`, `data-newin`.
 - **Modèles** : une note du groupe `Modèles` affiche le bouton « Utiliser ce modèle » (`#nTpl` dans `openNote`) qui en copie le texte dans une nouvelle note de la Boîte.
+- **Capturer** : `capture()`, champ de recherche « Ranger dans » alimenté par `captureTargets()` (Boîte, domaines, projets, groupes de Ressources, notes). Le choix est `dest` (`boite`, `note` ou `group`).
