@@ -809,7 +809,9 @@ const z3 = n => String(n).padStart(3, '0');
 const ring = () => `<svg class="mr" viewBox="0 0 20 20" aria-hidden="true"><circle class="a" cx="10" cy="10" r="8.5"/><circle class="b" cx="10" cy="10" r="5"/><circle class="d" cx="10" cy="10" r="1.6"/></svg>`;
 const hudm = (left, right = '', cls = '') => `<div class="hudm brk ${cls}" aria-hidden="true">${ring()}<span>${left}</span>${right ? `<span class="rt">${right}</span>` : ''}</div>`;
 const askRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl ask">◆</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(plain(x.fm.consigne || '') || excerpt(x) || 'Consigne dans la note')}</span></span><span class="r">${x.fm.demande ? frDate(x.fm.demande, { day: 'numeric', month: 'short' }) : ''}</span></button>`;
-const noteRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(excerpt(x) || x.sub || KIND(x.kind)?.label || '')}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
+const GROUPES = [['Inspiration', 'Images, références, idées qui donnent envie'], ['Technique', 'Comment faire : réglages, outils, méthodes'], ['Planning', 'Organisation, routines, calendriers'], ['Modèles', 'Gabarits à recopier'], ['Astuces', 'Trucs courts, avec un tag (bouton 💡 d’une note)']];
+const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' › ');
+const noteRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc([locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
 function shell() {
   document.body.innerHTML = `<div class="app">
@@ -832,7 +834,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.16.1</p>
+      <p class="foot">Cerveau · v2.17.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -999,17 +1001,25 @@ function vNotes(I) {
   let h = domsHTML() + hudm(`Carnet ▸ <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map(noteRow).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
   h += `<p class="hint notes-hint">Ce que tu veux <b>garder</b> : idées, recettes, liens, infos. Ce qui est à <b>faire</b> vit dans « À faire ».</p>`;
-  h += `<div class="list">${keep.length ? keep.map(noteRow).join('') : `<p class="empty">${sphere ? 'Aucune note ici.' : 'Aucune note pour l’instant.'}</p>`}</div>`;
+  const loose = keep.filter(x => !x.sub), subs = [...new Set(keep.filter(x => x.sub).map(x => x.sub))].sort((a, b) => a.localeCompare(b, 'fr'));
+  h += `<div class="list">${loose.length ? loose.map(noteRow).join('') : keep.length ? '' : `<p class="empty">${sphere ? 'Aucune note ici.' : 'Aucune note pour l’instant.'}</p>`}</div>`;
+  h += subs.map(g => lbl(g) + `<div class="list">${keep.filter(x => x.sub === g).map(noteRow).join('')}</div>`).join('');
+  const free = GROUPES.filter(([g]) => !subs.some(s => norm(s) === norm(g)) && !(g === 'Astuces' && T.length));
+  const ph = free.length ? `<details class="para" data-k="groupes" ${UI.open?.groupes !== false ? 'open' : ''}><summary><span class="n">＋</span><b>Groupes vides à remplir</b><span class="c">${free.length}</span></summary><p class="hint">Un groupe est un dossier de Ressources. Touche-en un pour y écrire ta première note : le groupe apparaît alors tout seul ci-dessus.</p><div class="list">${free.map(([g, d]) => `<button class="row ph" data-newin="${esc(g)}"><span class="gl">＋</span><span class="m"><span class="t">${esc(g)}</span><span class="s">${esc(d)}</span></span><span class="r">vide</span></button>`).join('')}</div></details>` : '';
   UI.open ||= {};
   const fold = (k, label, X) => X.length ? `<details class="para" data-k="${k}" ${UI.open[k] ? 'open' : ''}><summary><span class="n">${k === 'journal' ? 'J' : '4'}</span><b>${label}</b><span class="c">${X.length}</span></summary><div class="list">${X.map(noteRow).join('')}</div></details>` : '';
   const tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length);
   const tipsHTML = T.length ? `<details class="para" data-k="astuce" ${UI.open.astuce ? 'open' : ''}><summary><span class="n">${ico('bulb', 16)}</span><b>Trucs et astuces</b><span class="c">${T.length}</span></summary>${tags.map(t => lbl('#' + t) + `<div class="list">${T.filter(x => tagsOf(x).includes(t)).map(noteRow).join('')}</div>`).join('')}${none.length ? (tags.length ? lbl('Sans tag') : '') + `<div class="list">${none.map(noteRow).join('')}</div>` : ''}</details>` : '';
-  h += `<div style="margin-top:18px">${tipsHTML}${fold('journal', 'Journal', J)}${fold('archive', 'Archives', A)}</div>`;
+  h += `<div style="margin-top:18px">${ph}${tipsHTML}${fold('journal', 'Journal', J)}${fold('archive', 'Archives', A)}</div>`;
   return h + `<div class="btns"><button class="btn line" data-act="newnote">＋ Nouvelle note</button></div>`;
 }
 function hits(q) {
-  const k = norm(q);
-  return buildIndex().idx.map(x => ({ x, t: norm(x.title).includes(k) ? 2 : norm(notes[x.path].text).includes(k) ? 1 : 0 })).filter(r => r.t).sort((a, b) => b.t - a.t || b.x.stamp - a.x.stamp).map(r => r.x).slice(0, 40);
+  const W = norm(q).split(/\s+/).filter(Boolean); if (!W.length) return [];
+  return buildIndex().idx.map(x => {
+    const ti = norm(x.title), wh = norm(locOf(x) + ' ' + tagsOf(x).join(' ')), tx = norm(notes[x.path].text);
+    if (!W.every(w => ti.includes(w) || wh.includes(w) || tx.includes(w))) return { x, t: 0 };
+    return { x, t: W.every(w => ti.includes(w)) ? 3 : W.every(w => ti.includes(w) || wh.includes(w)) ? 2 : 1 };
+  }).filter(r => r.t).sort((a, b) => b.t - a.t || b.x.stamp - a.x.stamp).map(r => r.x).slice(0, 40);
 }
 
 function bindView() {
@@ -1234,6 +1244,7 @@ document.addEventListener('click', e => {
   const ac = e.target.closest('[data-act]'); if (ac) { const f = ACTS[ac.dataset.act]; if (f) { e.preventDefault(); return f(); } }
   const cv = e.target.closest('[data-cal]'); if (cv) return analyseEvent(cv.dataset.cal);
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return g.dataset.go === 'newdom' ? editNote(null, { kind: 'domaine', fm: { type: 'domaine' } }) : g.dataset.go === 'calkey' ? settings('cal') : go(g.dataset.go); }
+  const ni = e.target.closest('[data-newin]'); if (ni) return editNote(null, { kind: 'ressource', sub: ni.dataset.newin, fm: { domaine: sphere || undefined } });
   const cl = e.target.closest('[data-classify]'); if (cl) return classify(cl.dataset.classify, false);
   const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openNote(op.dataset.open); }
 });
@@ -1684,7 +1695,7 @@ function editNote(path, preset = {}) {
     if (!isNew) fm.modifie = today();
     const text = build(fm, ta.value.replace(/\s+$/, '') + '\n', x.order);
     saved = true;
-    if (isNew) return createNote(uniquePath(dirOf(kind), title), text);
+    if (isNew) return createNote(uniquePath(dirOf(kind) + (preset.sub ? '/' + preset.sub : ''), title), text);
     let p = path;
     if (title !== x.title) p = moveNote(path, uniquePath(folderOf(path), title, path));
     return saveNote(p, text);
@@ -1763,7 +1774,7 @@ function search() {
     let h = named.map(noteRow).join('') + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
     if (k && !named.some(x => norm(x.title) === k)) { acts.push(() => editNote(null, { title: v })); h += row(acts.length - 1, 'plus', `Créer « ${v} »`, 'Nouvelle note'); }
     // Entrée : 1re note au titre proche, sinon commande, sinon création
-    out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm('Dans le texte', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(noteRow).join('')}</div>` : '');
+    out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm('Aussi trouvé', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(noteRow).join('')}</div>` : '');
   };
   out.onclick = e => { const b = e.target.closest('[data-qa]'); if (b) { e.preventDefault(); e.stopPropagation(); acts[+b.dataset.qa]?.(); } };
   q.oninput = draw; draw(); setTimeout(() => q.focus(), 120);
