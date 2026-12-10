@@ -63,7 +63,7 @@ Bouton **Lancer Claude** (écran « Aujourd'hui », section « Pour l'assistant 
 Dans une note, **appui long** (ou clic droit sur ordinateur) sur un titre ou un bloc :
 - sur un **titre**, toute la section est prise, jusqu'au titre suivant de même niveau ou plus haut ;
 - **Une tâche** : ajoutée dans « Tâches » ; si le bloc a plusieurs lignes, son contenu va dans une note liée ;
-- **Une note liée** : le bloc devient une note de Ressources (groupe au choix), un lien `[[…]]` reste à sa place ;
+- **Une note liée** : le bloc devient une note de Ressources (groupe au choix), un lien `[[…]]` est ajouté dans la section « Notes » du projet, comme une tâche va dans « Tâches » ;
 - **Déplacer vers…** : vers un projet, un domaine, une note ou un groupe, avec recherche ; rien ne reste à la place.
 
 Un bouton « Annuler » reste affiché 8 secondes.
