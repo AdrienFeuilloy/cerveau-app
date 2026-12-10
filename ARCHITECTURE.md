@@ -1,0 +1,24 @@
+# Architecture du code
+
+Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichier, sans bibliothèque ni script extérieur).
+
+## Fichiers
+- `index.html` : coquille minimale. `style.css` : styles. `sw.js` : cache hors ligne. `manifest.webmanifest` : installation.
+- Les notes ne sont pas ici : ce sont des fichiers Markdown d'un dépôt privé (voir `README.md`).
+
+## Publier une version
+- Changer le numéro dans le pied du menu (`Cerveau · vX`, dans `app.js`) **et** `CACHE` dans `sw.js`.
+- Tests : `node --test tests/*.test.mjs`.
+
+## Repères dans `app.js` (à chercher avec grep)
+- **Outils** : `$`, `$$`, `esc`, `norm` (texte sans accents ni majuscules). Stockage local préfixé `sc.`.
+- **Organisation PARA** : `KINDS` (boîte, projet, domaine, ressource, archive, journal, fil), `SPHERES` (Perso, Salarié, PhantStudio), `dirOf`, `uniquePath`, `subOf` (sous-dossier), `TIPS` (`3-Ressources/Astuces`).
+- **Index des notes** : `buildIndex()` renvoie `idx` (chaque note : `path`, `title`, `kind`, `sub`, `fm`, `body`, `dom`), `projs`, `doms`. `info(path)`, `backlinks(x)` (« Mentionnée dans »).
+- **Listes** : `noteRow` (une ligne), `locOf(x)` (domaine › dossier › sous-dossier).
+- **Recherche** : `hits(q)` (tous les mots, dans le titre, l'emplacement, les tags et le texte), `search()` (écran « Aller à », touche `/`), champ `#nq` de l'écran Notes.
+- **Écran Notes** : `vNotes`, `notesOf`, `GROUPES` (groupes vides proposés ; le bouton `data-newin` ouvre `editNote` dans ce dossier).
+- **Note** : `openNote` (lecture), `editNote` (création et édition, `preset.sub` = sous-dossier), `bindTaskForm` (note → tâche, avec lien `[[ ]]` si on garde la note), `classify` (tri de la Boîte), `moveNote`.
+- **Tâches** : `tasksOf`, format `- [ ] texte 📅 AAAA-MM-JJ`, `appendTo`.
+- **Assistant** : en-tête de note `assistant: à traiter | fait`, `consigne`, `demande`, `traite`.
+- **Chat**, **vue réseau** (`openNet`), **réglages** (`settings`).
+- **Clics** : un écouteur global gère `data-go`, `data-open`, `data-act`, `data-newin`.
