@@ -845,7 +845,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.22.1</p>
+      <p class="foot">Cerveau · v2.22.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1739,22 +1739,22 @@ function blockSheet(path, el) {
   if (hm) { let j = s + 1; while (j < L.length && !((H.exec(L[j]) || [])[1]?.length <= hm[1].length)) j++; e = j - 1; } // une section va jusqu'au titre suivant de même niveau ou plus haut
   while (e > s && !L[e].trim()) e--;
   const chunk = L.slice(s, e + 1), content = hm ? L.slice(s + 1, e + 1) : chunk, bodyTxt = content.join('\n').trim();
-  const multi = content.filter(l => l.trim()).length > 1, base = cleanTitle(plain(hm ? hm[2] : firstLine(bodyTxt))).slice(0, 50) || 'Bloc';
+  const multi = content.filter(l => l.trim()).length > 1, base = cleanTitle(plain(hm ? hm[2] : firstLine(bodyTxt)).replace(/📷/g, '')).slice(0, 50) || (/!\[/.test(bodyTxt) ? 'Image' : 'Bloc');
   const snap = { [path]: notes[path].text };
   const stripped = (repl = []) => { const out = [...L.slice(0, s), ...repl, ...L.slice(e + 1)]; if (!repl.length && !out[s - 1]?.trim() && !out[s]?.trim()) out.splice(s, 1); return out; };
-  const write = (lines, task) => { const t = build(x.fm, lines.join('\n').replace(/\s+$/, '') + '\n', x.order); saveNote(path, task ? insertUnder(t, 'Tâches', task) : t); };
+  const write = (lines, extra, under = 'Tâches') => { const t = build(x.fm, lines.join('\n').replace(/\s+$/, '') + '\n', x.order); saveNote(path, extra ? insertUnder(t, under, extra) : t); };
   const done = (msg, created = []) => { created.forEach(p => { snap[p] = null; }); render(); openNote(path); undoToast(msg, () => restoreNotes(snap, path)); };
   const newNote = (title, g) => createNote(uniquePath(groupDir(g), cleanTitle(title) || base), build({ cree: today(), domaine: x.dom || undefined }, bodyTxt + '\n'));
   const pan = layer(hm ? `Section « ${base} »` : 'Ce bloc', `${hudm(hm ? 'Section prise' : 'Bloc pris', `<b>${z3(chunk.filter(l => l.trim()).length)}</b> ligne${chunk.filter(l => l.trim()).length > 1 ? 's' : ''}`)}<div class="doc" style="font-size:14px;max-height:30dvh;overflow:auto;border-left:2px solid var(--line);padding-left:12px;margin:6px 0 14px">${md(chunk.join('\n'))}</div>
-    <div class="dest d3"><button type="button" data-b="task"><b>Une tâche</b><small>Dans « Tâches »</small></button><button type="button" data-b="note"><b>Une note liée</b><small>Un lien reste ici</small></button><button type="button" data-b="move"><b>Déplacer vers…</b><small>Rien ne reste</small></button></div><div id="bMore"></div>`);
+    <div class="dest d3"><button type="button" data-b="task"><b>Une tâche</b><small>Dans « Tâches »</small></button><button type="button" data-b="note"><b>Une note liée</b><small>Liée dans « Notes »</small></button><button type="button" data-b="move"><b>Déplacer vers…</b><small>Rien ne reste</small></button></div><div id="bMore"></div>`);
   const more = $('#bMore', pan), mark = b => $$('[data-b]', pan).forEach(y => y.classList.toggle('on', y === b));
   const nameStep = taskMode => {
     more.innerHTML = `<div style="margin-top:14px"><div class="fld"><label for="bN">Nom de la note</label><input id="bN" value="${esc(base + ' — ' + x.title)}"></div><span class="sub">Groupe</span>${groupChips('bG')}<button class="btn block" id="bOk" style="margin-top:12px">Créer la note</button></div>`;
     const getG = chipGroup(pan, 'bG');
     $('#bOk', pan).onclick = () => {
       const np = newNote($('#bN', pan).value, getG()), link = `[[${titleOf(np)}]]`;
-      if (taskMode) write(stripped(), `- [ ] ${base} — ${link}`); else write(stripped([link]));
-      done(taskMode ? 'Tâche et note créées' : 'Note créée, lien laissé ici', [np]);
+      if (taskMode) write(stripped(), `- [ ] ${base} — ${link}`); else write(stripped(), `- ${link}`, 'Notes'); // le lien va dans la section « Notes » du projet, comme une tâche va dans « Tâches »
+      done(taskMode ? 'Tâche et note créées' : 'Note créée, liée dans « Notes »', [np]);
     };
   };
   $('[data-b=task]', pan).onclick = ev => {
