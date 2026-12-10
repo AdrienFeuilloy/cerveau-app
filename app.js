@@ -567,22 +567,22 @@ function inline(s) {
   return back(t);
 }
 function md(src, offset = 0) {
-  const L = src.split('\n'); let h = '', para = [], list = null, inQ = false;
-  const fP = () => { if (para.length) { h += `<p>${para.map(inline).join('<br>')}</p>`; para = []; } };
+  const L = src.split('\n'); let h = '', para = [], list = null, inQ = false, p0 = 0, p1 = 0;
+  const fP = () => { if (para.length) { h += `<p data-ln="${p0}-${p1}">${para.map(inline).join('<br>')}</p>`; para = []; } };
   const fL = () => { if (list) { h += `</${list}>`; list = null; } };
   const oL = t => { if (list !== t) { fL(); h += `<${t}>`; list = t; } };
   for (let i = 0; i < L.length; i++) {
     const l = L[i]; let m;
-    if (/^\s*```/.test(l)) { fP(); fL(); const c = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) c.push(L[i++]); h += `<pre><code>${esc(c.join('\n'))}</code></pre>`; continue; }
+    if (/^\s*```/.test(l)) { fP(); fL(); const c = [], c0 = i; i++; while (i < L.length && !/^\s*```/.test(L[i])) c.push(L[i++]); h += `<pre data-ln="${c0}-${Math.min(i, L.length - 1)}"><code>${esc(c.join('\n'))}</code></pre>`; continue; }
     if ((m = QQ.exec(l))) { fP(); fL(); const a = ANS.exec(L[i + 1] || ''); h += qzHTML(m, a ? a[1] : null, offset + i); inQ = true; if (a) i++; if (!QQ.test(L[i + 1] || '')) { h += qzEnd(); inQ = false; } continue; }
     if ((m = TASK.exec(l))) { fP(); fL(); const done = m[2] !== ' ', ind = Math.min(4, Math.floor(m[1].replace(/\t/g, '  ').length / 2)), id = (/🆔\s*([\w-]+)/u.exec(m[3]) || [])[1], n = id ? threadCount(id) : 0; h += `<div class="task ${done ? 'done' : ''}" style="margin-left:${ind * 22}px"><button class="ck" data-tl="${offset + i}" aria-label="${done ? 'Rouvrir' : 'Cocher'}"></button><span class="tx" data-thr="${offset + i}">${inline(m[3]) || '&nbsp;'}${m[3].trim() ? `<span class="thb${n ? ' on' : ''}">${n ? `🧵 ${n}` : '🧵'}</span>` : ''}</span></div>`; continue; }
-    if ((m = /^(#{1,6})\s+(.*)$/.exec(l))) { fP(); fL(); const n = Math.min(5, m[1].length + 2); h += `<h${n}>${inline(m[2])}</h${n}>`; continue; }
-    if ((m = /^\s*[-*+]\s+(.*)$/.exec(l))) { fP(); oL('ul'); h += `<li>${inline(m[1])}</li>`; continue; }
-    if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) { fP(); oL('ol'); h += `<li>${inline(m[1])}</li>`; continue; }
-    if ((m = /^>\s?(.*)$/.exec(l))) { fP(); fL(); h += `<blockquote>${inline(m[1])}</blockquote>`; continue; }
+    if ((m = /^(#{1,6})\s+(.*)$/.exec(l))) { fP(); fL(); const n = Math.min(5, m[1].length + 2); h += `<h${n} data-ln="${i}-${i}" data-lv="${m[1].length}">${inline(m[2])}</h${n}>`; continue; }
+    if ((m = /^\s*[-*+]\s+(.*)$/.exec(l))) { fP(); oL('ul'); h += `<li data-ln="${i}-${i}">${inline(m[1])}</li>`; continue; }
+    if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) { fP(); oL('ol'); h += `<li data-ln="${i}-${i}">${inline(m[1])}</li>`; continue; }
+    if ((m = /^>\s?(.*)$/.exec(l))) { fP(); fL(); h += `<blockquote data-ln="${i}-${i}">${inline(m[1])}</blockquote>`; continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { fP(); fL(); h += '<hr>'; continue; }
     if (!l.trim()) { fP(); fL(); continue; }
-    fL(); para.push(l);
+    fL(); if (!para.length) p0 = i; p1 = i; para.push(l);
   }
   fP(); fL(); return h;
 }
@@ -621,6 +621,14 @@ function toast(msg) {
   if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
   toastEl.textContent = msg; toastEl.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2800);
+}
+
+function undoToast(msg, undo) {
+  toast(msg); clearTimeout(toastT);
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Annuler', className: 'undo' });
+  b.onclick = () => { toastEl.classList.remove('show', 'undoable'); undo(); };
+  toastEl.append(' ', b); toastEl.classList.add('undoable');
+  toastT = setTimeout(() => toastEl.classList.remove('show', 'undoable'), 8000);
 }
 
 /* ==========================================================
@@ -837,7 +845,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.21.0</p>
+      <p class="foot">Cerveau · v2.22.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1511,6 +1519,10 @@ function openNote(path) {
   on('#nEnd', () => { setFm(path, { statut: 'terminé', fini: today() }); const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); vibrate(); toast('Bravo ! Projet rangé dans les archives'); render(); openNote(np); });
   on('#nTip', () => tipSheet(path));
   on('#nArc', () => { const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); toast('Archivé'); render(); openNote(np); });
+  $('#nMd', pan).addEventListener('contextmenu', ev => { // appui long (téléphone) ou clic droit (ordinateur)
+    const el = ev.target.closest('[data-ln]'); if (!el || ev.target.closest('.task, .qz')) return;
+    ev.preventDefault(); blockSheet(path, el);
+  });
   on('#nTpl', () => editNote(null, { kind: 'boite', title: '', body: x.body, fm: x.dom ? { domaine: x.dom } : {} })); // copie du modèle dans la Boîte, à compléter
   on('#nUn', () => { const k = x.fm.type === 'projet' ? 'projet' : x.fm.type === 'domaine' ? 'domaine' : 'ressource'; if (k === 'projet') setFm(path, { statut: 'actif', fini: undefined }); const np = moveNote(path, uniquePath(dirOf(k), x.title)); toast('Sorti des archives'); render(); openNote(np); });
   on('#nDel', () => { if (!confirm(`Supprimer « ${x.title} » ? (l'historique GitHub en garde une copie)`)) return; deleteNote(path); closeLayer(() => render()); render(); toast('Supprimée'); });
@@ -1702,6 +1714,60 @@ function moveSheet(path) {
     setFm(path, patch);
     const dir = dirOf(k) + (sub ? '/' + sub : ''), np = folderOf(path) === dir ? path : moveNote(path, uniquePath(dir, x.title));
     toast('Déplacée'); render(); openNote(np);
+  };
+}
+
+/* ---------- Appui long sur un titre ou un bloc : tâche, note liée ou déplacement, sans copier-coller ---------- */
+function restoreNotes(snap, path) { // annulation : null = note créée par l'action, texte = état d'avant
+  for (const [p, t] of Object.entries(snap)) { if (t === null) { if (notes[p]) deleteNote(p); } else if (notes[p]) saveNote(p, t); else createNote(p, t); }
+  render(); toast('Annulé'); if ($('#nMd') && notes[path]) openNote(path);
+}
+function targetPicker(pan, box, TG, onPick) {
+  box.innerHTML = `<label class="search" style="margin-top:12px">${ico('search')}<input id="tpQ" placeholder="Chercher un projet, un domaine, un groupe, une note…" autocomplete="off"></label><div class="list" id="tpR"></div>`;
+  let shown = [];
+  const draw = () => {
+    const q = norm($('#tpQ', pan).value).split(/\s+/).filter(Boolean);
+    shown = (q.length ? TG.filter(t => q.every(w => norm(t.label + ' ' + t.sub).includes(w))) : TG).slice(0, 10);
+    $('#tpR', pan).innerHTML = shown.map((t, i) => `<button type="button" class="row" data-pk="${i}"><span class="gl">${t.k === 'group' ? ico('tag', 16) : (dot(t.x?.dom) || ico('task', 16))}</span><span class="m"><span class="t">${esc(t.label)}</span><span class="s">${esc(t.sub)}</span></span></button>`).join('') || '<p class="empty">Aucun endroit ne correspond.</p>';
+  };
+  $('#tpQ', pan).oninput = draw; draw();
+  $('#tpR', pan).onclick = e => { const b = e.target.closest('[data-pk]'); if (b) onPick(shown[+b.dataset.pk]); };
+}
+function blockSheet(path, el) {
+  const x = info(path), L = x.body.split('\n'), H = /^(#{1,6})\s+(.*)$/; let [s, e] = el.dataset.ln.split('-').map(Number);
+  const hm = el.dataset.lv ? H.exec(L[s]) : null;
+  if (hm) { let j = s + 1; while (j < L.length && !((H.exec(L[j]) || [])[1]?.length <= hm[1].length)) j++; e = j - 1; } // une section va jusqu'au titre suivant de même niveau ou plus haut
+  while (e > s && !L[e].trim()) e--;
+  const chunk = L.slice(s, e + 1), content = hm ? L.slice(s + 1, e + 1) : chunk, bodyTxt = content.join('\n').trim();
+  const multi = content.filter(l => l.trim()).length > 1, base = cleanTitle(plain(hm ? hm[2] : firstLine(bodyTxt))).slice(0, 50) || 'Bloc';
+  const snap = { [path]: notes[path].text };
+  const stripped = (repl = []) => { const out = [...L.slice(0, s), ...repl, ...L.slice(e + 1)]; if (!repl.length && !out[s - 1]?.trim() && !out[s]?.trim()) out.splice(s, 1); return out; };
+  const write = (lines, task) => { const t = build(x.fm, lines.join('\n').replace(/\s+$/, '') + '\n', x.order); saveNote(path, task ? insertUnder(t, 'Tâches', task) : t); };
+  const done = (msg, created = []) => { created.forEach(p => { snap[p] = null; }); render(); openNote(path); undoToast(msg, () => restoreNotes(snap, path)); };
+  const newNote = (title, g) => createNote(uniquePath(groupDir(g), cleanTitle(title) || base), build({ cree: today(), domaine: x.dom || undefined }, bodyTxt + '\n'));
+  const pan = layer(hm ? `Section « ${base} »` : 'Ce bloc', `<p class="hint" style="margin-top:0">${esc(plain(chunk.join(' ')).slice(0, 140))}</p>
+    <div class="dest d3"><button type="button" data-b="task"><b>Une tâche</b><small>Dans « Tâches »</small></button><button type="button" data-b="note"><b>Une note liée</b><small>Un lien reste ici</small></button><button type="button" data-b="move"><b>Déplacer vers…</b><small>Rien ne reste</small></button></div><div id="bMore"></div>`);
+  const more = $('#bMore', pan), mark = b => $$('[data-b]', pan).forEach(y => y.classList.toggle('on', y === b));
+  const nameStep = taskMode => {
+    more.innerHTML = `<div style="margin-top:14px"><div class="fld"><label for="bN">Nom de la note</label><input id="bN" value="${esc(base + ' — ' + x.title)}"></div><span class="sub">Groupe</span>${groupChips('bG')}<button class="btn block" id="bOk" style="margin-top:12px">Créer la note</button></div>`;
+    const getG = chipGroup(pan, 'bG');
+    $('#bOk', pan).onclick = () => {
+      const np = newNote($('#bN', pan).value, getG()), link = `[[${titleOf(np)}]]`;
+      if (taskMode) write(stripped(), `- [ ] ${base} — ${link}`); else write(stripped([link]));
+      done(taskMode ? 'Tâche et note créées' : 'Note créée, lien laissé ici', [np]);
+    };
+  };
+  $('[data-b=task]', pan).onclick = ev => {
+    mark(ev.currentTarget); if (multi) return nameStep(true);
+    more.innerHTML = ''; write(stripped(), `- [ ] ${hm ? hm[2] + (bodyTxt ? ' — ' + bodyTxt : '') : bodyTxt.replace(/^[-*+]\s+/, '')}`); done('Tâche ajoutée dans « Tâches »');
+  };
+  $('[data-b=note]', pan).onclick = ev => { mark(ev.currentTarget); nameStep(false); };
+  $('[data-b=move]', pan).onclick = ev => {
+    mark(ev.currentTarget);
+    targetPicker(pan, more, captureTargets().filter(t => t.k !== 'boite' && t.path !== path), t => {
+      if (t.k === 'note') { snap[t.path] = notes[t.path].text; appendTo(t.path, { text: chunk.join('\n'), task: false }); write(stripped()); return done(`Déplacé vers « ${t.label} »`); }
+      const np = newNote(base, t.group); write(stripped()); done(`Déplacé dans Ressources › ${t.group}`, [np]);
+    });
   };
 }
 
