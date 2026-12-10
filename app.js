@@ -837,7 +837,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.20.0</p>
+      <p class="foot">Cerveau · v2.21.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1285,6 +1285,15 @@ function targetOptions(sel = '') {
   const Pr = I.projs.filter(p => (p.fm.statut || 'actif') !== 'terminé').sort(byTitle), D = I.doms.sort(byTitle);
   return (Pr.length ? `<optgroup label="Projets">${Pr.map(o).join('')}</optgroup>` : '') + (D.length ? `<optgroup label="Domaines">${D.map(o).join('')}</optgroup>` : '');
 }
+// Tous les endroits où ranger une capture : projets, domaines, notes à garder, groupes de Ressources (+ la Boîte).
+function captureTargets() {
+  const I = buildIndex(), T = [{ k: 'boite', label: 'Boîte de réception', sub: 'Je trierai plus tard' }];
+  I.doms.sort(byTitle).forEach(x => T.push({ k: 'note', path: x.path, label: x.title, sub: 'Domaine', x }));
+  I.projs.filter(p => (p.fm.statut || 'actif') !== 'terminé').sort(byTitle).forEach(x => T.push({ k: 'note', path: x.path, label: x.title, sub: 'Projet' + (x.dom ? ' · ' + x.dom : ''), x }));
+  groupesRessources().forEach(g => T.push({ k: 'group', group: g, label: g, sub: 'Groupe de Ressources' }));
+  I.idx.filter(x => x.kind === 'ressource' && !isTip(x)).sort(byTitle).forEach(x => T.push({ k: 'note', path: x.path, label: x.title, sub: 'Note · ' + locOf(x), x }));
+  return T;
+}
 function dueChips(id, cur = '') {
   const C = [['', 'Sans date'], [today(), "Aujourd'hui"], [addDays(today(), 1), 'Demain'], [nextMonday(), 'Lundi']];
   return `<div class="chips" id="${id}">${C.map(([v, l]) => `<button type="button" class="chip ${cur === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}<span class="chip"><input type="date" value="${C.some(c => c[0] === cur) ? '' : esc(cur)}" aria-label="Autre date"></span></div>`;
@@ -1306,10 +1315,21 @@ function capture(pre = {}) {
     <label class="askchk"><input type="checkbox" id="capA" ${pre.ask ? 'checked' : ''}> ◆ Pour l’assistant <small>la note est la consigne</small></label>
     <div id="capD" ${task ? '' : 'hidden'}><span class="sub" style="margin-top:8px">Échéance</span>${dueChips('capDue', pre.due || '')}</div>
     <span class="sub" style="margin-top:10px">Domaine</span>${domChips('capS', pre.dom ?? sphere)}
-    <div class="fld" style="margin-top:12px"><label for="capTo">Ranger dans</label><select id="capTo"><option value="">Boîte de réception (je trierai plus tard)</option>${targetOptions(pre.to || '')}</select></div>
+    <div class="fld" style="margin-top:12px"><label for="capQ">Ranger dans</label><div class="chips" style="margin-bottom:6px"><span class="chip on" id="capSel"></span></div><label class="search">${ico('search')}<input id="capQ" placeholder="Chercher un projet, un domaine, un groupe, une note…" autocomplete="off" enterkeyhint="search"></label><div class="list" id="capR"></div></div>
     <button class="btn block" id="capOk">Capturer</button>
     <p class="hint" style="text-align:center;margin-top:12px">Depuis une autre appli du téléphone : <b>Partager → Cerveau</b>.</p>`);
   const getS = chipGroup(pan, 'capS'), getDue = dueGroup(pan, 'capDue');
+  const TG = captureTargets(); let dest = (pre.to && TG.find(t => t.path === pre.to)) || TG[0], shown = [];
+  const drawDest = () => {
+    $('#capSel', pan).textContent = dest.k === 'boite' ? 'Boîte de réception' : dest.label;
+    const q = norm($('#capQ', pan).value).split(/\s+/).filter(Boolean);
+    shown = (q.length ? TG.filter(t => q.every(w => norm(t.label + ' ' + t.sub).includes(w))) : TG.slice(0, 10)).slice(0, 10);
+    $('#capR', pan).innerHTML = shown.map((t, i) => `<button type="button" class="row" data-pk="${i}"><span class="gl">${t.k === 'boite' ? ico('plus', 16) : t.k === 'group' ? ico('tag', 16) : (dot(t.x?.dom) || ico('task', 16))}</span><span class="m"><span class="t">${esc(t.label)}</span><span class="s">${esc(t.sub)}</span></span>${t === dest ? '<span class="r">✓</span>' : ''}</button>`).join('') || '<p class="empty">Aucun endroit ne correspond.</p>';
+  };
+  $('#capQ', pan).oninput = drawDest;
+  $('#capR', pan).onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; dest = shown[+b.dataset.pk]; $('#capQ', pan).value = ''; drawDest(); };
+  $('#capSel', pan).onclick = () => { dest = TG[0]; drawDest(); };
+  drawDest();
   const imgs = [];
   const drawImgs = () => { $('#capI', pan).innerHTML = imgs.map((m, i) => `<span class="th"><img src="${m.url}" alt=""><button type="button" data-rm="${i}" aria-label="Retirer">×</button></span>`).join(''); };
   const addFiles = async files => { for (const f of files) if (/^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|avif)$/i.test(f.name || '')) { const r = await shrink(f); imgs.push({ ...r, url: URL.createObjectURL(r.blob) }); } drawImgs(); };
@@ -1325,13 +1345,13 @@ function capture(pre = {}) {
     const embeds = []; for (let i = 0; i < imgs.length; i++) embeds.push(`![[${await addMedia(imgs[i].blob, imgs[i].ext, i + 1)}]]`);
     const plainText = text;
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
-    const to = $('#capTo', pan).value, due = task ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
+    const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
     if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text, task, due }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
       let b = task ? text.split('\n').filter(l => l.trim()).map(l => TASK.test(l.trim()) ? l.trim() : `- [ ] ${l.trim()}${due ? ' 📅 ' + due : ''}`).join('\n') : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
-      createNote(uniquePath(dirOf('boite'), firstLine(text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
-      toast(ask ? 'Confiée à l’assistant ◆' : 'Dans la boîte');
+      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
+      toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : 'Dans la boîte');
     }
     vibrate(); closeLayer(() => render()); render();
   };
