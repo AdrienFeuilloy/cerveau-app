@@ -845,7 +845,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.22.0</p>
+      <p class="foot">Cerveau · v2.22.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1745,7 +1745,7 @@ function blockSheet(path, el) {
   const write = (lines, task) => { const t = build(x.fm, lines.join('\n').replace(/\s+$/, '') + '\n', x.order); saveNote(path, task ? insertUnder(t, 'Tâches', task) : t); };
   const done = (msg, created = []) => { created.forEach(p => { snap[p] = null; }); render(); openNote(path); undoToast(msg, () => restoreNotes(snap, path)); };
   const newNote = (title, g) => createNote(uniquePath(groupDir(g), cleanTitle(title) || base), build({ cree: today(), domaine: x.dom || undefined }, bodyTxt + '\n'));
-  const pan = layer(hm ? `Section « ${base} »` : 'Ce bloc', `<p class="hint" style="margin-top:0">${esc(plain(chunk.join(' ')).slice(0, 140))}</p>
+  const pan = layer(hm ? `Section « ${base} »` : 'Ce bloc', `${hudm(hm ? 'Section prise' : 'Bloc pris', `<b>${z3(chunk.filter(l => l.trim()).length)}</b> ligne${chunk.filter(l => l.trim()).length > 1 ? 's' : ''}`)}<div class="doc" style="font-size:14px;max-height:30dvh;overflow:auto;border-left:2px solid var(--line);padding-left:12px;margin:6px 0 14px">${md(chunk.join('\n'))}</div>
     <div class="dest d3"><button type="button" data-b="task"><b>Une tâche</b><small>Dans « Tâches »</small></button><button type="button" data-b="note"><b>Une note liée</b><small>Un lien reste ici</small></button><button type="button" data-b="move"><b>Déplacer vers…</b><small>Rien ne reste</small></button></div><div id="bMore"></div>`);
   const more = $('#bMore', pan), mark = b => $$('[data-b]', pan).forEach(y => y.classList.toggle('on', y === b));
   const nameStep = taskMode => {
