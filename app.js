@@ -834,7 +834,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.17.0</p>
+      <p class="foot">Cerveau · v2.18.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -934,7 +934,7 @@ function vToday(I, lateAll) {
     ? `<div class="list">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
     : `<div class="list"><p class="empty">Rien de prévu aujourd’hui.${next ? ` Prochaine : « ${esc(plain(next.text))} », ${dueLabel(next.due)}.` : ''}</p></div>`);
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
-  if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`) + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
+  if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
   h += lbl('Projets en cours', projs.length ? 'Tous' : '', 'projets') + (projs.length ? `<div class="list">${projs.slice(0, 3).map(projRow).join('')}</div>` : `<div class="list"><p class="empty">Aucun projet en cours.</p></div><div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button></div>`);
   h += `<div class="duo">${sphere ? '' : `<button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button>`}<button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>`;
   return h;
@@ -1229,6 +1229,15 @@ addEventListener('popstate', () => { if (net && !history.state?.net && (!ov || o
 addEventListener('keydown', e => { if (e.key === 'Escape' && net && (!ov || ov.hidden)) history.state?.net ? history.back() : net.close(); });
 
 /* ---------- Clics communs ---------- */
+// Lance Claude sur les demandes « à traiter » : un petit fichier daté est écrit dans le dépôt privé, un workflow de ce dépôt appelle alors la tâche Claude.
+async function lancerClaude() {
+  try {
+    clearTimeout(timer); await sync(); // les demandes encore locales partent d'abord
+    let sha; try { sha = (await gh('/contents/JSON_LANCER.json?ref=' + encodeURIComponent(cfg.branch))).sha; } catch (e) { if (e.status !== 404) throw e; }
+    await gh('/contents/JSON_LANCER.json', { method: 'PUT', body: { message: 'Cerveau : demande de traitement envoyée', content: btoa(JSON.stringify({ at: new Date().toISOString() })), branch: cfg.branch, ...(sha ? { sha } : {}) } });
+    toast('✓ Demande envoyée : Claude traite tes demandes');
+  } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
+}
 const WORK_MSG = 'Traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ».';
 const ACTS = { chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
@@ -1243,7 +1252,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-cap]')) return capture();
   const ac = e.target.closest('[data-act]'); if (ac) { const f = ACTS[ac.dataset.act]; if (f) { e.preventDefault(); return f(); } }
   const cv = e.target.closest('[data-cal]'); if (cv) return analyseEvent(cv.dataset.cal);
-  const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return g.dataset.go === 'newdom' ? editNote(null, { kind: 'domaine', fm: { type: 'domaine' } }) : g.dataset.go === 'calkey' ? settings('cal') : go(g.dataset.go); }
+  const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return g.dataset.go === 'lancer' ? lancerClaude() : g.dataset.go === 'newdom' ? editNote(null, { kind: 'domaine', fm: { type: 'domaine' } }) : g.dataset.go === 'calkey' ? settings('cal') : go(g.dataset.go); }
   const ni = e.target.closest('[data-newin]'); if (ni) return editNote(null, { kind: 'ressource', sub: ni.dataset.newin, fm: { domaine: sphere || undefined } });
   const cl = e.target.closest('[data-classify]'); if (cl) return classify(cl.dataset.classify, false);
   const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openNote(op.dataset.open); }
@@ -2202,6 +2211,10 @@ render();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => { });
 // Partage depuis une autre appli (Android : « Partager → Cerveau ») ou raccourci « Capturer »
 const sp = new URLSearchParams(location.search);
+if (sp.has('traiter')) { // bouton « Traiter » de la notification
+  history.replaceState(null, '', location.pathname);
+  let n = 0; const tryLaunch = () => ghReady() ? lancerClaude() : ++n < 20 && setTimeout(tryLaunch, 1500); setTimeout(tryLaunch, 1500);
+}
 if (sp.has('share')) {
   history.replaceState(null, '', location.pathname);
   idbGet('share', 'last').then(d => { idbDel('share', 'last'); if (!d) return; const text = [d.title && !(d.text || '').includes(d.title) ? d.title : '', d.text, d.url && !(d.text || '').includes(d.url) ? d.url : ''].filter(Boolean).join('\n'); capture({ text, files: d.files || [] }); });

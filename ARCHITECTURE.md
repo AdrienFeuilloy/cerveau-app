@@ -19,6 +19,6 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - **Écran Notes** : `vNotes`, `notesOf`, `GROUPES` (groupes vides proposés ; le bouton `data-newin` ouvre `editNote` dans ce dossier).
 - **Note** : `openNote` (lecture), `editNote` (création et édition, `preset.sub` = sous-dossier), `bindTaskForm` (note → tâche, avec lien `[[ ]]` si on garde la note), `classify` (tri de la Boîte), `moveNote`.
 - **Tâches** : `tasksOf`, format `- [ ] texte 📅 AAAA-MM-JJ`, `appendTo`.
-- **Assistant** : en-tête de note `assistant: à traiter | fait`, `consigne`, `demande`, `traite`.
+- **Assistant** : en-tête de note `assistant: à traiter | fait`, `consigne`, `demande`, `traite`. `lancerClaude()` écrit `JSON_LANCER.json` à la racine du dépôt privé : un workflow de ce dépôt lance alors le traitement. Le bouton « Traiter » de la notification (`sw.js`, action `traiter`) ouvre l'appli avec `?traiter=1`.
 - **Chat**, **vue réseau** (`openNet`), **réglages** (`settings`).
 - **Clics** : un écouteur global gère `data-go`, `data-open`, `data-act`, `data-newin`.
