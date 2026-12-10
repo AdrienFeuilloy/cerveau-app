@@ -809,7 +809,7 @@ const z3 = n => String(n).padStart(3, '0');
 const ring = () => `<svg class="mr" viewBox="0 0 20 20" aria-hidden="true"><circle class="a" cx="10" cy="10" r="8.5"/><circle class="b" cx="10" cy="10" r="5"/><circle class="d" cx="10" cy="10" r="1.6"/></svg>`;
 const hudm = (left, right = '', cls = '') => `<div class="hudm brk ${cls}" aria-hidden="true">${ring()}<span>${left}</span>${right ? `<span class="rt">${right}</span>` : ''}</div>`;
 const askRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl ask">◆</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(plain(x.fm.consigne || '') || excerpt(x) || 'Consigne dans la note')}</span></span><span class="r">${x.fm.demande ? frDate(x.fm.demande, { day: 'numeric', month: 'short' }) : ''}</span></button>`;
-const GROUPES = [['Inspiration', 'Images, références, idées qui donnent envie'], ['Technique', 'Comment faire : réglages, outils, méthodes'], ['Planning', 'Organisation, routines, calendriers'], ['Modèles', 'Gabarits à recopier'], ['Astuces', 'Trucs courts, avec un tag (bouton 💡 d’une note)']];
+const GROUPES = [['Inspiration', 'Images, références, idées qui donnent envie'], ['Technique', 'Comment faire : réglages, outils, méthodes'], ['Planning', 'Organisation, routines, calendriers'], ['Modèles', 'Gabarits à recopier'], ['Clients', 'Une fiche par client ou public visé'], ['Recettes', 'Un travail réussi à refaire à l’identique (mail, devis, récap)'], ['Astuces', 'Trucs courts, avec un tag (bouton 💡 d’une note)']];
 const groupesRessources = () => { const have = [...new Set(buildIndex().idx.filter(y => y.kind === 'ressource' && y.sub).map(y => y.sub))].sort((a, b) => a.localeCompare(b, 'fr')); return [...have, ...GROUPES.map(g => g[0]).filter(g => !have.some(h => norm(h) === norm(g)))]; };
 const groupChips = id => `<div class="chips" id="${id}">${['', ...groupesRessources()].map(g => `<button type="button" class="chip ${g ? '' : 'on'}" data-v="${esc(g)}">${esc(g || 'Sans groupe')}</button>`).join('')}</div>`;
 const groupDir = g => dirOf('ressource') + (g ? '/' + g.split(' / ').join('/') : '');
@@ -837,7 +837,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.19.0</p>
+      <p class="foot">Cerveau · v2.20.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1465,7 +1465,7 @@ function openNote(path) {
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan" id="nMd">${md(x.body, offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
-    <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}<button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
+    <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
@@ -1491,6 +1491,7 @@ function openNote(path) {
   on('#nEnd', () => { setFm(path, { statut: 'terminé', fini: today() }); const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); vibrate(); toast('Bravo ! Projet rangé dans les archives'); render(); openNote(np); });
   on('#nTip', () => tipSheet(path));
   on('#nArc', () => { const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); toast('Archivé'); render(); openNote(np); });
+  on('#nTpl', () => editNote(null, { kind: 'boite', title: '', body: x.body, fm: x.dom ? { domaine: x.dom } : {} })); // copie du modèle dans la Boîte, à compléter
   on('#nUn', () => { const k = x.fm.type === 'projet' ? 'projet' : x.fm.type === 'domaine' ? 'domaine' : 'ressource'; if (k === 'projet') setFm(path, { statut: 'actif', fini: undefined }); const np = moveNote(path, uniquePath(dirOf(k), x.title)); toast('Sorti des archives'); render(); openNote(np); });
   on('#nDel', () => { if (!confirm(`Supprimer « ${x.title} » ? (l'historique GitHub en garde une copie)`)) return; deleteNote(path); closeLayer(() => render()); render(); toast('Supprimée'); });
 }
