@@ -24,3 +24,4 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - **Clics** : un écouteur global gère `data-go`, `data-open`, `data-act`, `data-newin`.
 - **Modèles** : une note du groupe `Modèles` affiche le bouton « Utiliser ce modèle » (`#nTpl` dans `openNote`) qui en copie le texte dans une nouvelle note de la Boîte.
 - **Capturer** : `capture()`, champ de recherche « Ranger dans » alimenté par `captureTargets()` (Boîte, domaines, projets, groupes de Ressources, notes). Le choix est `dest` (`boite`, `note` ou `group`).
+- **Blocs** : `md()` pose `data-ln` (lignes du bloc dans la note) sur titres, paragraphes, puces, citations et code. Appui long ou clic droit sur l'un d'eux (`contextmenu` dans `openNote`) ouvre `blockSheet()` : tâche, note liée ou déplacement. Une section va du titre jusqu'au titre suivant de même niveau ou plus haut. `undoToast()` + `restoreNotes()` annulent pendant 8 secondes.

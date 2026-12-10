@@ -677,3 +677,6 @@ html[data-theme="light"] .sp-glow{animation-name:spglowl}
 .sdet[open]>summary::after{content:"–"}
 .sdet[open]{padding-bottom:10px}
 @media (max-height:480px) and (orientation:landscape){.tabs .bdg{top:8px;margin-left:30px}}
+
+.toast.undoable{pointer-events:auto}
+.toast .undo{margin-left:10px;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:2px 4px}
