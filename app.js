@@ -215,8 +215,8 @@ async function blobSha(text) {
 }
 /* ---------- Images : rangées dans <dossier>/Fichiers/, insérées dans les notes avec ![[nom.jpg]] (comme Obsidian) ---------- */
 const isImgName = n => /\.(jpe?g|png|gif|webp|heic|avif)$/i.test(n);
-const isMedia = p => isImgName(p) && p.startsWith(R());
-const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', avif: 'image/avif' };
+const isMedia = p => p.startsWith(R() + 'Fichiers/') && !p.endsWith('.md');
+const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', avif: 'image/avif', pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv' };
 function idb() {
   return new Promise((res, rej) => { const r = indexedDB.open('cerveau', 1); r.onupgradeneeded = () => { for (const s of ['share', 'media', 'pending']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 }
@@ -237,9 +237,27 @@ async function shrink(file) {
     return b && (b.size < file.size || !/^(jpg|png|webp)$/.test(ext0)) ? { blob: b, ext: 'jpg' } : { blob: file, ext: ext0 };
   } catch { return { blob: file, ext: ext0 }; }
 }
-async function addMedia(blob, ext, n = 1) {
-  const d = new Date(), st = `${today()}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
-  let name = `${st}-${n}.${ext}`, i = n; while (meta.files[`${R()}Fichiers/${name}`] || meta.media.includes(`${R()}Fichiers/${name}`)) name = `${st}-${++i}.${ext}`;
+const MAXF = 10 * 1024 * 1024; // shortcut: 10 Mo par fichier (le dépôt grossit à chaque envoi), à revoir si besoin
+// Image réduite ou fichier tel quel ; null si trop gros
+async function prep(f) {
+  if (isImgName(f.name || '') || /^image\//.test(f.type)) { const r = await shrink(f); return { ...r, url: URL.createObjectURL(r.blob) }; }
+  if (f.size > MAXF) { toast(`« ${f.name} » dépasse 10 Mo`); return null; }
+  const ext = ((f.name || '').split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
+  return { blob: f, ext: ext === 'md' ? 'txt' : ext, label: f.name || 'fichier' };
+}
+// Zone où l'on peut déposer ou coller des fichiers
+function dropZone(el, onFiles) {
+  const has = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  el.addEventListener('dragover', e => { if (has(e)) { e.preventDefault(); el.classList.add('dropping'); } });
+  el.addEventListener('dragleave', e => { if (e.target === el) el.classList.remove('dropping'); });
+  el.addEventListener('drop', e => { if (!has(e)) return; e.preventDefault(); el.classList.remove('dropping'); onFiles([...e.dataTransfer.files]); });
+  el.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); onFiles(f); } });
+}
+function pickFiles(onFiles) { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = () => onFiles([...i.files]); i.click(); }
+const thumb = (m, k) => `<span class="th">${m.url ? `<img src="${m.url}" alt="">` : `<span class="fl">📎<small>${esc(m.label)}</small></span>`}<button type="button" data-rm="${k}" aria-label="Retirer">×</button></span>`;
+async function addMedia(blob, ext, n = 1, label) {
+  const d = new Date(), st = label ? label.replace(/\.[^.]*$/, '').replace(/[^\w\-À-ÿ]+/g, '-').slice(0, 60) || 'fichier' : `${today()}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+  let name = label ? `${st}.${ext}` : `${st}-${n}.${ext}`, i = n; while (meta.files[`${R()}Fichiers/${name}`] || meta.media.includes(`${R()}Fichiers/${name}`)) name = `${st}-${++i}.${ext}`;
   const path = `${R()}Fichiers/${name}`;
   await idbPut('media', path, blob); await idbPut('pending', path, blob);
   meta.media.push(path); persist();
@@ -254,7 +272,7 @@ async function mediaURL(name) {
   if (!blob && meta.files[path] && ghReady()) {
     const j = await gh(`/git/blobs/${meta.files[path]}`), bin = atob(j.content.replace(/\s/g, '')), u = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    blob = new Blob([u], { type: MIME[path.split('.').pop().toLowerCase()] || 'image/jpeg' });
+    blob = new Blob([u], { type: MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream' });
     idbPut('media', path, blob).catch(() => { });
   }
   if (!blob) return null;
@@ -265,6 +283,10 @@ function hydrate(root) {
   $$('img[data-att]:not([src])', root).forEach(async im => {
     try { const u = await mediaURL(unesc(im.dataset.att)); if (u) { im.src = u; im.onclick = () => window.open(u, '_blank'); } else im.replaceWith(Object.assign(document.createElement('span'), { className: 'att-miss', textContent: '📷 ' + im.dataset.att })); }
     catch { }
+  });
+  $$('a[data-file]', root).forEach(a => a.onclick = async e => {
+    e.preventDefault(); const n = unesc(a.dataset.file);
+    try { const u = await mediaURL(n); if (!u) return toast('Fichier introuvable (pas encore synchronisé ?)'); const l = document.createElement('a'); l.href = u; l.download = n; l.click(); } catch { toast('Pas de réseau'); }
   });
 }
 
@@ -552,7 +574,7 @@ function inline(s) {
   let t = esc(s).replace(/\u0000/g, '');
   t = t.replace(/`([^`]+)`/g, (m, c) => put(`<code>${c}</code>`))
     .replace(/\s*🆔\s*[\w-]+/gu, '')
-    .replace(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, (m, a) => isImgName(unesc(a)) ? put(`<img class="att" data-att="${a.trim()}" alt="">`) : m)
+    .replace(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, (m, a) => put(isImgName(unesc(a)) ? `<img class="att" data-att="${a.trim()}" alt="">` : `<a href="#" class="fchip" data-file="${a.trim()}">📎 ${a.trim()}</a>`))
     .replace(/!\[([^\]]*)\]\(([^)\s\u0000]+)\)/g, (m, alt, u) => { alt = plain(alt); return put(/^https?:/.test(unesc(u)) ? `<a href="#" class="ximg" data-ximg="${u}" data-alt="${alt}">🖼️ ${alt || 'Image web'} · toucher pour l’afficher</a>` : `<img class="att" data-att="${esc((() => { try { return decodeURIComponent(unesc(u)); } catch { return unesc(u); } })().split('/').pop())}" alt="${alt}">`); })
     .replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (m, a, b) => put(`<a href="#" data-wl="${a.trim()}" class="${findByTitle(unesc(a.trim())) ? '' : 'miss'}">${b || a}</a>`))
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s\u0000]+)\)/g, (m, x, u) => put(`<a href="${u}" target="_blank" rel="noopener">${x}</a>`))
@@ -845,7 +867,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.22.2</p>
+      <p class="foot">Cerveau · v2.23.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1319,7 +1341,7 @@ function capture(pre = {}) {
   const pan = layer('Capturer', `
     <div class="capw"><textarea class="big" id="capT" placeholder="Une idée, une tâche, un lien…">${esc(pre.text || '')}</textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
     <div class="thumbs" id="capI"></div>
-    <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button></div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo</button></div></div>
+    <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button></div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
     <label class="askchk"><input type="checkbox" id="capA" ${pre.ask ? 'checked' : ''}> ◆ Pour l’assistant <small>la note est la consigne</small></label>
     <div id="capD" ${task ? '' : 'hidden'}><span class="sub" style="margin-top:8px">Échéance</span>${dueChips('capDue', pre.due || '')}</div>
     <span class="sub" style="margin-top:10px">Domaine</span>${domChips('capS', pre.dom ?? sphere)}
@@ -1339,10 +1361,11 @@ function capture(pre = {}) {
   $('#capSel', pan).onclick = () => { dest = TG[0]; drawDest(); };
   drawDest();
   const imgs = [];
-  const drawImgs = () => { $('#capI', pan).innerHTML = imgs.map((m, i) => `<span class="th"><img src="${m.url}" alt=""><button type="button" data-rm="${i}" aria-label="Retirer">×</button></span>`).join(''); };
-  const addFiles = async files => { for (const f of files) if (/^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|avif)$/i.test(f.name || '')) { const r = await shrink(f); imgs.push({ ...r, url: URL.createObjectURL(r.blob) }); } drawImgs(); };
+  const drawImgs = () => { $('#capI', pan).innerHTML = imgs.map(thumb).join(''); };
+  const addFiles = async files => { for (const f of files) { const r = await prep(f); if (r) imgs.push(r); } drawImgs(); };
+  dropZone(pan, addFiles);
   $('#capI', pan).onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { imgs.splice(+b.dataset.rm, 1); drawImgs(); } };
-  $('#capP', pan).onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = () => addFiles([...i.files]); i.click(); };
+  $('#capP', pan).onclick = () => pickFiles(addFiles);
   if (pre.files?.length) addFiles(pre.files);
   chipGroup(pan, 'capK', v => { task = v === 'tache'; $('#capD', pan).hidden = !task; });
   setTimeout(() => $('#capT', pan)?.focus(), 120);
@@ -1350,7 +1373,7 @@ function capture(pre = {}) {
   $('#capOk', pan).onclick = async () => {
     let text = $('#capT', pan).value.trim(); if (!text && !imgs.length) return toast('Écris quelque chose');
     const btn = $('#capOk', pan); btn.disabled = true;
-    const embeds = []; for (let i = 0; i < imgs.length; i++) embeds.push(`![[${await addMedia(imgs[i].blob, imgs[i].ext, i + 1)}]]`);
+    const embeds = []; for (let i = 0; i < imgs.length; i++) embeds.push(`![[${await addMedia(imgs[i].blob, imgs[i].ext, i + 1, imgs[i].label)}]]`);
     const plainText = text;
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
@@ -1566,7 +1589,7 @@ function openThread(path, line, raw) {
     ${tx?.ask ? `<div class="askbox"><span>◆ En attente de l’assistant</span>${esc(tx.fm.consigne || 'Réponse au dernier message')}</div>` : ''}
     <div class="msgs" id="thM">${intro.trim() ? `<div class="doc">${md(intro.trim())}</div>` : ''}${msgs.map(msgHTML).join('') || '<p class="empty">Aucun message. Lance le fil : une idée, une question, une piste…</p>'}</div>
     <div class="composer"><div class="capw"><textarea class="big" id="thT" rows="3" placeholder="Écris dans le fil…" style="min-height:90px;font-size:17px"></textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
-      <div class="thumbs" id="thI"></div><div class="chips" style="margin-top:6px"><button type="button" class="chip" id="thP">${ico('camera', 16)} Photo</button></div>
+      <div class="thumbs" id="thI"></div><div class="chips" style="margin-top:6px"><button type="button" class="chip" id="thP">${ico('camera', 16)} Photo / fichier</button></div>
       <label class="askchk"><input type="checkbox" id="thA"> ◆ Demander à l’assistant <small>réponse ou questionnaire dans le fil</small></label>
       <div class="btns">${cfg.aiKey ? '<button class="btn line askbtn" id="thAI">◆ Réponse de l’IA</button>' : ''}<button class="btn" id="thOk">Envoyer</button></div></div>`, { page: true });
   hydrate($('#thM', pan));
@@ -1574,16 +1597,18 @@ function openThread(path, line, raw) {
   $('#thCk', pan).onclick = e => { const L = notes[path].text.split('\n'); if (toggleLine(path, i, L[i])) ping(e.currentTarget); render(); openThread(path, i, notes[path].text.split('\n')[i]); };
   $('#thT', pan).onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#thOk', pan).click(); };
   const imgs = [];
-  const drawImgs = () => { $('#thI', pan).innerHTML = imgs.map((m, k) => `<span class="th"><img src="${m.url}" alt=""><button type="button" data-rm="${k}" aria-label="Retirer">×</button></span>`).join(''); };
+  const drawImgs = () => { $('#thI', pan).innerHTML = imgs.map(thumb).join(''); };
+  const addFiles = async files => { for (const f of files) { const r = await prep(f); if (r) imgs.push(r); } drawImgs(); };
+  dropZone(pan, addFiles);
   $('#thI', pan).onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { imgs.splice(+b.dataset.rm, 1); drawImgs(); } };
-  $('#thP', pan).onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.multiple = true; f.onchange = async () => { for (const x of f.files) { const r = await shrink(x); imgs.push({ ...r, url: URL.createObjectURL(r.blob) }); } drawImgs(); }; f.click(); };
+  $('#thP', pan).onclick = () => pickFiles(addFiles);
   const send = async ai => {
     let msg = $('#thT', pan).value.trim(); const ask = !ai && $('#thA', pan).checked;
     if (!msg && !ask && !ai && !imgs.length) return toast('Écris quelque chose');
     if (ai && !navigator.onLine) return toast('Pas de réseau');
     $$('#thOk, #thAI', pan).forEach(b => b.disabled = true);
     if (ai) $('#thAI', pan).textContent = '◆ réfléchit…';
-    for (let k = 0; k < imgs.length; k++) msg += `${msg ? '\n' : ''}![[${await addMedia(imgs[k].blob, imgs[k].ext, k + 1)}]]`;
+    for (let k = 0; k < imgs.length; k++) msg += `${msg ? '\n' : ''}![[${await addMedia(imgs[k].blob, imgs[k].ext, k + 1, imgs[k].label)}]]`;
     let fp = tp, L = notes[path].text.split('\n');
     if (!fp) {
       const nid = Math.random().toString(36).slice(2, 8);
@@ -1783,7 +1808,7 @@ function editNote(path, preset = {}) {
     ${isNew && !preset.kind ? `<div class="chips" id="eK">${['ressource', 'projet', 'domaine', 'boite'].map(k => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-v="${k}">${KIND(k).short}</button>`).join('')}</div>` : ''}
     ${domChips('eS', x.fm.domaine || '')}
     <div id="eP" style="margin-top:8px">${kind === 'projet' ? projFields() : ''}</div>
-    <div class="tool"><button type="button" data-t="task">[ ] tâche</button><button type="button" data-t="due">date</button><button type="button" data-t="h">## titre</button><button type="button" data-t="li">- liste</button><button type="button" data-t="link">[[lien]]</button><button type="button" data-t="b">**gras**</button><button type="button" data-t="mk">==surligner==</button></div>
+    <div class="tool"><button type="button" data-t="task">[ ] tâche</button><button type="button" data-t="due">date</button><button type="button" data-t="h">## titre</button><button type="button" data-t="li">- liste</button><button type="button" data-t="link">[[lien]]</button><button type="button" data-t="b">**gras**</button><button type="button" data-t="mk">==surligner==</button><button type="button" data-t="file">📎 fichier</button></div>
     <textarea class="ed" id="eB" placeholder="Écris ici. « - [ ] » crée une tâche, « [[Titre]] » un lien vers une autre note.">${esc(x.body)}</textarea>
     <div class="btns"><button class="btn" id="eOk">Enregistrer</button></div>`, { page: true, onClose: () => { if (!saved && changed()) { commit(); toast('Enregistrée'); render(); } } });
   const ta = $('#eB', pan), tIn = $('#eT', pan), pBox = $('#eP', pan), getS = chipGroup(pan, 'eS'); // références gardées : le calque est vidé avant onClose
@@ -1808,7 +1833,9 @@ function editNote(path, preset = {}) {
   }
   const linePre = pre => { const s = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1; ta.value = v.slice(0, ls) + pre + v.slice(ls); ta.selectionStart = ta.selectionEnd = s + pre.length; ta.focus(); };
   const wrap = (a, b) => { const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value; ta.value = v.slice(0, s) + a + v.slice(s, e) + b + v.slice(e); ta.selectionStart = s + a.length; ta.selectionEnd = e + a.length; ta.focus(); };
-  $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre('- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, '') })[b.dataset.t]());
+  $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre('- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, ''), file: () => pickFiles(attach) })[b.dataset.t]());
+  async function attach(files) { const out = []; for (const f of files) { const r = await prep(f); if (r) out.push(`![[${await addMedia(r.blob, r.ext, out.length + 1, r.label)}]]`); } if (!out.length) return; const s = ta.selectionStart, v = ta.value; ta.value = v.slice(0, s) + (s && v[s - 1] !== '\n' ? '\n' : '') + out.join('\n') + '\n' + v.slice(s); ta.focus(); toast(`${out.length} fichier${out.length > 1 ? 's' : ''} ajouté${out.length > 1 ? 's' : ''}`); }
+  dropZone(pan, attach);
   // Entrée dans une liste : la ligne suivante reprend la puce ou la case
   ta.addEventListener('beforeinput', e => {
     if (!['insertLineBreak', 'insertParagraph'].includes(e.inputType) || ta.selectionStart !== ta.selectionEnd) return;
