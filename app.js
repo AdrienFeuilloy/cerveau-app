@@ -300,11 +300,11 @@ const APPS = [['Hub Gestion quotidien', 'home', HUB, 'Hub'], ['Suivi Phant', 'pa
 let ext = read('ext', {}) || {};
 function slimExt(f, d) {
   if (f === 'JSON_VIOLETTE.json') return { plans: d.weeklyMealPlans || {}, meals: d.settings?.meals || {} };
-  if (f === 'data.json') return {
+  if (f === 'data.json') { const fictif = new Set((d.projects || []).filter(p => p.fictif).map(p => p.id)); return { // projets d'entraînement du suivi : hors compteurs
     clients: (d.clients || []).map(c => ({ id: c.id, n: [c.firstname, c.lastname].filter(Boolean).join(' '), co: c.company || '' })),
-    projects: (d.projects || []).map(p => ({ id: p.id, name: p.name, clientId: p.clientId, status: p.status || '', deadline: p.deadline || '' })),
-    sessions: (d.sessions || []).filter(x => x.date >= addDays(today(), -40)).map(x => ({ p: x.projectId, d: x.date, s: x.durationSeconds || 0 })),
-  };
+    projects: (d.projects || []).filter(p => !p.fictif).map(p => ({ id: p.id, name: p.name, clientId: p.clientId, status: p.status || '', deadline: p.deadline || '' })),
+    sessions: (d.sessions || []).filter(x => x.date >= addDays(today(), -40) && !fictif.has(x.projectId)).map(x => ({ p: x.projectId, d: x.date, s: x.durationSeconds || 0 })),
+  }; }
   if (f === 'JSON_AGENDA.json') return { salt: d.salt, iter: d.iter, events: d.events || [], at: d.updatedAt || '' };
   return null;
 }
@@ -867,7 +867,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.23.0</p>
+      <p class="foot">Cerveau · v2.23.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
