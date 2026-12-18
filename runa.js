@@ -48,6 +48,11 @@ const L = {
     'Une de moins. Continue, ça devient suspect.',
     'Bien joué. Fais semblant d’être modeste, je ferai semblant d’y croire.',
   ],
+  rangee: [
+    'Rangé. Ta tête te dit merci.',
+    'Dans la boîte. Une idée de moins à porter.',
+    'Noté. Tu peux arrêter d’y penser, c’est mon boulot.',
+  ],
   rien: [
     'Rien à faire ? Impossible. Capture une idée, ou profite : c’est rare.',
     'Liste vide. Soit tu es un génie, soit tu as oublié de noter. Je parie sur la deuxième.',
@@ -60,6 +65,20 @@ const L = {
   },
 };
 
+// Ce que Runa dit en haut de chaque écran, selon ce qu'il contient
+export function parle(ecran, n, seed, n2 = 0) {
+  const ln = {
+    boite: n === 0 ? ['Boîte vide. Rien ne traîne, ni ici ni dans ta tête. Je suis presque émue.', 'Zéro dans la boîte. Ça mérite un café, et pas un petit.']
+      : n <= 3 ? [`${n} ${n > 1 ? 'choses' : 'chose'} dans la boîte. Deux minutes et c’est plié. Chiche ?`, `Seulement ${n} à trier. Même toi, tu peux le faire avant le café.`]
+      : [`${n} trucs qui traînent. Ta boîte n’est pas une cave : on trie, un par un.`, `${n} éléments en attente. Je ne juge pas, je compte. Et ça monte.`],
+    afaire: n2 > 0 ? [`${n2} en retard. Je ne dis rien, je le note juste.`, `${n2} ${n2 > 1 ? 'tâches' : 'tâche'} en retard. Respire : on commence par la plus vieille.`]
+      : n === 0 ? ['Rien à faire. Soit tu as tout fini, soit tu as oublié de noter. Je parie sur la deuxième.']
+      : [`${n} à faire, aucun retard. Insolent, ce talent.`, `${n} à faire et personne en retard. Je suis fière. Un peu.`],
+    notes: n === 0 ? ['Aucune note gardée pour l’instant. Un cerveau vide, c’est reposant, mais pas très utile.'] : [`${n} notes bien gardées. De quoi briller en société, ou juste t’en souvenir.`, `${n} notes au chaud. Moi, je me souviens de tout. Toi, c’est pour ça que je suis là.`],
+    agenda: n === 0 ? ['Rien au programme. Profites-en, ça n’arrive presque jamais.'] : ['Ça se remplit. Je garde un œil dessus, tu gardes l’autre sur l’heure.', 'Voilà la suite. Je te préviens avant, promis. Tu arrives quand même en retard, mais je te préviens.'],
+  }[ecran] || [];
+  return pick(ln, seed + ecran + n + n2);
+}
 export const phrase = (cle, seed) => pick(L[cle], seed + cle);
 export const accueil = (cle, n, seed) => pick(L.accueil[cle](n), seed + cle);
 

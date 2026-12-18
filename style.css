@@ -602,3 +602,8 @@ html[data-theme="dark"] .btn:not(.line):not(.bad):not(.soft){color:#2a1608}
 .br li i{width:auto;min-width:34px}
 .splash svg{stroke-width:.75}
 .splash svg circle{stroke-width:.45}
+/* Runa parle en haut des écrans */
+.rsay{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;font:400 16.5px/1.45 var(--serif);color:var(--ink)}
+.rsay .rn{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--hud);color:var(--hud);background:var(--hud-soft)}
+.rsay .rn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rsay+.hudm{margin-top:6px}

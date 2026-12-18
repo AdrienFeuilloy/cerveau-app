@@ -5,7 +5,7 @@
    Synchro par l'API Git de GitHub : un commit par lot, fusion note par note.
    ========================================================== */
 
-import { phrase, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
+import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -669,6 +669,7 @@ const saveUI = () => { UI.view = view; UI.sphere = sphere; UI.todoMode = todoMod
 const inS = x => !sphere || x.dom === sphere;
 const inS2 = t => inS(t.note);
 let TK = [];
+const rsay = t => `<p class="rsay"><span class="rn">${runeSvg('raidho')}</span><span>${esc(t)}</span></p>`;
 const dot = s => s ? `<span class="dot" style="--c:${sc(s)}"></span>` : '';
 const lbl = (t, more = '', go = '', cls = '') => `<div class="lbl ${cls}"><b>${esc(t)}</b>${more ? `<a class="more" href="#" data-go="${go}">${esc(more)}</a>` : ''}</div>`;
 const domsHTML = () => `<div class="doms" role="tablist">${[['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="${sphere === k ? 'on' : ''}" data-sph="${esc(k)}" style="--c:${k ? sc(k) : 'var(--ink)'}">${dot(k)}${esc(l)}</button>`).join('')}</div>`;
@@ -766,13 +767,14 @@ function evRow(e, day = today(), ask = true) {
 function vAgenda(I) {
   if (cfg.calKey) decryptAgenda();
   const P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && isISO(p.fm.echeance) && inS(p));
-  let h = domsHTML() + (ext['JSON_AGENDA.json'] ? '' : agendaHTML()), any = false;
+  let h = domsHTML() + '@@R@@' + (ext['JSON_AGENDA.json'] ? '' : agendaHTML()), any = false;
   for (let i = 0; i <= 21; i++) {
     const d = addDays(today(), i), E = calEvents().filter(e => evOn(e, d)).sort(evSort), Pd = P.filter(p => p.fm.echeance === d);
     if (!E.length && !Pd.length) continue;
     any = true;
     h += lbl(i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : cap1(frDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))) + `<div class="list">${E.map(e => evRow(e, d, false)).join('')}${Pd.map(projRow).join('')}</div>`;
   }
+  h = h.replace('@@R@@', rsay(parle('agenda', any ? 1 : 0, today())));
   if (!any) h += `<p class="empty">Rien de prévu dans les 3 prochaines semaines.</p>`;
   if (ext['JSON_AGENDA.json'] && !cfg.calKey) h += `<div class="btns"><button class="btn line" data-act="calkey">Saisir la clé de l’agenda</button></div>`;
   return h;
@@ -938,7 +940,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.26.0</p>
+      <p class="foot">Cerveau · v2.27.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1021,8 +1023,8 @@ function vToday(I, lateAll) {
 
 /* ---------- Boîte ---------- */
 function vBoite(I) {
-  if (!I.box.length) return `<p class="lead">Boîte vide. <em>Rien ne traîne</em>, ni ici ni dans ta tête.</p><div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
-  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `<p class="lead">Pour chaque élément, une seule question : <em>c’est une tâche, une note ou un projet ?</em></p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
+  if (!I.box.length) return rsay(parle('boite', 0, today())) + `<div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
+  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `${rsay(parle('boite', I.box.length, today()))}<p class="hint" style="margin:0 0 8px">Pour chaque élément, une seule question : une tâche, une note ou un projet ?</p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
     `<div class="list" style="margin-top:14px">${I.box.map(x => `<div class="row"><span class="gl">${dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t clk" data-open="${esc(x.path)}" style="cursor:pointer;white-space:normal;font-family:var(--serif);font-size:16.5px">${esc(x.title)}</span>${x.body.trim() ? `<div class="doc" style="font-size:13.5px;color:var(--ink2);max-height:120px;overflow:hidden;margin-top:4px">${md(x.body)}</div>` : ''}<div class="btns" style="margin-top:8px"><button class="btn sm" data-classify="${esc(x.path)}" style="flex:0">Trier</button><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></span><span class="r">${x.fm.cree ? frDate(x.fm.cree, { day: 'numeric', month: 'short' }) : ''}</span></div>`).join('')}</div>`;
 }
 
@@ -1031,7 +1033,7 @@ function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
   const lt = op.filter(t => t.due && t.due < td).length, wk = op.filter(t => t.due && t.due <= addDays(td, 7)).length;
   const tgt = sphere && I.doms.find(d => d.title === sphere);
-  let h = domsHTML() + hudm(`<b>${z3(op.length)}</b> à faire · <b class="${lt ? 'warn' : ''}">${z3(lt)}</b> en retard`, `Charge 7 j <b>${z3(wk)}</b>`);
+  let h = domsHTML() + hudm(`<b>${z3(op.length)}</b> à faire · <b class="${lt ? 'warn' : ''}">${z3(lt)}</b> en retard`, `Charge 7 j <b>${z3(wk)}</b>`) + rsay(parle('afaire', op.length, today(), lt));
   h += `<div class="seg3">${[['date', 'Par date'], ['projet', 'Par projet'], ['faites', 'Faites']].map(([k, l]) => `<button class="${todoMode === k ? 'on' : ''}" data-tm="${k}">${l}</button>`).join('')}</div>`;
   if (todoMode !== 'faites') h += `<div class="qadd"><span class="ck"></span><input id="qT" placeholder="Nouvelle tâche → ${esc(tgt ? tgt.title : 'boîte de réception')}" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div>`;
   if (todoMode === 'faites') {
@@ -1077,7 +1079,7 @@ function notesOf(I) {
 }
 function vNotes(I) {
   const { keep, T, J, A } = notesOf(I);
-  let h = domsHTML() + hudm(`Carnet : <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
+  let h = domsHTML() + rsay(parle('notes', keep.length, today())) + hudm(`Carnet : <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map(noteRow).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
   h += `<p class="hint notes-hint">Ce que tu veux <b>garder</b> : idées, recettes, liens, infos. Ce qui est à <b>faire</b> vit dans « À faire ».</p>`;
   const loose = keep.filter(x => !x.sub), subs = [...new Set(keep.filter(x => x.sub).map(x => x.sub))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -1325,7 +1327,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('a[target]')) return;
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
-  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) ping(tk); render(); } return; }
+  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) { ping(tk); toast(phrase('victoire', String(Date.now()))); } render(); } return; }
   const sp = e.target.closest('[data-sph]'); if (sp) { sphere = sp.dataset.sph; saveUI(); return render(); }
   const vw = e.target.closest('[data-view]'); if (vw) return go(vw.dataset.view);
   if (e.target.closest('[data-cap]')) return capture();
@@ -1428,7 +1430,7 @@ function capture(pre = {}) {
       let b = task ? text.split('\n').filter(l => l.trim()).map(l => TASK.test(l.trim()) ? l.trim() : `- [ ] ${l.trim()}${due ? ' 📅 ' + due : ''}`).join('\n') : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
       createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
-      toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : 'Dans la boîte');
+      toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
     }
     vibrate(); closeLayer(() => render()); render();
   };

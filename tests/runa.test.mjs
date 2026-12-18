@@ -38,3 +38,9 @@ test('messages délicats : chaque type et chaque ton donnent un brouillon comple
   }
   assert.ok(message('non', {}).startsWith('Bonjour,'));
 });
+
+import { parle } from '../runa.js';
+test('Runa commente chaque écran, vide ou plein, sans texte vide', () => {
+  for (const e of ['boite', 'afaire', 'notes', 'agenda']) for (const [n, n2] of [[0, 0], [2, 0], [9, 3]]) assert.ok(parle(e, n, '2026-12-18', n2).length > 10, e + n);
+  assert.match(parle('boite', 9, 's'), /9/);
+});
