@@ -940,7 +940,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.27.2</p>
+      <p class="foot">Cerveau · v2.27.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2308,7 +2308,7 @@ function splash() {
 
 shell();
 const loginBlob = (/^#connexion=([\w-]+)$/.exec(location.hash) || [])[1];
-const coldSplash = !loginBlob && !['share', 'capture', 'text', 'url', 'title'].some(k => new URLSearchParams(location.search).has(k)) && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('sc.splash');
+const coldSplash = !loginBlob && !['share', 'capture', 'act', 'text', 'url', 'title'].some(k => new URLSearchParams(location.search).has(k)) && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('sc.splash');
 if (coldSplash) { try { sessionStorage.setItem('sc.splash', '1'); } catch { } splash(); }
 render();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => { });
@@ -2326,6 +2326,10 @@ if (sp.has('share')) {
   const text = [ttl && !txt.includes(ttl) ? ttl : '', txt, url && !txt.includes(url) ? url : ''].filter(Boolean).join('\n');
   history.replaceState(null, '', location.pathname);
   capture({ text });
+}
+if (sp.has('act')) { // raccourcis d'appui long (manifest) : ?act=maintenant|chat|recap
+  const a = sp.get('act'); history.replaceState(null, '', location.pathname);
+  if (['maintenant', 'chat', 'recap'].includes(a)) setTimeout(ACTS[a], 400);
 }
 if (loginBlob) openLogin(loginBlob);
 else if (!ghReady()) fetchAcces().then(async b => {

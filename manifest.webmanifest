@@ -16,6 +16,9 @@
   ],
   "share_target": { "action": "./share-target", "method": "POST", "enctype": "multipart/form-data", "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["image/*", ".jpg", ".jpeg", ".png", ".webp", ".heic"] }] } },
   "shortcuts": [
-    { "name": "Capturer", "short_name": "Capturer", "url": "./?capture=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+    { "name": "Capturer", "short_name": "Capturer", "url": "./?capture=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Et maintenant ?", "short_name": "Et maintenant", "url": "./?act=maintenant", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Parler à Runa", "short_name": "Runa", "url": "./?act=chat", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Récap du jour", "short_name": "Récap", "url": "./?act=recap", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }
