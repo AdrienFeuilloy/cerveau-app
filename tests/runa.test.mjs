@@ -1,0 +1,40 @@
+// Test de la voix et des calculs de Runa : node --test tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS } from '../runa.js';
+
+test('moment : matin, jour, soir', () => {
+  assert.deepEqual([4, 5, 11, 12, 16, 17, 23].map(moment), ['soir', 'matin', 'matin', 'jour', 'jour', 'soir', 'soir']);
+});
+
+test('la phrase du jour est stable pour un même jour', () => {
+  assert.equal(phrase('matin', '2026-12-18'), phrase('matin', '2026-12-18'));
+});
+
+const T = (key, text, due, near = false) => ({ key, text, due, near });
+test('« Et maintenant ? » : le retard passe avant, puis le petit morceau, et on peut en refuser', () => {
+  const l = [T('a', 'Ranger le garage', ''), T('b', 'Appeler', '2026-12-17'), T('c', 'Envoyer la facture', '2026-12-18'), T('d', 'Finir le site', '2026-12-30', true)];
+  assert.equal(prochaine(l, '2026-12-18').key, 'b');
+  assert.equal(prochaine(l, '2026-12-18', ['b']).key, 'c');
+  assert.equal(prochaine(l, '2026-12-18', ['b', 'c', 'd']).key, 'a');
+  assert.equal(prochaine(l, '2026-12-18', ['a', 'b', 'c', 'd']), null);
+});
+
+test('défi : la durée suit la longueur de la tâche', () => {
+  assert.deepEqual(['Appeler', 'x'.repeat(50), 'x'.repeat(90)].map(minutes), [10, 15, 25]);
+  assert.match(defi(T('a', 'Appeler', ''), 's'), /Appeler/);
+});
+
+test('presque finis : seuil 60 %, au moins une tâche ouverte, tri par avancement', () => {
+  const r = presque([{ title: 'A', done: 4, total: 5 }, { title: 'B', done: 5, total: 5 }, { title: 'C', done: 1, total: 4 }, { title: 'D', done: 2, total: 3 }, { title: 'E', done: 1, total: 1 }]);
+  assert.deepEqual(r.map(p => [p.title, p.pc, p.reste]), [['A', 80, 1], ['D', 67, 1]]);
+});
+
+test('messages délicats : chaque type et chaque ton donnent un brouillon complet', () => {
+  for (const [type] of MESSAGES) for (const [ton] of TONS) {
+    const m = message(type, { nom: 'Claire', sujet: 'le devis', ton });
+    assert.ok(m.startsWith('Bonjour Claire,') && m.endsWith('Bien cordialement,'), type + ton);
+    assert.ok(m.split('\n\n').length >= 4, type + ton);
+  }
+  assert.ok(message('non', {}).startsWith('Bonjour,'));
+});

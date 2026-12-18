@@ -5,6 +5,8 @@
    Synchro par l'API Git de GitHub : un commit par lot, fusion note par note.
    ========================================================== */
 
+import { phrase, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
+
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -30,12 +32,13 @@ const plain = s => String(s || '').replace(/==([^=\n]+)==/g, '$1').replace(/\s*�
 const cleanTitle = s => String(s || '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/^[.\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
 function ping(el) {
   const r = el.getBoundingClientRect(), x = r.left + r.width / 2 + 'px', y = r.top + r.height / 2 + 'px';
-  for (const c of ['ping x', 'ping cross', 'ping', 'ping', 'ping', 'pingt']) { const d = document.createElement('div'); d.className = c; d.style.left = x; d.style.top = y; if (c === 'pingt') d.textContent = 'Validé'; document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
+  for (const c of ['ping', 'ping']) { const d = document.createElement('div'); d.className = c; d.style.left = x; d.style.top = y; if (c === 'pingt') d.textContent = 'Validé'; document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
 }
 setInterval(() => { const c = document.querySelector('[data-clock]'); if (c) c.textContent = new Date().toLocaleTimeString('fr-FR'); }, 1000);
 const vibrate = () => { try { navigator.vibrate?.(8); } catch { } };
 
 const ICON = {
+  rune: '<path d="M7 3v18M7 3l10 6.5L7 16l10.5 5"/>', sowilo: '<path d="M17 3 8 11.5l8 1L7 21"/>', berkano: '<path d="M7 3v18M7 3l9 4.5L7 12l9 4.5L7 21"/>', othala: '<path d="M12 3l6 6-6 6-6-6zM12 15l-6 6M12 15l6 6"/>',
   cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
   inbox: '<path d="M4 13l2.2-7.4A1.5 1.5 0 0 1 7.6 4.5h8.8a1.5 1.5 0 0 1 1.4 1.1L20 13v5.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 13h4.5l1.5 2.5h4l1.5-2.5H20"/>',
@@ -84,7 +87,7 @@ function lockOut(why) {
 function applyTheme() {
   const dark = cfg.theme === 'dark' || (cfg.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]')?.setAttribute('content', dark ? '#111214' : '#f3f1ec');
+  $('meta[name=theme-color]')?.setAttribute('content', dark ? '#0c1210' : '#f1eee6');
 }
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
@@ -706,14 +709,6 @@ function projRow(p) {
   const late = isISO(p.fm.echeance) && p.fm.echeance < today() && p.fm.statut !== 'terminé';
   return `<button class="row" data-open="${esc(p.path)}"><span class="gl" style="color:${sc(p.dom)}">${ico('proj', 18)}</span><span class="m"><span class="t" style="font-family:var(--serif);font-size:16.5px">${esc(p.title)}</span><span class="s">${nx ? '→ ' + esc(plain(nx.text)) : ts.length ? 'Tout est fait' : 'Aucune tâche'}</span><span class="bar" style="--c:${sc(p.dom)}"><i style="width:${pc}%"></i></span></span><span class="r">${isISO(p.fm.echeance) ? `<span class="${late ? 'late' : ''}">${frDate(p.fm.echeance, { day: 'numeric', month: 'short' })}</span><br>` : ''}${ts.length ? `${d}/${ts.length}` : ''}</span></button>`;
 }
-// Ligne basse du bloc d'instruments : une jauge par domaine (avancement + tâches ouvertes) et un bandeau des prochaines échéances
-function hudX(I) {
-  const g = SPHERES.map(sp => { const ts = I.tasks.filter(t => t.note.dom === sp.id), op = ts.filter(t => !t.done).length; return { id: sp.id, op, pc: ts.length ? Math.round((ts.length - op) * 100 / ts.length) : 0 }; });
-  const up = I.tasks.filter(t => !t.done && t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
-  const txt = up.length ? up.map(t => `◆ ${dueLabel(t.due)} › ${plain(t.text)}`).join('     ') : '◆ Aucune échéance › systèmes nominaux';
-  return `<div class="hud-x">${g.map(d => `<div class="gg" style="--c:${sc(d.id)}"><svg viewBox="0 0 36 36"><circle class="tr" cx="18" cy="18" r="14"/><circle class="v" cx="18" cy="18" r="14" pathLength="100" style="stroke-dasharray:${d.pc} 100"/></svg><span><b>${String(d.op).padStart(3, '0')}</b>${esc(d.id)}</span></div>`).join('')}
-    <div class="tick"><span style="animation-duration:${Math.max(14, txt.length * .22).toFixed(1)}s">${esc(txt)}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${esc(txt)}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></div></div>`;
-}
 // Pastilles « Aujourd'hui chez toi » : le menu de Violette et l'activité PhantStudio, lus dans les autres applis
 function todayPills() {
   const out = [], wd = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
@@ -794,32 +789,103 @@ function travailDuJour(iso) {
   return [ '9h', wd <= 3 ? '12h15' : '12h'];
 }
 const joursAvantBain = iso => mod(-dayDiff(iso, BAIN0), 3);
-// « Récap du jour » : popup HUD condensée, qui s'allume à l'ouverture
+// « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
 function recapDay() {
-  const I = buildIndex(), d = today(), now = new Date().toTimeString().slice(0, 5), E = calEvents().filter(e => evOn(e, d)).sort(evSort);
-  const T = I.tasks.filter(t => !t.done && t.due && t.due <= d && inS2(t)).sort((a, b) => a.due.localeCompare(b.due)), late = T.filter(t => t.due < d).length;
-  const P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && isISO(p.fm.echeance) && p.fm.echeance <= addDays(d, 7) && inS(p)).sort((a, b) => a.fm.echeance.localeCompare(b.fm.echeance));
+  const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5), mo = moment(new Date().getHours());
+  const evs = day => calEvents().filter(e => evOn(e, day)).sort(evSort);
+  const E = evs(d), T = I.tasks.filter(t => !t.done && t.due && t.due <= d && inS2(t)).sort((a, b) => a.due.localeCompare(b.due)), late = T.filter(t => t.due < d);
   const hm = s => s.slice(11, 16).replace(':', 'h'), ttl = e => calPlain[e.id] || '🔒 titre chiffré';
-  const nxt = E.find(e => !e.ad && e.s.slice(11, 16) >= now);
-  const tw = travailDuJour(d), nb = joursAvantBain(d);
-  const bain = nb === 0 ? 'Bain de Violette aujourd’hui' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(d, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`;
-  const gauge = (n, l, hot) => `<span class="rc-g${hot && n ? ' hot' : ''}"><b>${String(n).padStart(2, '0')}</b>${l}</span>`;
-  const row = (a, b, cls = '') => `<li class="${cls}"><i>${a}</i><span>${esc(b)}</span></li>`;
-  const html = `<div class="rc-in brk" role="dialog" aria-modal="true" aria-label="Récap du jour">
-    <div class="rc-top">${ring()}<span class="rc-t">RÉCAP // ${esc(frDate(d, { weekday: 'short', day: '2-digit', month: '2-digit' }).toUpperCase())}</span><button class="rc-x" aria-label="Fermer">${ico('x')}</button></div>
-    <div class="rc-gs">${gauge(E.length, 'RDV')}${gauge(T.length, 'À faire')}${gauge(late, 'Retard', true)}${gauge(P.length, 'Projets 7j')}</div>
-    ${nxt ? `<p class="rc-next">▸ Prochain : <b>${esc(ttl(nxt))}</b> à ${hm(nxt.s)}</p>` : ''}
-    <ul class="rc-l">${tw ? row('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`, 'wrap') : ''}${row('BAIN', bain, 'wrap')}</ul>
-    ${E.length ? `<ul class="rc-l">${E.map(e => row(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '')).join('')}</ul>` : '<p class="rc-e">Aucun rendez-vous</p>'}
-    ${T.length ? `<ul class="rc-l">${T.slice(0, 4).map(t => row(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '')).join('')}${T.length > 4 ? `<li class="more"><i></i><span>+ ${T.length - 4} autres</span></li>` : ''}</ul>` : ''}
-    ${P.length ? `<ul class="rc-l">${P.map(p => row(frDate(p.fm.echeance, { day: '2-digit', month: '2-digit' }), '📁 ' + p.title)).join('')}</ul>` : ''}
-    <div class="rc-scan"></div></div>`;
-  const box = document.createElement('div'); box.className = 'rc'; box.innerHTML = html; document.body.appendChild(box);
-  const onKey = e => { if (e.key === 'Escape') close(); };
-  const close = () => { box.classList.add('out'); removeEventListener('keydown', onKey); setTimeout(() => box.remove(), 220); };
-  box.onclick = e => { if (e.target === box || e.target.closest('.rc-x')) close(); };
-  addEventListener('keydown', onKey);
-  vibrate(); decode($('.rc-t', box), 600, 150); $$('.rc-g b', box).forEach((b, i) => decode(b, 500, 250 + i * 90));
+  const li = (a, b, cls = '') => `<li class="${cls}"><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
+  const nums = (...a) => `<div class="nums">${a.map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
+  const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
+  const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
+  let html;
+  if (mo === 'soir') {
+    const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
+    html = `<div class="br"><p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites'], [T.length, 'restent'], [T2.length + E2.length, 'demain'])}
+      <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
+      <h3>Accomplissements</h3>${ul(li('★', done.length ? `${plural(done.length, 'victoire')} aujourd’hui` : 'Tu es venu jusqu’ici, c’est déjà ça') + (nin.length ? li('◆', `${plural(nin.length, 'projet')} presque ${nin.length > 1 ? 'finis' : 'fini'} : ${nin[0].title}`) : ''))}
+      <h3>Demain</h3>${ul(E2.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e))).join('') + T2.slice(0, 5).map(t => li('□', plain(t.text))).join('') + (late.length ? li('⚠', `${plural(late.length, 'tâche')} en retard à rattraper`, 'bad') : '') + rhythm(d2)) || '<p class="empty">Rien de prévu. Profites-en.</p>'}
+      <p class="wink">${esc(phrase('soirVanne', seed))}</p></div>`;
+  } else {
+    const nxt = E.find(e => !e.ad && e.s.slice(11, 16) >= now);
+    html = `<div class="br"><p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV'], [T.length, 'à faire'], [late.length, 'en retard'])}
+      ${nxt ? `<p class="hint" style="margin:10px 0 0">▸ Prochain : <b>${esc(ttl(nxt))}</b> à ${hm(nxt.s)}</p>` : ''}
+      <h3>La journée</h3>${ul(rhythm(d) + E.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '')).join('')) || '<p class="empty">Aucun rendez-vous.</p>'}
+      ${T.length ? `<h3>À faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '')).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`) : ''))}` : ''}
+      ${nin.length ? `<h3>Presque finis</h3>${ul(nin.slice(0, 2).map(p => li(p.pc + '%', `${p.title} : ${resteTxt(p.reste).toLowerCase()}`)).join(''))}` : ''}
+      <p class="wink">${esc(phrase('matinVanne', seed))}</p>
+      <div class="btns"><button class="btn" data-act="maintenant">Et maintenant ?</button></div></div>`;
+  }
+  const pan = layer(mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour', html);
+  vibrate();
+  $('[data-act=maintenant]', pan)?.addEventListener('click', () => closeLayer(() => maintenant()));
+}
+/* ==========================================================
+   Runa : « Et maintenant ? », liste « presque finis », messages délicats. Voix et calculs dans runa.js.
+   ========================================================== */
+const ninetyItems = I => I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).map(p => { const ts = tasksOf(p), nx = ts.find(t => !t.done); return { path: p.path, title: p.title, dom: p.dom, done: ts.filter(t => t.done).length, total: ts.length, next: nx ? plain(nx.text) : '' }; });
+const ninRow = p => `<button class="row" data-open="${esc(p.path)}"><span class="gl" style="color:${sc(p.dom)}">${ico('proj', 18)}</span><span class="m nin"><span class="t" style="font-family:var(--serif);font-size:16.5px">${esc(p.title)}</span><span class="s">${esc(resteTxt(p.reste))}${p.next ? ' Prochaine : ' + esc(p.next) : ''}</span><span class="bar" style="--c:${sc(p.dom)}"><i style="width:${p.pc}%"></i></span></span><span class="pcb">${p.pc}%</span></button>`;
+function presqueSheet() {
+  const L = presque(ninetyItems(buildIndex()));
+  layer('Presque finis', `<p class="say-b">${L.length ? 'Tout ce qui traîne à 90 %. Le dernier pas est le plus petit de tous : choisis-en un et finis-le pour de vrai.' : 'Rien à 90 % pour l’instant. Soit tu finis tout, soit tu ne commences rien. Je ne juge pas, je me demande juste.'}</p>${L.length ? `<div class="list">${L.map(ninRow).join('')}</div>` : ''}`);
+}
+let runaTimer = null;
+function maintenant(ignore = []) {
+  const I = buildIndex(), near = new Set(presque(ninetyItems(I), 70).map(p => p.path));
+  const cand = I.tasks.filter(t => !t.done && inS2(t)).map(t => ({ key: t.path + '#' + t.raw, text: plain(t.text), due: t.due, near: near.has(t.path), t }));
+  const c = prochaine(cand, today(), ignore), stop = () => { clearInterval(runaTimer); runaTimer = null; };
+  if (!c) { layer('Et maintenant ?', `<p class="say-b">${esc(ignore.length ? 'Plus rien d’autre à te proposer. Tu as fait le tour : respire, ou capture une idée.' : phrase('rien', today()))}</p><div class="btns"><button class="btn" data-cap>＋ Capturer une idée</button></div>`); return; }
+  const t = c.t, mn = minutes(c.text), seed = today() + ignore.length;
+  const pan = layer('Et maintenant ?', `<p class="say-b" id="mSay">${esc(defi(c, seed))}</p>
+    <div class="defi"><h3>${inline(t.text)}</h3><div class="meta">${esc(t.note.title)}${t.due ? ' · ' + dueLabel(t.due) : ''}</div></div>
+    <div class="timer" id="mT">${String(mn).padStart(2, '0')}:00</div><div class="bigbar"><i id="mB" style="width:0"></i></div>
+    <div class="btns"><button class="btn" id="mGo">Je m’y mets</button><button class="btn line" id="mOther">Une autre</button></div>
+    <div class="btns"><button class="btn line" id="mOpen">Ouvrir la tâche</button></div>`, { onClose: stop });
+  $('#mOther', pan).onclick = () => { stop(); maintenant([...ignore, c.key]); };
+  $('#mOpen', pan).onclick = () => { stop(); openThread(t.path, t.line, t.raw); };
+  const finish = () => {
+    stop();
+    if (!toggleLine(t.path, t.line, t.raw)) return;
+    ping($('#mGo', pan) || pan); render();
+    const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length;
+    $('.pb', ov).innerHTML = `<p class="say-b">${esc(phrase('victoire', seed))}</p><div class="defi"><h3>${plural(n, 'victoire')} aujourd’hui</h3><div class="meta">« ${esc(c.text)} » est rayée.</div></div><div class="btns"><button class="btn" id="mAgain">Et maintenant ?</button><button class="btn line" data-close>Je souffle</button></div>`;
+    $('#mAgain', ov).onclick = () => maintenant();
+  };
+  $('#mGo', pan).onclick = () => {
+    if (runaTimer) return finish();
+    const end = Date.now() + mn * 6e4; $('#mGo', pan).textContent = 'C’est fait ✓';
+    $('#mOther', pan).hidden = true;
+    const tick = () => {
+      const left = Math.max(0, Math.round((end - Date.now()) / 1000)), T = $('#mT', pan); if (!T) return stop();
+      T.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; $('#mB', pan).style.width = (100 - left / (mn * 60) * 100) + '%';
+      if (!left) { T.classList.add('fin'); T.textContent = 'Temps !'; $('#mSay', pan).textContent = 'Temps écoulé. Fini ? Sinon, dix minutes de plus se négocient.'; clearInterval(runaTimer); }
+    };
+    runaTimer = setInterval(tick, 1000); tick();
+  };
+}
+// Message délicat : brouillon sans IA ; avec une clé API, Runa peut le réécrire
+function delicat() {
+  let type = MESSAGES[0][0], ton = TONS[0][0];
+  const chips = (id, L) => `<div class="chips" id="${id}">${L.map(([v, l], i) => `<button type="button" class="chip ${i ? '' : 'on'}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
+  const pan = layer('Message délicat', `<p class="say-b">Dire non, relancer, annoncer un retard : on part d’un brouillon, tu le fais tien.</p>
+    <span class="sub">Type de message</span>${chips('mdT', MESSAGES)}<span class="sub">Ton</span>${chips('mdN', TONS)}
+    <div class="fld"><label for="mdW">À qui ? (prénom)</label><input id="mdW" autocomplete="off"></div>
+    <div class="fld"><label for="mdS">De quoi ? (devis, facture, rendez-vous…)</label><input id="mdS" autocomplete="off"></div>
+    <textarea class="mout" id="mdO" aria-label="Brouillon"></textarea>
+    <div class="btns"><button class="btn" id="mdC">Copier</button>${cfg.aiKey ? '<button class="btn line askbtn" id="mdAI">◆ Runa le réécrit</button>' : ''}</div><p class="hint" id="mdH"></p>`, { page: true });
+  const O = $('#mdO', pan), gen = () => { O.value = message(type, { nom: $('#mdW', pan).value, sujet: $('#mdS', pan).value, ton }); };
+  chipGroup(pan, 'mdT', v => { type = v; gen(); }); chipGroup(pan, 'mdN', v => { ton = v; gen(); });
+  $('#mdW', pan).oninput = $('#mdS', pan).oninput = gen; gen();
+  $('#mdC', pan).onclick = () => navigator.clipboard?.writeText(O.value).then(() => toast('Message copié'), () => toast('Copie impossible : sélectionne le texte'));
+  const ai = $('#mdAI', pan);
+  if (ai) ai.onclick = async () => {
+    if (!navigator.onLine) return toast('Pas de réseau');
+    ai.disabled = true; $('#mdH', pan).textContent = 'Runa réfléchit…';
+    const conv = { model: aiModel(), sys: PERSONA + '\nTu réécris des messages délicats (dire non, relancer, annoncer un retard). Réponds uniquement par le message final, prêt à envoyer, en français, sans commentaire. Garde le vouvoiement du brouillon, reste poli et net, ne rajoute aucun fait inventé, garde les [crochets] à compléter.', msgs: [{ role: 'user', content: O.value }], cost: 0, log: [] };
+    try { const r = await aiRun(conv); if (r) O.value = r.trim(); $('#mdH', pan).textContent = `Réécrit par Runa · ${cents(conv.cost)}`; } catch (e) { $('#mdH', pan).textContent = '✗ ' + e.message; }
+    ai.disabled = false;
+  };
 }
 
 function calGuide() {
@@ -835,9 +901,11 @@ function calGuide() {
 }
 
 // Mini bloc d'instruments en tête de chaque écran (touche HUD)
-const z3 = n => String(n).padStart(3, '0');
-const ring = () => `<svg class="mr" viewBox="0 0 20 20" aria-hidden="true"><circle class="a" cx="10" cy="10" r="8.5"/><circle class="b" cx="10" cy="10" r="5"/><circle class="d" cx="10" cy="10" r="1.6"/></svg>`;
-const hudm = (left, right = '', cls = '') => `<div class="hudm brk ${cls}" aria-hidden="true">${ring()}<span>${left}</span>${right ? `<span class="rt">${right}</span>` : ''}</div>`;
+const z3 = n => String(n);
+const RUNE = { raidho: 'M7 3v18M7 3l10 6.5L7 16l10.5 5', sowilo: 'M17 3 8 11.5l8 1L7 21', berkano: 'M7 3v18M7 3l9 4.5L7 12l9 4.5L7 21', othala: 'M12 3l6 6-6 6-6-6zM12 15l-6 6M12 15l6 6' };
+const runeSvg = (n = 'raidho', size) => `<svg viewBox="0 0 24 24" ${size ? `width="${size}" height="${size}" ` : ''}aria-hidden="true"><path d="${RUNE[n]}"/></svg>`;
+const ring = () => `<svg class="mr" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="${RUNE.raidho}"/></svg>`;
+const hudm = (left, right = '', cls = '') => `<div class="hudm ${cls}" aria-hidden="true">${ring()}<span>${left}</span>${right ? `<span class="rt">${right}</span>` : ''}</div>`;
 const askRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl ask">◆</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(plain(x.fm.consigne || '') || excerpt(x) || 'Consigne dans la note')}</span></span><span class="r">${x.fm.demande ? frDate(x.fm.demande, { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 const GROUPES = [['Inspiration', 'Images, références, idées qui donnent envie'], ['Technique', 'Comment faire : réglages, outils, méthodes'], ['Planning', 'Organisation, routines, calendriers'], ['Modèles', 'Gabarits à recopier'], ['Clients', 'Une fiche par client ou public visé'], ['Recettes', 'Un travail réussi à refaire à l’identique (mail, devis, récap)'], ['Astuces', 'Trucs courts, avec un tag (bouton 💡 d’une note)']];
 const groupesRessources = () => { const have = [...new Set(buildIndex().idx.filter(y => y.kind === 'ressource' && y.sub).map(y => y.sub))].sort((a, b) => a.localeCompare(b, 'fr')); return [...have, ...GROUPES.map(g => g[0]).filter(g => !have.some(h => norm(h) === norm(g)))]; };
@@ -849,7 +917,7 @@ const noteRow = x => `<button class="row" data-open="${esc(x.path)}"><span class
 function shell() {
   document.body.innerHTML = `<div class="app">
     <aside class="side">
-      <div class="brand">${ring()}Cerveau</div><div class="kick">Second cerveau · PARA</div>
+      <div class="brand">${ring()}Cerveau</div><div class="kick">Avec Runa · PARA</div>
       <button class="btn capb" data-cap>${ico('plus', 18)} Capturer <span style="margin-left:auto;font:500 11px var(--mono);opacity:.6">N</span></button>
       ${['today', 'agenda', 'afaire', 'boite', 'notes'].map(v => `<button class="nav" data-view="${v}">${ico({ today: 'today', agenda: 'cal', boite: 'inbox', afaire: 'task', notes: 'notes' }[v], 18)}${VIEWS[v]}<span class="c" data-count="${v}"></span></button>`).join('')}
       <div class="sep">Domaines</div>
@@ -858,16 +926,19 @@ function shell() {
       <button class="nav" data-act="journal">${ico('journal', 18)}Journal du jour</button>
       <button class="nav" data-act="review">${ico('review', 18)}Revue de la semaine</button>
       <button class="nav" data-act="search">${ico('search', 18)}Aller à<span class="c">/</span></button>
-      <button class="nav" data-act="chat">${ico('chat', 18)}Discuter avec l’IA</button>
+      <button class="nav" data-act="maintenant">${ico('sowilo', 18)}Et maintenant ?</button>
+      <button class="nav" data-act="presque">${ico('berkano', 18)}Presque finis</button>
+      <button class="nav" data-act="delicat">${ico('othala', 18)}Message délicat</button>
+      <button class="nav" data-act="chat">${ico('chat', 18)}Parler à Runa</button>
       <div class="bottom"><span data-sync class="sync"></span><span data-synct style="flex:1"></span><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
     </aside>
     <main class="main"><div class="col">
       <header class="top"><div class="tt"><div class="kick" id="kick"></div><h1 id="ttl"></h1></div>
-        <div class="acts"><button class="ib" data-act="chat" aria-label="Discuter avec l’IA" title="Discuter avec l’IA">${ico('chat')}</button><button class="ib net-b" data-act="reseau" aria-label="Vue réseau" title="Vue réseau">${ico('net')}</button><button class="ib" data-act="sync" aria-label="Synchroniser"><span data-sync class="sync"></span></button><button class="ib" data-act="search" aria-label="Aller à une note">${ico('search')}</button><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
+        <div class="acts"><button class="ib" data-act="chat" aria-label="Parler à Runa" title="Parler à Runa">${ico('chat')}</button><button class="ib net-b" data-act="reseau" aria-label="Vue réseau" title="Vue réseau">${ico('net')}</button><button class="ib" data-act="sync" aria-label="Synchroniser"><span data-sync class="sync"></span></button><button class="ib" data-act="search" aria-label="Aller à une note">${ico('search')}</button><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.23.1</p>
+      <p class="foot">Cerveau · v2.24.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -915,26 +986,11 @@ function typeLead() {
   setTimeout(step, again ? 0 : 1100); // après la séquence d’allumage du HUD
 }
 function go(v) { if (ALIAS[v]) { todoMode = ALIAS[v][1]; v = ALIAS[v][0]; } if (v !== view) boot = true; view = v; saveUI(); scrollTo({ top: 0 }); render(); }
-// Texte qui se « décode » : caractères aléatoires qui se figent un à un
-function decode(el, dur = 700, delay = 0) {
-  if (!el) return; const target = el.textContent, glyphs = '█▓▒░<>/\\#01ΔΣ', t0 = performance.now() + delay;
-  const f = now => { if (!el.isConnected) return; const k = (now - t0) / dur; el.textContent = [...target].map((c, i) => c === ' ' || k * target.length > i ? c : k < 0 ? ' ' : glyphs[Math.floor(Math.random() * glyphs.length)]).join(''); if (k < 1) requestAnimationFrame(f); else el.textContent = target; };
-  requestAnimationFrame(f);
-}
-// Séquence d'allumage du HUD (au lancement et à chaque changement d'écran) : coins qui se referment, compteurs qui défilent
+// Les lignes de l'écran arrivent en cascade, une à une
 let boot = true, splashing = false, lastHTML = '', typingDone = false;
 function bootFX(root) {
   if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const blocks = $$('.hud, .hudm', root);
-  blocks.forEach(b => { b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); });
-  $$('.lbl, .list > .row, .duo > button, .chips, .qadd, details.para, .btns', root).forEach((n, i) => { n.classList.remove('rin'); void n.offsetWidth; n.style.setProperty('--d', (250 + Math.min(i, 16) * 60) + 'ms'); n.classList.add('rin'); });
-  decode($('#ttl'), 700);
-  $$('.hud b, .hudm b', root).forEach(b => {
-    const m = /^(\d+)(.*)$/.exec(b.textContent.trim()); if (!m) return;
-    const end = +m[1], pad = m[1].length, rest = m[2], t0 = performance.now() + 350, d = 1300;
-    const f = now => { if (!b.isConnected) return; const k = Math.max(0, Math.min(1, (now - t0) / d)); const v = k < 1 ? Math.floor(end * (1 - (1 - k) ** 3)) : end; b.textContent = String(v).padStart(pad, '0') + rest; if (k < 1) requestAnimationFrame(f); };
-    b.textContent = '0'.repeat(pad) + rest; requestAnimationFrame(f);
-  });
+  $$('.runa, .cta, .trio, .lbl, .list > .row, .duo > button, .chips, .qadd, details.para, .btns', root).forEach((n, i) => { n.classList.remove('rin'); void n.offsetWidth; n.style.setProperty('--d', (80 + Math.min(i, 14) * 45) + 'ms'); n.classList.add('rin'); });
 }
 
 /* ---------- Aujourd'hui ---------- */
@@ -946,26 +1002,27 @@ function vToday(I, lateAll) {
   const week = T.filter(t => t.due > today() && t.due <= addDays(today(), 7)).sort((a, b) => a.due.localeCompare(b.due));
   const projs = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort((a, b) => (a.fm.echeance || '9').localeCompare(b.fm.echeance || '9'));
   const revDue = !UI.review || daysTo(UI.review) <= -7;
-  const lead = late.length ? `Il y a <em>${plural(late.length, 'tâche')} en retard</em>. On commence par « ${esc(plain(late[0].text))} » ?`
-    : I.box.length > 5 ? `<em>${I.box.length} choses</em> attendent dans la boîte. Deux minutes de tri, et la tête est plus légère.`
-    : tod.length ? `<em>${plural(tod.length, 'chose')}</em> à faire aujourd'hui${week.length ? `, ${week.length} d'ici une semaine` : ''}.`
+  const seed = today(), em = t => esc(t).replace(/^(\d+\s+\S+)/, '<em>$1</em>');
+  const lead = late.length ? em(accueil('retard', late.length, seed)) + ` Par « ${esc(plain(late[0].text))} » ?`
+    : I.box.length > 5 ? em(accueil('boite', I.box.length, seed))
+    : tod.length ? em(accueil('jour', tod.length, seed))
     : !projs.length ? `Aucun projet en cours${sphere ? ' ici' : ''}. Un projet, c'est un objectif avec une fin : <em>lance le premier</em>.`
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
-    : `Rien d'urgent. Une idée qui passe ? <em>Capture-la</em>, ta tête n'est pas faite pour stocker.`;
-  const pend = Object.values(notes).filter(n => n.dirty).length;
-  const open = I.tasks.filter(t => !t.done).length, all = I.tasks.length, seg = all ? Math.round((all - open) / all * 10) : 0, z = n => String(n).padStart(3, '0');
-  const st = !ghReady() ? 'Mode local' : sstate === 'err' ? 'Liaison · erreur' : pend ? `Liaison · ${pend} en attente` : 'Liaison GitHub · OK';
-  const hud = `<div class="hud" aria-hidden="true"><svg class="hud-ring" viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="19.4"/><path class="sw" d="M20 20 L20 3 A17 17 0 0 1 34.7 11.5 Z"/><circle class="a" cx="20" cy="20" r="17.2"/><circle class="b" cx="20" cy="20" r="13"/><circle class="c" cx="20" cy="20" r="8"/><circle class="d" cx="20" cy="20" r="3"/></svg>
-    <div class="hud-d"><div class="hud-t"><i class="blip"></i><span>${st}</span><span class="clk" data-clock></span></div>
-    <div class="hud-g"><span><b>${z(notesOf(I).n)}</b>Notes</span><span><b>${z(I.box.length)}</b>Boîte</span><span><b>${z(open)}</b>Tâches</span><span class="${I.asks.length ? 'hot' : ''}"><b>${z(I.asks.length)}</b>Assistant</span><span class="seg" title="Tâches faites">${Array.from({ length: 10 }, (_, i) => `<i class="${i < seg ? 'on' : ''}"></i>`).join('')}</span></div></div>${hudX(I)}</div>`;
-  let h = domsHTML() + hud + `<p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p>`;
+    : esc(accueil('calme', 0, seed));
+  const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
+  const vic = `<div class="vic">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
+  const runa = `<div class="runa"><span class="rivet" style="left:8px"></span><span class="rivet" style="right:8px"></span><div class="rune">${runeSvg('raidho')}</div><div class="say"><div class="who">RUNA</div><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div>${vic}</div>`;
+  const mo = moment(new Date().getHours());
+  let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
+    + `<div class="trio"><button data-act="presque">${runeSvg('berkano')}<span><b>Presque finis</b><small>${nin.length ? 'Le dernier pas' : 'Rien à finir'}</small></span>${nin.length ? `<span class="n">${nin.length}</span>` : ''}</button><button data-act="delicat">${runeSvg('othala')}<span><b>Message délicat</b><small>Dire non, relancer</small></span></button></div>`;
   h += todayPills(); // Violette, PhantStudio
   h += agendaHTML(); // rendez-vous du jour
-  h += `<div class="btns"><button class="btn line" data-act="recap">${ico('review', 16)} Récap du jour</button></div>`;
+  h += `<div class="btns"><button class="btn line" data-act="recap">${ico('review', 16)} ${mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>`;
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
     : `<div class="list"><p class="empty">Rien de prévu aujourd’hui.${next ? ` Prochaine : « ${esc(plain(next.text))} », ${dueLabel(next.due)}.` : ''}</p></div>`);
+  if (nin.length) h += `<div class="lbl"><b>Presque finis</b><a class="more" href="#" data-act="presque">Tout voir</a></div><div class="list">${nin.slice(0, 2).map(ninRow).join('')}</div>`;
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
   if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
   h += lbl('Projets en cours', projs.length ? 'Tous' : '', 'projets') + (projs.length ? `<div class="list">${projs.slice(0, 3).map(projRow).join('')}</div>` : `<div class="list"><p class="empty">Aucun projet en cours.</p></div><div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button></div>`);
@@ -976,7 +1033,7 @@ function vToday(I, lateAll) {
 /* ---------- Boîte ---------- */
 function vBoite(I) {
   if (!I.box.length) return `<p class="lead">Boîte vide. <em>Rien ne traîne</em>, ni ici ni dans ta tête.</p><div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
-  return hudm(`File d'attente ▸ <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● Tri requis</span>') + `<p class="lead">Pour chaque élément, une seule question : <em>c’est une tâche, une note ou un projet ?</em></p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
+  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `<p class="lead">Pour chaque élément, une seule question : <em>c’est une tâche, une note ou un projet ?</em></p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
     `<div class="list" style="margin-top:14px">${I.box.map(x => `<div class="row"><span class="gl">${dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t clk" data-open="${esc(x.path)}" style="cursor:pointer;white-space:normal;font-family:var(--serif);font-size:16.5px">${esc(x.title)}</span>${x.body.trim() ? `<div class="doc" style="font-size:13.5px;color:var(--ink2);max-height:120px;overflow:hidden;margin-top:4px">${md(x.body)}</div>` : ''}<div class="btns" style="margin-top:8px"><button class="btn sm" data-classify="${esc(x.path)}" style="flex:0">Trier</button><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></span><span class="r">${x.fm.cree ? frDate(x.fm.cree, { day: 'numeric', month: 'short' }) : ''}</span></div>`).join('')}</div>`;
 }
 
@@ -1031,7 +1088,7 @@ function notesOf(I) {
 }
 function vNotes(I) {
   const { keep, T, J, A } = notesOf(I);
-  let h = domsHTML() + hudm(`Carnet ▸ <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
+  let h = domsHTML() + hudm(`Carnet : <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map(noteRow).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
   h += `<p class="hint notes-hint">Ce que tu veux <b>garder</b> : idées, recettes, liens, infos. Ce qui est à <b>faire</b> vit dans « À faire ».</p>`;
   const loose = keep.filter(x => !x.sub), subs = [...new Set(keep.filter(x => x.sub).map(x => x.sub))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -1272,7 +1329,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ».';
-const ACTS = { chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }
@@ -1521,7 +1578,6 @@ function openNote(path) {
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
     <p class="path">${esc(path)}</p>`, { page: true, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
-  scanDoc($('#nMd', pan));
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(y.body, notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
   $('#nMd', pan).addEventListener('click', e => {
@@ -1591,7 +1647,7 @@ function openThread(path, line, raw) {
     <div class="composer"><div class="capw"><textarea class="big" id="thT" rows="3" placeholder="Écris dans le fil…" style="min-height:90px;font-size:17px"></textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
       <div class="thumbs" id="thI"></div><div class="chips" style="margin-top:6px"><button type="button" class="chip" id="thP">${ico('camera', 16)} Photo / fichier</button></div>
       <label class="askchk"><input type="checkbox" id="thA"> ◆ Demander à l’assistant <small>réponse ou questionnaire dans le fil</small></label>
-      <div class="btns">${cfg.aiKey ? '<button class="btn line askbtn" id="thAI">◆ Réponse de l’IA</button>' : ''}<button class="btn" id="thOk">Envoyer</button></div></div>`, { page: true });
+      <div class="btns">${cfg.aiKey ? '<button class="btn line askbtn" id="thAI">◆ Réponse de Runa</button>' : ''}<button class="btn" id="thOk">Envoyer</button></div></div>`, { page: true });
   hydrate($('#thM', pan));
   if (tp) bindQz($('#thM', pan), tp, () => openThread(path, i, notes[path].text.split('\n')[i]));
   $('#thCk', pan).onclick = e => { const L = notes[path].text.split('\n'); if (toggleLine(path, i, L[i])) ping(e.currentTarget); render(); openThread(path, i, notes[path].text.split('\n')[i]); };
@@ -1679,29 +1735,6 @@ function askSheet(path) {
   setTimeout(() => $('#aC', pan).focus(), 120);
   $('#aOk', pan).onclick = () => { setFm(path, { assistant: 'à traiter', consigne: $('#aC', pan).value.trim().replace(/\s+/g, ' ') || undefined, demande: today(), traite: undefined }); toast('Confiée à l’assistant ◆'); vibrate(); render(); openNote(path); };
   if ($('#aOff', pan)) $('#aOff', pan).onclick = () => { setFm(path, { assistant: undefined, consigne: undefined, demande: undefined }); toast('Retirée'); render(); openNote(path); };
-}
-
-/* Le scanner : une ligne lumineuse descend la note ; chaque bloc passe du digital à sa police normale à son passage */
-function scanDoc(el) {
-  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const blocks = $$('p, li, h3, h4, h5, blockquote, .task, pre, img, hr', el);
-  if (!blocks.length) return;
-  el.classList.add('digi');
-  const line = document.createElement('div'); line.className = 'scanl'; line.innerHTML = '<span class="scant">Scan 000%</span>'; el.appendChild(line); const tag = line.firstChild;
-  // La ligne avance à vitesse constante dans la mise en page réelle : chaque bloc change de police
-  // à l'instant où elle le touche, et ce qui est en dessous se recale avant d'être atteint (pas de décalage).
-  const v = Math.max(.2, el.offsetHeight / 3200); let y = 0, last = performance.now() + 500;
-  const tick = now => {
-    if (!el.isConnected) return;
-    if (now > last) { y += (now - last) * v; last = now; }
-    for (const b of blocks) if (!b.classList.contains('std') && b.offsetTop <= y) { b.classList.add('std', 'glx'); setTimeout(() => b.classList.remove('glx'), 280); }
-    const end = el.offsetHeight;
-    tag.textContent = `Scan ${String(Math.min(100, Math.round(y / end * 100))).padStart(3, '0')}%`;
-    line.style.top = Math.min(y, end) + 'px';
-    if (y < end) requestAnimationFrame(tick);
-    else { el.classList.remove('digi'); blocks.forEach(b => b.classList.remove('std')); line.animate([{ opacity: 1 }, { opacity: 0 }], 300).onfinish = () => line.remove(); }
-  };
-  requestAnimationFrame(tick);
 }
 
 /* ---------- Trucs et astuces : ranger la note avec un ou plusieurs tags (#Typographie…) ---------- */
@@ -1914,7 +1947,7 @@ function search() {
   q.onkeydown = e => { if (e.key === 'Enter' && q.value.trim()) { e.preventDefault(); $('.list button', out)?.click(); } };
 }
 
-/* ---------- Discuter avec l'IA (API Claude, appelée depuis cet appareil avec ta clé) ----------
+/* ---------- Parler à Runa (API Claude, appelée depuis cet appareil avec ta clé) ----------
    L'IA voit les titres des notes et les tâches ouvertes ; elle ouvre une note quand elle en a besoin
    et peut seulement ranger une nouvelle note dans la Boîte. La conversation reste sur cet appareil. */
 // Prix en $ par million de jetons : entrée, sortie, lecture du cache (écriture du cache = 1,25 × entrée)
@@ -1935,7 +1968,8 @@ function aiSystem() {
   const I = buildIndex(), K = k => KIND(k)?.short || k;
   const list = I.idx.filter(x => x.kind !== 'fil').sort((a, b) => a.kind.localeCompare(b.kind) || byTitle(a, b)).map(x => `- ${x.title} (${K(x.kind)}${x.sub ? ' / ' + x.sub : ''}${x.dom ? ', ' + x.dom : ''})`).join('\n');
   const open = I.tasks.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 80).map(t => `- ${plain(t.text)}${t.due ? ' 📅 ' + t.due : ''} [${t.note.title}]`).join('\n');
-  return `Tu es l’assistant du second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
+  return `${PERSONA}
+Tu travailles sur le second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
 Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux pas modifier ni supprimer ses notes : pour garder une idée ou des tâches, propose de les ranger dans sa Boîte (ranger_dans_la_boite) et ne le fais que s’il est d’accord ou le demande.
 Nous sommes le ${frDate(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
 
@@ -1957,7 +1991,7 @@ function aiTool(name, a) {
     return { t: L.length ? L.map(x => `- ${x.title} : ${excerpt(x)}`).join('\n') : 'Rien trouvé.', see: `a cherché « ${a.texte} »` };
   }
   if (name === 'ranger_dans_la_boite') {
-    const p = createNote(uniquePath(dirOf('boite'), a.titre || firstLine(a.texte) || 'Note de l’IA'), build({ cree: today(), source: 'IA' }, String(a.texte || '').trim() + '\n'));
+    const p = createNote(uniquePath(dirOf('boite'), a.titre || firstLine(a.texte) || 'Note de Runa'), build({ cree: today(), source: 'IA' }, String(a.texte || '').trim() + '\n'));
     render(); return { t: `Note « ${titleOf(p)} » rangée dans la Boîte.`, see: `a rangé « ${titleOf(p)} » dans la Boîte`, path: p };
   }
   return { t: 'Outil inconnu.', err: true };
@@ -1997,7 +2031,7 @@ function chat(pre = '', about = '') {
   if (!conv || conv.model !== aiModel() || now() - (conv.at || 0) > 6 * 36e5 || (about && conv.about !== about)) conv = fresh();
   if (about && !conv.msgs.length) { conv.about = about; conv.log = [{ who: 'tool', t: `discussion sur « ${titleOf(about)} »`, path: about }]; } // un autre modèle = nouvelle discussion (la réflexion d’un modèle n’est pas relue par un autre)
   const save = () => write('chat', conv);
-  const bubble = (who, html) => `<div class="msg ${who === 'ai' ? 'ai' : 'me'}"><div class="mh">${who === 'ai' ? '◆ IA' : 'Moi'}</div><div class="doc">${html}</div></div>`;
+  const bubble = (who, html) => `<div class="msg ${who === 'ai' ? 'ai' : 'me'}"><div class="mh">${who === 'ai' ? '◆ Runa' : 'Moi'}</div><div class="doc">${html}</div></div>`;
   const draw = () => {
     const M = $('#chM', pan); if (!M) return;
     M.innerHTML = (conv.log.map(e => e.who === 'tool' ? `<p class="hint chtool">◆ ${esc(e.t)}${e.path ? ` · <a href="#" data-open="${esc(e.path)}">ouvrir</a>` : ''}</p>` : bubble(e.who, e.who === 'ai' ? md(e.t) : esc(e.t).replace(/\n/g, '<br>'))).join('') || '<p class="empty">Pose une question sur tes notes, tes projets, ta semaine…</p>')
@@ -2006,7 +2040,7 @@ function chat(pre = '', about = '') {
     $('#chC', pan).textContent = conv.log.length ? `${AI_MODELS[conv.model].n.split(' ·')[0]} · cette discussion : ${cents(conv.cost)}` : AI_MODELS[conv.model].n;
     const pb = $('.ov .pb'); if (pb) pb.scrollTop = pb.scrollHeight;
   };
-  const pan = layer('Discuter avec l’IA', `
+  const pan = layer('Parler à Runa', `
     <div class="msgs" id="chM"></div>
     <div class="composer"><textarea class="big" id="chT" rows="3" placeholder="Écris ta question…" style="min-height:80px;font-size:17px">${esc(pre)}</textarea>
       <div class="btns"><button class="btn line" id="chN">Nouvelle discussion</button><button class="btn" id="chOk">Envoyer</button></div>
@@ -2206,7 +2240,7 @@ function settings(focus) {
     </details><details class="sdet"><summary>Agenda Google</summary>
     ${f('sC', 'Clé de l’agenda (reste sur cet appareil)', cfg.calKey || '', 'type="password" autocomplete="off" placeholder="la même que CAL_KEY dans GitHub"')}
     <button type="button" class="btn sm line" data-act="calguide" style="margin:-6px 0 12px">Comment relier mon agenda ?</button>
-    </details><details class="sdet"><summary>Discuter avec l’IA</summary>
+    </details><details class="sdet"><summary>Runa : clé API (facultative)</summary>
     ${f('sA', 'Clé API Claude (reste sur cet appareil)', cfg.aiKey || '', 'type="password" autocomplete="off" placeholder="sk-ant-…"')}
     <div class="fld"><label for="sAM">Modèle</label><select id="sAM">${Object.entries(AI_MODELS).map(([k, m]) => `<option value="${k}" ${aiModel() === k ? 'selected' : ''}>${m.n}</option>`).join('')}</select></div>
     <p class="hint" style="margin:-6px 0 14px">Clé à créer sur console.anthropic.com → API Keys. Fixe-y un plafond de dépense mensuel.</p>
@@ -2266,65 +2300,16 @@ function settings(focus) {
    ========================================================== */
 function splash() {
   splashing = true;
-  const P = (a, r) => [100 + r * Math.cos(a * Math.PI / 180), 100 + r * Math.sin(a * Math.PI / 180)].map(n => n.toFixed(2)).join(' ');
-  const arc = (a, r, w = 38) => `M${P(a - w, r)} A${r} ${r} 0 0 1 ${P(a + w, r)}`;
-  const nodes = [-120, 0, 120].map(a => P(a, 58).split(' '));
-  const nNotes = Object.keys(notes).filter(isNotePath).length, nBox = Object.keys(notes).filter(p => isNotePath(p) && kindOf(p) === 'boite').length;
-  const log = [`Initialisation du noyau`, `Liaison GitHub ${'.'.repeat(8)} ${ghReady() ? 'OK' : 'LOCAL'}`, `${String(nNotes).padStart(3, '0')} notes indexées · ${String(nBox).padStart(3, '0')} en boîte`, `Perso · Salarié · PhantStudio : en ligne`, `Systèmes prêts. Bonjour.`];
   const el = document.createElement('div'); el.className = 'splash'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="sp-bg"></div><svg class="sp-logo" viewBox="0 0 200 200">
-      <defs><radialGradient id="spg"><stop class="sp-stop0" offset="0"/><stop class="sp-stop1" offset=".35"/><stop class="sp-stop2" offset="1"/></radialGradient></defs>
-      <circle class="sp-glow" cx="100" cy="100" r="70" fill="url(#spg)"/>
-      <circle class="sp-ticks" cx="100" cy="100" r="82"/>
-      <circle class="sp-thin" cx="100" cy="100" r="70" pathLength="100"/>
-      ${[-60, 60, 180].map((a, i) => `<path class="sp-arc" style="--i:${i}" d="${arc(a, 58)}" pathLength="100"/>`).join('')}
-      <g class="sp-radar"><path d="M100 100 L${P(-90, 48)} A48 48 0 0 1 ${P(-30, 48)} Z"/></g>
-      <circle class="sp-dash" cx="100" cy="100" r="48"/>
-      <polygon class="sp-tri" points="${nodes.map(n => n.join(',')).join(' ')}" pathLength="100"/>
-      ${nodes.map(([x, y], i) => `<g class="sp-node" style="--i:${i};transform-origin:${x}px ${y}px"><circle cx="${x}" cy="${y}" r="13"/><circle cx="${x}" cy="${y}" r="9.5" style="fill:${['#79b88b', '#7fa3e0', '#e8865c'][i]}"/></g>`).join('')}
-      <circle class="sp-core" cx="100" cy="100" r="9"/>
-    </svg>
-    <div class="sp-name" data-txt="CERVEAU">&nbsp;</div>
-    <div class="sp-log"></div>
-    <div class="sp-bar">${'<i></i>'.repeat(24)}</div>
-    <div class="sp-scan"></div>`;
-  document.body.appendChild(el);
-  document.body.classList.add('booting');
-  const timers = [], at = (ms, f) => timers.push(setTimeout(f, ms));
-  // Le nom se « décode »
-  const nm = $('.sp-name', el), target = nm.dataset.txt, glyphs = '█▓▒░<>/\\#01ΔΣ';
-  const t0 = performance.now() + 450;
-  const dec = now => { if (!el.isConnected) return; const k = (now - t0) / 750; nm.textContent = [...target].map((c, i) => k * target.length > i + 1 ? c : k < 0 ? ' ' : glyphs[Math.floor(Math.random() * glyphs.length)]).join(''); if (k < target.length / target.length + .3) requestAnimationFrame(dec); else nm.textContent = target; };
-  requestAnimationFrame(dec);
-  // Journal de démarrage tapé ligne à ligne
-  const lg = $('.sp-log', el);
-  log.forEach((l, i) => at(650 + i * 290, () => { const d = document.createElement('div'); d.textContent = '› '; lg.appendChild(d); let j = 0; const ty = () => { d.textContent = '› ' + l.slice(0, j); if (j < l.length) { j = Math.min(l.length, j + 2); setTimeout(ty, 11); } }; ty(); }));
-  // Barre segmentée
-  const segs = $$('.sp-bar i', el); segs.forEach((g, i) => at(600 + i * 58, () => g.classList.add('on')));
+  el.innerHTML = `<div class="glow"></div><svg viewBox="0 0 24 24"><path pathLength="100" d="${RUNE.raidho}"/></svg><div class="nm">RUNA</div>`;
+  document.body.appendChild(el); document.body.classList.add('booting');
   let done = false;
   const finish = () => {
-    if (done) return; done = true; timers.forEach(clearTimeout);
-    splashing = false; boot = true; render(); // l'écran est prêt sous le démarrage : rien de lourd pendant l'animation
-    const logo = $('.sp-logo', el);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const a = logo.getBoundingClientRect(), ring = $('#view .hud-ring'), r = ring?.getBoundingClientRect();
-      const fly = r && r.width && r.top >= 0 && r.bottom <= innerHeight;
-      if (fly) ring.style.opacity = '0';
-      const D = 820, ease = 'cubic-bezier(.7,0,.2,1)';
-      const tf = fly ? `translate(${(r.left + r.width / 2) - (a.left + a.width / 2)}px, ${(r.top + r.height / 2) - (a.top + a.height / 2)}px) scale(${(r.width * 1.18 / a.width).toFixed(3)}) rotate(180deg)` : 'scale(1.4)';
-      logo.animate([{ transform: 'none', opacity: 1 }, { transform: tf, opacity: fly ? 1 : 0 }], { duration: D, easing: ease, fill: 'forwards' });
-      $$('.sp-name, .sp-log, .sp-bar', el).forEach((n, i) => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-18px)' }], { duration: 300, delay: i * 50, easing: 'ease-in', fill: 'forwards' }));
-      $('.sp-bg', el).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560, delay: 220, easing: 'ease-out', fill: 'forwards' });
-      $('.sp-scan', el).animate([{ transform: `translateY(${innerHeight}px)`, opacity: 0 }, { opacity: 1, offset: .15 }, { transform: 'translateY(-10px)', opacity: 0 }], { duration: 700, delay: 140, easing: ease, fill: 'forwards' });
-      $('.app').animate([{ transform: 'translateY(14px) scale(.985)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 640, delay: 230, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-      setTimeout(() => {
-        if (fly) { ring.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' }).onfinish = () => { ring.style.opacity = ''; }; }
-        el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => { el.remove(); document.body.classList.remove('booting'); };
-      }, D - 60);
-    }));
+    if (done) return; done = true; splashing = false; boot = true; render();
+    $('.app').animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { el.remove(); document.body.classList.remove('booting'); };
   };
-  at(2050, finish);
-  el.addEventListener('pointerdown', finish);
+  setTimeout(finish, 1500); el.addEventListener('pointerdown', finish);
 }
 
 shell();

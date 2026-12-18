@@ -83,7 +83,7 @@ Bouton 💬 en haut (ou « Discuter avec l'IA » sur ordinateur) : une discussio
 
 ## Polices
 
-Les touches « HUD » utilisent Share Tech Mono et Orbitron (licence SIL Open Font License, fichiers dans `fonts/`), hébergées avec l'appli : aucune requête vers un service externe.
+Aucune police ni script extérieur : tout est hébergé avec l'appli.
 
 ## Fils de discussion
 

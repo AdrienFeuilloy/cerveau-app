@@ -3,6 +3,7 @@
 Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichier, sans bibliothèque ni script extérieur).
 
 ## Fichiers
+- `runa.js` : la voix et les calculs de Runa (phrases, « Et maintenant ? », presque finis, messages délicats), sans réseau ni dépendance, testés dans `tests/runa.test.mjs`.
 - `index.html` : coquille minimale. `style.css` : styles. `sw.js` : cache hors ligne. `manifest.webmanifest` : installation.
 - Les notes ne sont pas ici : ce sont des fichiers Markdown d'un dépôt privé (voir `README.md`).
 
@@ -26,3 +27,4 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - **Capturer** : `capture()`, champ de recherche « Ranger dans » alimenté par `captureTargets()` (Boîte, domaines, projets, groupes de Ressources, notes). Le choix est `dest` (`boite`, `note` ou `group`).
 - **Blocs** : `md()` pose `data-ln` (lignes du bloc dans la note) sur titres, paragraphes, puces, citations et code. Appui long ou clic droit sur l'un d'eux (`contextmenu` dans `openNote`) ouvre `blockSheet()` : tâche, note liée ou déplacement. Une section va du titre jusqu'au titre suivant de même niveau ou plus haut. `undoToast()` + `restoreNotes()` annulent pendant 8 secondes.
 - **Fichiers joints** : `prep(f)` (image réduite ou fichier ≤ 10 Mo), `dropZone(el, fn)` (dépôt et collage), `pickFiles`, `addMedia` (rangé dans `Fichiers/`, inséré avec `![[nom]]`). Une image s'affiche, les autres fichiers deviennent une pastille 📎 qui télécharge (`hydrate`). Branché sur Capturer, le fil d'une tâche et l'édition d'une note (bouton « 📎 fichier »).
+- **Runa** (v2.24.0) : l'accueil est une carte de Runa (`runa` dans `vToday`), un gros bouton `maintenant()` (tâche choisie par `prochaine`, défi chronométré, victoire comptée avec la date `✅` du jour), `presqueSheet()` / `ninetyItems()` (projets à 60 % ou plus), `delicat()` (brouillon sans IA, réécriture par l'IA si une clé API est saisie), `recapDay()` (briefing avant midi, récap après 17 h). Ambiance dans la dernière partie de `style.css` (vert aurore `--hud`, braise `--ember`, thème sombre = nuit boréale). Le démarrage `splash()` grave la rune ᚱ.
