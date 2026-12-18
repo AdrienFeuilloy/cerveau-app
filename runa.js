@@ -10,58 +10,94 @@ export const pick = (arr, seed) => arr[hash(seed) % arr.length];
 
 const L = {
   matin: [
-    'Le café est chaud, la to-do aussi. Allez, on y va.',
+    'Le café est chaud, la to-do aussi. On y va.',
     'Debout. Le monde ne va pas se terminer tout seul, et ta liste non plus.',
-    'Journée neuve, zéro faute pour l’instant. Profites-en.',
-    'Tu es plus fort que ta liste. Elle, elle ne le sait pas encore.',
-    'Respire, étire-toi, et attaque par le plus petit morceau. Le reste suivra, il est lâche.',
-    'Une chose après l’autre : ce n’est pas glamour, mais ça marche.',
+    'Journée neuve, zéro faute au compteur. Ça ne durera pas, profites-en.',
+    'Dehors il gèle. Ici, le feu est lancé. Reste au chaud et avance.',
+    'Respire, étire-toi, et attaque par le plus petit morceau. Le reste est lâche, il suivra.',
+    'Aujourd’hui, le boss de fin est ta liste. Niveau facile, je l’ai réglé moi-même.',
+    'Ce matin, tu as tout pour réussir : un cerveau, des tâches, et moi. Les deux premiers sont discutables.',
+    'Une aurore, un café, une to-do : la routine des gens qui s’en sortent. Je ne dis pas que tu en fais partie, je te regarde.',
+    'On ne conquiert pas la journée d’un coup. On la grignote, comme un chat avec un radiateur.',
+    'Mission du jour : être un peu plus efficace qu’hier. Barre basse, je l’ai voulu.',
+    'Tu t’es levé. La partie la plus dure est faite. Le reste, c’est du bonus.',
+    'Le froid sert à une chose : rendre les excuses moins confortables. Allez.',
   ],
   matinVanne: [
-    'Procrastiner demain, c’est possible. Aujourd’hui, c’est déjà pris.',
+    'Procrastiner demain est possible. Aujourd’hui est déjà pris.',
     'Si ça te rassure, la poussière aussi attend le bon moment.',
     'Ta to-do ne mord pas. Mais elle grossit quand on ne la regarde pas.',
-    'Je ne dis pas que tu es lent. Je dis que les tortues t’adorent.',
-    'Mourir, c’est la seule deadline qui ne se décale pas. Le reste est négociable.',
+    'Je ne dis pas que tu es lent. Je dis que les tortues te font des signes.',
+    'Mourir est la seule deadline qui ne se décale pas. Le reste est négociable, et je négocie mal.',
+    'Fun fact : les tâches finies pèsent moins lourd que les tâches repoussées. Je ne l’ai pas vérifié, mais ça sonne vrai.',
+    'Un jour, tu me remercieras. Probablement tard et sans lien avec ce que j’ai dit.',
+    'Si tu entends un bruit de ventilateur, c’est ton cerveau qui démarre. Laisse-lui deux minutes.',
+    'Les héros commencent leur journée par un petit pas. Les autres, par Instagram. Je ne juge personne.',
+    'Hiver oblige : même ta motivation doit être décongelée.',
   ],
   soir: [
     'Journée bouclée. Pose le sac, pose la tête.',
     'Le feu est allumé, ferme la boutique.',
     'Ce qui n’est pas fait demain aura la même tête. Promis, je ne lui dis rien.',
-    'Tu as fait ce que tu pouvais. C’est déjà plus que la moyenne nationale.',
+    'Tu as fait ce que tu pouvais, et c’est déjà plus que la moyenne nationale.',
+    'Dehors la nuit est longue et silencieuse. Dedans, tu as le droit de lever le pied.',
+    'On range, on respire, on garde l’énergie pour ceux qui t’attendent à la maison.',
+    'Fin de partie. Sauvegarde automatique, pas besoin de tout porter dans ta tête cette nuit.',
+    'Le jour baisse, la liste aussi. Presque, en tout cas.',
   ],
   soirVanne: [
     'Demain est un autre jour. Souvent le même, en pire, mais bon.',
     'Si tu doutes de toi, regarde les gens qui ne font rien : tu es en avance.',
-    'Dors bien. La liste, elle, ne dort jamais, mais elle ne dit rien.',
+    'Dors bien. La liste ne dort jamais, mais elle ne dit rien.',
     'Les petits pas comptent. Ceux sur le canapé aussi, on ne juge pas.',
+    'Si une idée géniale te vient à 2 h du matin, balance-la-moi dans la Boîte. Tu l’auras oubliée sinon, comme d’habitude.',
+    'Je veille. Toi, tu ronfles. Chacun son rôle.',
+    'Ce soir, la seule tâche urgente est de t’endormir. Délégable à personne.',
+    'Bonne nuit. Je garde la porte ouverte et le feu en veilleuse.',
   ],
   jour: [
     'À mi-parcours : le plus dur, c’est de continuer.',
     'Pause finie ? Alors on repart, doucement mais sûrement.',
     'Une chose après l’autre, et celle-ci est la prochaine.',
+    'Le milieu de journée, c’est là que les bonnes intentions se font la malle. Je garde un œil dessus.',
+    'Midi passé : le moment idéal pour finir un truc que tu as commencé ce matin.',
   ],
   victoire: [
-    'Et d’une. Tu vois que ce n’était pas la mer à boire.',
+    'Et d’une. Tu vois, ce n’était pas la mer à boire.',
     'Rayée. Je ne dis pas que je suis fière, mais je souris.',
     'Bam. La liste vient de perdre un point de vie.',
     'Une de moins. Continue, ça devient suspect.',
     'Bien joué. Fais semblant d’être modeste, je ferai semblant d’y croire.',
+    'Et la foule est en délire. Enfin, moi. Je suis la foule.',
+    'Ça, c’est du travail. Je te le dirai une fois, profites-en.',
+    'Voilà. Un petit pas pour toi, un grand pas pour ma liste.',
+    'Tu m’avais caché ce talent. Ou alors tu t’es juste mis à la tâche, c’est pareil.',
+    'Fini. Le truc qui te pesait vient de partir en fumée. Je cherche un briquet pour fêter ça.',
+    'Tu as validé. Mon cœur d’algorithme fait une petite danse.',
+    'Efficace, discret, presque sexy. Presque.',
+    'Level up. Tu ne le sens pas, mais ta confiance vient de gagner un point.',
+    'Mission accomplie. Je ne te dis pas bravo, je te le murmure.',
   ],
   rangee: [
     'Rangé. Ta tête te dit merci.',
     'Dans la boîte. Une idée de moins à porter.',
     'Noté. Tu peux arrêter d’y penser, c’est mon boulot.',
+    'Capturée. Elle ne s’échappera pas, je l’ai à l’œil.',
+    'C’est au chaud. Tu en feras ce que tu veux, plus tard.',
+    'Bien vu. Les idées de 3 h du matin restent les meilleures, pas les plus utiles.',
+    'Gardée en lieu sûr, loin de ta mémoire de poisson rouge.',
+    'Reçu cinq sur cinq. Je classerai ça mieux que toi.',
   ],
   rien: [
     'Rien à faire ? Impossible. Capture une idée, ou profite : c’est rare.',
     'Liste vide. Soit tu es un génie, soit tu as oublié de noter. Je parie sur la deuxième.',
+    'Plus rien à te proposer. Un café, une idée, ou une sieste : à toi de choisir.',
   ],
   accueil: {
-    retard: n => [`${n > 1 ? n + ' tâches' : 'Une tâche'} en retard. Je ne juge pas, je constate. À voix haute.`, `Du retard : ${n}. Respire, on les range une par une.`],
-    boite: n => [`${n} trucs dans la boîte. Deux minutes de tri et la tête est plus légère.`],
-    jour: n => [`${n > 1 ? n + ' choses' : 'Une chose'} au programme aujourd’hui. Faisable, je te le dis.`, `${n > 1 ? n + ' tâches' : 'Une tâche'} pour aujourd’hui. On commence par laquelle ?`],
-    calme: ['Rien d’urgent. Une idée qui passe ? Capture-la, ta tête n’est pas faite pour stocker.'],
+    retard: n => [`${n > 1 ? n + ' tâches' : 'Une tâche'} en retard. Je ne juge pas, je constate. À voix haute.`, `Du retard : ${n}. Respire, on les range une par une.`, `${n} en retard. Ils ne vont pas se faire tout seuls, mais ils t’attendent calmement.`, `Compte rendu du front : ${n} tâche${n > 1 ? 's' : ''} sur la touche. On va les chercher.`],
+    boite: n => [`${n} trucs dans la boîte. Deux minutes de tri et la tête est plus légère.`, `La boîte déborde un peu : ${n} éléments. Un petit tri, et on respire mieux.`, `${n} idées en attente. Elles font du bruit, tu les entends ?`],
+    jour: n => [`${n > 1 ? n + ' choses' : 'Une chose'} au programme aujourd’hui. Faisable, je te le dis.`, `${n > 1 ? n + ' tâches' : 'Une tâche'} pour aujourd’hui. Par laquelle on commence ?`, `Au menu du jour : ${n}. Rien d’insurmontable, même pour toi.`, `${n > 1 ? n + ' trucs' : 'Un truc'} à faire aujourd’hui. Le reste peut attendre, il a l’habitude.`],
+    calme: ['Rien d’urgent. Une idée qui passe ? Capture-la, ta tête n’est pas faite pour stocker.', 'Ciel dégagé, aucune urgence. Un bon moment pour avancer sur ce qui compte vraiment.', 'Silence radio côté urgences. Je n’ai pas l’habitude, ça m’inquiète un peu.'],
   },
 };
 
@@ -69,7 +105,7 @@ const L = {
 export function parle(ecran, n, seed, n2 = 0) {
   const ln = {
     boite: n === 0 ? ['Boîte vide. Rien ne traîne, ni ici ni dans ta tête. Je suis presque émue.', 'Zéro dans la boîte. Ça mérite un café, et pas un petit.']
-      : n <= 3 ? [`${n} ${n > 1 ? 'choses' : 'chose'} dans la boîte. Deux minutes et c’est plié. Chiche ?`, `Seulement ${n} à trier. Même toi, tu peux le faire avant le café.`]
+      : n <= 3 ? [`${n} ${n > 1 ? 'choses' : 'chose'} dans la boîte. Deux minutes et c’est plié.`, `Seulement ${n} à trier. Même toi, tu peux le faire avant le café.`, `${n} à ranger. C’est l’affaire d’une minute, deux si tu discutes avec toi-même.`]
       : [`${n} trucs qui traînent. Ta boîte n’est pas une cave : on trie, un par un.`, `${n} éléments en attente. Je ne juge pas, je compte. Et ça monte.`],
     afaire: n2 > 0 ? [`${n2} en retard. Je ne dis rien, je le note juste.`, `${n2} ${n2 > 1 ? 'tâches' : 'tâche'} en retard. Respire : on commence par la plus vieille.`]
       : n === 0 ? ['Rien à faire. Soit tu as tout fini, soit tu as oublié de noter. Je parie sur la deuxième.']
@@ -102,10 +138,16 @@ export const minutes = text => text.length <= 30 ? 10 : text.length <= 70 ? 15 :
 export function defi(task, seed) {
   const m = minutes(task.text);
   return pick([
-    `${m} minutes, chrono lancé. Tu fais « ${task.text} », rien d’autre. Je surveille.`,
-    `Défi : « ${task.text} » en ${m} minutes. Si tu y arrives, je te fais un compliment.`,
-    `${m} minutes pour « ${task.text} ». Pas besoin que ce soit parfait, juste que ce soit fait.`,
-    `Pari : « ${task.text} » bouclé en ${m} minutes. Tu ne tiens pas, tu me dois un café.`,
+    `${m} minutes, chrono lancé. « ${task.text} », rien d’autre. Je surveille.`,
+    `Défi : « ${task.text} » en ${m} minutes. Réussi, je te fais un compliment.`,
+    `${m} minutes pour « ${task.text} ». Pas parfait, juste fait.`,
+    `Pari : « ${task.text} » bouclé en ${m} minutes. Tu perds, tu me dois un café.`,
+    `Le boss du moment : « ${task.text} ». Tu as ${m} minutes, après il se régénère.`,
+    `« ${task.text} ». ${m} minutes. Je te laisse faire, je fais semblant de ne pas regarder.`,
+    `Mission éclair : « ${task.text} » en ${m} minutes. Va, héros, la liste t’attend.`,
+    `Pose le téléphone, ouvre « ${task.text} ». ${m} minutes et c’est plié.`,
+    `Hop. « ${task.text} », ${m} minutes. Si tu finis avant, tu as gagné du temps pour ne rien faire.`,
+    `Fais-moi plaisir : « ${task.text} » avant la fin du chrono (${m} min). Je te devrai une vanne.`,
   ], seed + task.key);
 }
 
