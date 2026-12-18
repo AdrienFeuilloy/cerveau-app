@@ -832,6 +832,14 @@ function presqueSheet() {
   const L = presque(ninetyItems(buildIndex()));
   layer('Presque finis', `<p class="say-b">${L.length ? 'Tout ce qui traîne à 90 %. Le dernier pas est le plus petit de tous : choisis-en un et finis-le pour de vrai.' : 'Rien à 90 % pour l’instant. Soit tu finis tout, soit tu ne commences rien. Je ne juge pas, je me demande juste.'}</p>${L.length ? `<div class="list">${L.map(ninRow).join('')}</div>` : ''}`);
 }
+// Mémoire de Runa : fiches et récaps de 3-Ressources/Runa (lus depuis le dépôt privé, comme toute note)
+const runaNotes = () => buildIndex().idx.filter(x => x.path.startsWith(R() + '3-Ressources/Runa/'));
+function memoireSheet() {
+  const X = runaNotes(), rc = x => /\/Récaps\//.test(x.path), dig = x => /\/Digérés\//.test(x.path) || x.fm.digere === 'oui', recent = (a, b) => b.title.localeCompare(a.title, 'fr');
+  const neufs = X.filter(x => rc(x) && !dig(x) && x.title !== 'README').sort(recent), vus = X.filter(x => rc(x) && dig(x)).sort(recent), fiches = X.filter(x => !rc(x)).sort(byTitle);
+  const full = x => `<details class="para"><summary><b>${esc(x.title)}</b></summary><div class="doc">${md(x.body)}</div><div class="btns"><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></details>`;
+  layer('Mémoire de Runa', `<p class="say-b">${neufs.length ? 'Ce que j’ai retenu et que je n’ai pas encore rangé dans mes fiches.' : 'Tout est rangé dans mes fiches. Rien en attente.'}</p>${neufs.map(full).join('')}${lbl('Mes fiches')}<div class="list">${fiches.map(noteRow).join('') || '<p class="empty">Aucune fiche.</p>'}</div>${vus.length ? `<details class="para"><summary><b>Récaps déjà rangés</b><span class="c">${vus.length}</span></summary><div class="list">${vus.map(noteRow).join('')}</div></details>` : ''}`);
+}
 let runaTimer = null;
 function maintenant(ignore = []) {
   const I = buildIndex(), near = new Set(presque(ninetyItems(I), 70).map(p => p.path));
@@ -932,6 +940,7 @@ function shell() {
       <button class="nav" data-act="presque">${ico('berkano', 18)}Presque finis</button>
       <button class="nav" data-act="delicat">${ico('othala', 18)}Message délicat</button>
       <button class="nav" data-act="chat">${ico('chat', 18)}Parler à Runa</button>
+      <button class="nav" data-act="memoire">${ico('rune', 18)}Mémoire de Runa</button>
       <div class="bottom"><span data-sync class="sync"></span><span data-synct style="flex:1"></span><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
     </aside>
     <main class="main"><div class="col">
@@ -940,7 +949,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.27.3</p>
+      <p class="foot">Cerveau · v2.28.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1320,7 +1329,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }
