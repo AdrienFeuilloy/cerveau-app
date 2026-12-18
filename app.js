@@ -940,7 +940,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.27.0</p>
+      <p class="foot">Cerveau · v2.27.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2027,14 +2027,14 @@ function chat(pre = '', about = '') {
   const draw = () => {
     const M = $('#chM', pan); if (!M) return;
     M.innerHTML = (conv.log.map(e => e.who === 'tool' ? `<p class="hint chtool">◆ ${esc(e.t)}${e.path ? ` · <a href="#" data-open="${esc(e.path)}">ouvrir</a>` : ''}</p>` : bubble(e.who, e.who === 'ai' ? md(e.t) : esc(e.t).replace(/\n/g, '<br>'))).join('') || '<p class="empty">Pose une question sur tes notes, tes projets, ta semaine…</p>')
-      + (chatBusy ? '<p class="hint chtool">◆ réfléchit…</p>' : '');
+      + (chatBusy ? '<p class="hint chtool">◆ Runa réfléchit…</p>' : '') + (conv.log.length ? '' : rsay('Je t’écoute. Une question, une idée, un truc à débloquer ? Dis-moi tout, je ne mords pas. Enfin, pas trop.'));
     hydrate(M);
     $('#chC', pan).textContent = conv.log.length ? `${AI_MODELS[conv.model].n.split(' ·')[0]} · cette discussion : ${cents(conv.cost)}` : AI_MODELS[conv.model].n;
     const pb = $('.ov .pb'); if (pb) pb.scrollTop = pb.scrollHeight;
   };
   const pan = layer('Parler à Runa', `
     <div class="msgs" id="chM"></div>
-    <div class="composer"><textarea class="big" id="chT" rows="3" placeholder="Écris ta question…" style="min-height:80px;font-size:17px">${esc(pre)}</textarea>
+    <div class="composer"><textarea class="big" id="chT" rows="3" placeholder="Dis-moi tout…" style="min-height:80px;font-size:17px">${esc(pre)}</textarea>
       <div class="btns"><button class="btn line" id="chN">Nouvelle discussion</button><button class="btn" id="chOk">Envoyer</button></div>
       <p class="hint" id="chC" style="text-align:center;margin-top:8px"></p></div>`, { page: true });
   draw();
