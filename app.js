@@ -938,7 +938,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.24.1</p>
+      <p class="foot">Cerveau · v2.25.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1011,7 +1011,9 @@ function vToday(I, lateAll) {
     : esc(accueil('calme', 0, seed));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
   const vic = `<div class="vic">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
-  const runa = `<div class="runa"><span class="rivet" style="left:8px"></span><span class="rivet" style="right:8px"></span><div class="rune">${runeSvg('raidho')}</div><div class="say"><div class="who">RUNA</div><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div>${vic}</div>`;
+  const st = !ghReady() ? 'mode local' : sstate === 'err' ? 'liaison : erreur' : 'liaison GitHub OK', cell = (n, l, hot) => `<span class="${hot && n ? 'hot' : ''}"><b>${n}</b>${l}</span>`;
+  const AUR = '<svg class="aur" viewBox="0 0 800 60" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 30Q50 4 100 30T200 30T300 30T400 30T500 30T600 30T700 30T800 30"/><path class="e" d="M0 36Q50 14 100 36T200 36T300 36T400 36T500 36T600 36T700 36T800 36"/></svg>';
+  const runa = `<div class="runa">${AUR}<span class="rivet" style="left:8px"></span><span class="rivet" style="right:8px"></span><div class="rune">${runeSvg('raidho')}</div><div class="say"><div class="who"><i class="blip"></i>RUNA · ${st}<span class="clk" data-clock></span></div><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div><div class="rg">${cell(notesOf(I).n, 'notes')}${cell(I.box.length, 'boîte')}${cell(I.tasks.filter(t => !t.done).length, 'tâches')}${cell(I.asks.length, 'assistant', true)}</div>${vic}</div>`;
   const mo = moment(new Date().getHours());
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
     + `<div class="trio"><button data-act="presque">${runeSvg('berkano')}<span><b>Presque finis</b><small>${nin.length ? 'Le dernier pas' : 'Rien à finir'}</small></span>${nin.length ? `<span class="n">${nin.length}</span>` : ''}</button><button data-act="delicat">${runeSvg('othala')}<span><b>Message délicat</b><small>Dire non, relancer</small></span></button></div>`;
@@ -2301,8 +2303,10 @@ function settings(focus) {
    ========================================================== */
 function splash() {
   splashing = true;
+  const kn = Object.keys(notes).filter(isNotePath), nBox = kn.filter(p => kindOf(p) === 'boite').length;
+  const log = ['ᚱ  Runa s’éveille', `Liaison GitHub … ${ghReady() ? 'OK' : 'LOCAL'}`, `${kn.length} notes lues · ${nBox} en boîte`, 'Prête. Je te guide.'];
   const el = document.createElement('div'); el.className = 'splash'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="glow"></div><svg viewBox="0 0 24 24"><path pathLength="100" d="${RUNE.raidho}"/></svg><div class="nm">RUNA</div>`;
+  el.innerHTML = `<div class="glow"></div><svg viewBox="0 0 24 24"><path pathLength="100" d="${RUNE.raidho}"/></svg><div class="nm">RUNA</div><div class="lg">${log.map((l, i) => `<div style="--i:${i}">${esc(l)}</div>`).join('')}</div><div class="sline"></div>`;
   document.body.appendChild(el); document.body.classList.add('booting');
   let done = false;
   const finish = () => {
@@ -2310,7 +2314,7 @@ function splash() {
     $('.app').animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
     el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { el.remove(); document.body.classList.remove('booting'); };
   };
-  setTimeout(finish, 1500); el.addEventListener('pointerdown', finish);
+  setTimeout(finish, 2100); el.addEventListener('pointerdown', finish);
 }
 
 shell();

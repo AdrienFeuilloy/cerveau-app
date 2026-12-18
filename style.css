@@ -245,11 +245,6 @@ a[data-wl].miss{opacity:.55}
 @keyframes glow{50%{opacity:.35}}
 
 /* 3. Synchro : deux arcs en sens contraires autour du point ; cochage : onde + mire */
-.sync{position:relative}
-.sync.busy,.sync.pending{background:var(--hud);box-shadow:0 0 7px var(--hud-glow)}
-.sync.busy::before,.sync.busy::after{content:"";position:absolute;border-radius:50%;border:1.5px solid transparent}
-.sync.busy::before{inset:-5px;border-top-color:var(--hud);border-right-color:var(--hud);animation:rot 1.6s linear infinite}
-.sync.busy::after{inset:-9px;border-bottom-color:var(--hud);opacity:.6;animation:rot 2.6s linear infinite reverse}
 
 /* Capture : la zone de saisie se « verrouille » (coins en équerre + balayage) */
 
@@ -569,3 +564,29 @@ html[data-theme="dark"] .btn:not(.line):not(.bad):not(.soft){color:#2a1608}
 .btn:disabled{opacity:.5}
 .top{background:color-mix(in srgb,var(--paper) 82%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .br li i{width:auto;min-width:34px}
+
+/* Une seule langue : runique et technologique. Relevés en mono, filets d'aurore, coins gravés, runes comme glyphes. */
+.runa,.hudm{--b:9px;background-image:linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud));background-size:var(--b) 1.5px,1.5px var(--b),var(--b) 1.5px,1.5px var(--b),var(--b) 1.5px,1.5px var(--b),var(--b) 1.5px,1.5px var(--b);background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%;background-repeat:no-repeat}
+.runa{background-color:var(--sheet)}
+.hudm{border-bottom:0;padding:8px 12px;margin:12px 0 6px;color:var(--hud);letter-spacing:.14em;text-transform:uppercase;font-size:10.5px}
+.hudm b{color:var(--ink)}
+.runa .who{display:flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.16em;font-size:10px;margin-bottom:8px}
+.runa .who .clk{margin-left:auto;color:var(--mut);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.blip{width:6px;height:6px;border-radius:50%;background:var(--hud);animation:glow 1.8s ease-in-out infinite;flex:none}
+.rg{position:relative;z-index:1;flex-basis:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:4px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rg span{display:flex;flex-direction:column;gap:2px;padding:8px 6px;background:var(--sheet);font:600 9.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);text-align:center}
+.rg b{font:700 20px/1 var(--mono);letter-spacing:0;color:var(--ink)}
+.rg .hot b{color:var(--ember)}
+.aur{position:absolute;left:0;bottom:0;width:200%;height:56px;opacity:.55;pointer-events:none;animation:aur 22s linear infinite}
+.aur path{fill:none;stroke-width:1.2}.aur .g{stroke:var(--hud)}.aur .e{stroke:var(--ember);opacity:.7}
+@keyframes aur{to{transform:translateX(-50%)}}
+.runa .vic{z-index:1}
+.br .nums b,.pcb{font-family:var(--mono);font-weight:700}
+.br h3,.lbl{font-family:var(--mono)}
+.splash .lg{position:relative;width:min(80vw,300px);min-height:70px;font:500 11px/1.7 var(--mono);letter-spacing:.06em;color:var(--hud)}
+.splash .lg div{opacity:0;animation:fadein .3s calc(.9s + var(--i)*.3s) forwards}
+.splash .lg div::before{content:"› ";color:var(--ember)}
+.splash .sline{position:absolute;left:0;right:0;height:1.5px;background:linear-gradient(90deg,transparent,var(--hud),transparent);opacity:0;animation:sweep 1.6s .4s ease-in-out forwards}
+@keyframes sweep{0%{top:12%;opacity:0}20%{opacity:.7}100%{top:92%;opacity:0}}
+.aur{height:38px;bottom:-8px;opacity:.45}
+.runa .vic{padding:4px 0 10px}
