@@ -938,7 +938,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.25.1</p>
+      <p class="foot">Cerveau · v2.25.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -970,21 +970,9 @@ function render() {
   net?.refresh(I);
   document.title = (I.box.length ? `(${I.box.length}) ` : '') + 'Cerveau';
 }
-// La phrase du jour s'écrit lettre par lettre, une seule fois à l'ouverture
+// La phrase de Runa apparaît d'un coup, en fondu
 let typed = false;
-function typeLead() {
-  const el = $('.lead'); if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) { typed = typingDone = true; el?.classList.remove('wait'); return; }
-  const again = typed; typed = true; el.dataset.t = '1';
-  const full = el.innerHTML, pr = $('.pr', el).outerHTML, txt = el.textContent.replace(/^›/, '');
-  let i = 0; el.classList.add('typing'); el.classList.remove('wait'); el.innerHTML = pr + '<span class="caret"></span>';
-  const step = () => {
-    if (!el.isConnected) return;
-    i += 1; el.innerHTML = pr + esc(txt.slice(0, i)) + '<span class="caret"></span>';
-    if (i < txt.length) setTimeout(step, txt[i - 1] === ' ' ? 55 : 32 + Math.random() * 30);
-    else { el.innerHTML = full + '<span class="caret"></span>'; setTimeout(() => { el.classList.add('glx'); setTimeout(() => { el.classList.remove('typing'); }, 220); setTimeout(() => { el.classList.remove('glx'); $('.caret', el)?.classList.add('off'); typingDone = true; }, 650); }, 1400); }
-  };
-  setTimeout(step, again ? 0 : 1100); // après la séquence d’allumage du HUD
-}
+function typeLead() { typed = typingDone = true; $('.lead')?.classList.remove('wait'); }
 function go(v) { if (ALIAS[v]) { todoMode = ALIAS[v][1]; v = ALIAS[v][0]; } if (v !== view) boot = true; view = v; saveUI(); scrollTo({ top: 0 }); render(); }
 // Les lignes de l'écran arrivent en cascade, une à une
 let boot = true, splashing = false, lastHTML = '', typingDone = false;
