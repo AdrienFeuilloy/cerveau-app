@@ -937,8 +937,8 @@ function shell() {
         <div class="acts"><button class="ib" data-act="chat" aria-label="Parler à Runa" title="Parler à Runa">${ico('chat')}</button><button class="ib net-b" data-act="reseau" aria-label="Vue réseau" title="Vue réseau">${ico('net')}</button><button class="ib" data-act="sync" aria-label="Synchroniser"><span data-sync class="sync"></span></button><button class="ib" data-act="search" aria-label="Aller à une note">${ico('search')}</button><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
       </header>
       <div id="view"></div>
-      <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Lancer ma session de travail" aria-label="Lancer ma session de travail">${ico('tool')}<span>Session</span></a></nav>
-      <p class="foot">Cerveau · v2.24.0</p>
+      <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
+      <p class="foot">Cerveau · v2.24.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1328,7 +1328,7 @@ async function lancerClaude() {
     toast('✓ Demande envoyée : Claude traite tes demandes');
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
-const WORK_MSG = 'Traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ».';
+const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis tes deux fiches dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees). Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
 const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
@@ -1970,6 +1970,7 @@ function aiSystem() {
   const open = I.tasks.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 80).map(t => `- ${plain(t.text)}${t.due ? ' 📅 ' + t.due : ''} [${t.note.title}]`).join('\n');
   return `${PERSONA}
 Tu travailles sur le second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
+Tes fiches de personnalité sont les notes « Runa - qui je suis » et « Adrien - qui je suis » : ouvre-les avec lire_note quand le ton ou ses goûts comptent.
 Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux pas modifier ni supprimer ses notes : pour garder une idée ou des tâches, propose de les ranger dans sa Boîte (ranger_dans_la_boite) et ne le fais que s’il est d’accord ou le demande.
 Nous sommes le ${frDate(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
 
