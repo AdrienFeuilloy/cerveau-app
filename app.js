@@ -924,11 +924,11 @@ function memoireSheet() {
 }
 // Compteurs privés : nom, icône et valeurs viennent de JSON_COMPTEURS.json (dépôt privé), rien de perso dans ce code
 // { compteurs: [{ id, nom, icone: ["tracé SVG", ...], base: 0, jours: { "AAAA-MM-JJ": n } }] } ; affichés dans le récap, masqués par défaut
-const CPT_F = 'JSON_COMPTEURS.json', CPT_D = /^[~#]?[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/;
+const CPT_F = 'JSON_COMPTEURS.json', CPT_D = /^[~#@=]?[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/;
 let cpt = read('cpt', null), cptPend = read('cptp', []), cptBusy = false, cptTimer = null;
 const cptList = () => (cpt?.d?.compteurs || []).filter(c => c && typeof c.id === 'string' && typeof c.nom === 'string');
 const cptDay = (c, d) => +c.jours?.[d] || 0, cptTot = c => (+c.base || 0) + Object.values(c.jours || {}).reduce((a, b) => a + (+b || 0), 0);
-const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => d[0] === '~' ? `<path class="cf" d="${d.slice(1)}"/>` : d[0] === '#' ? `<path class="cs" d="${d.slice(1)}"/>` : `<path d="${d}"/>`).join('')}</svg>`;
+const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => d[0] === '~' ? `<path class="cf" d="${d.slice(1)}"/>` : d[0] === '#' ? `<path class="cs" d="${d.slice(1)}"/>` : d[0] === '@' ? `<path class="ct" d="${d.slice(1)}"/>` : d[0] === '=' ? `<path class="ch" d="${d.slice(1)}"/>` : `<path d="${d}"/>`).join('')}</svg>`;
 const b64e = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
 const cptGet = () => gh(`/contents/${CPT_F}?ref=${encodeURIComponent(cfg.branch)}`);
 const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); } };
@@ -1077,7 +1077,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.34.2</p>
+      <p class="foot">Cerveau · v2.34.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
