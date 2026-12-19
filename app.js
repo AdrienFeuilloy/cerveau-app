@@ -829,7 +829,7 @@ function archiveRecap() {
   const m = read('meteo', null), L = [];
   if (m?.d === d && m.t) L.push(`- Météo : ${m.t}`);
   if (done.length) L.push(`- Tâches faites : ${done.map(t => plain(t.text)).join(' ; ')}`);
-  const cs = cptList(); if (cs.length) L.push(`- Compteurs : ||${cs.map(c => `${c.nom} ${cptDay(c, d)} (cumul ${cptTot(c)})`).join(' · ')}||`);
+  const cs = cptList(), sb = p => cptSubs(cs, p).filter(x => cptDay(x, d)).map(x => `${x.nom} ${cptDay(x, d)}`).join(', '); if (cs.length) L.push(`- Compteurs : ||${cs.filter(c => !c.parent).map(c => `${c.nom} ${cptDay(c, d)} (cumul ${cptTot(c)})${sb(c) ? ` dont ${sb(c)}` : ''}`).join(' · ')}||`);
   if (!L.length) return;
   if (!notes[p]) createNote(p, build({ cree: d }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
   const T = notes[p].text.split('\n'), re = /^#{1,6}\s+Récap du jour\s*$/i, h = T.findIndex(l => re.test(l));
@@ -931,7 +931,9 @@ const cptDay = (c, d) => +c.jours?.[d] || 0, cptTot = c => (+c.base || 0) + Obje
 const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => d[0] === '~' ? `<path class="cf" d="${d.slice(1)}"/>` : d[0] === '#' ? `<path class="cs" d="${d.slice(1)}"/>` : d[0] === '@' ? `<path class="ct" d="${d.slice(1)}"/>` : d[0] === '=' ? `<path class="ch" d="${d.slice(1)}"/>` : `<path d="${d}"/>`).join('')}</svg>`;
 const b64e = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
 const cptGet = () => gh(`/contents/${CPT_F}?ref=${encodeURIComponent(cfg.branch)}`);
-const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); } };
+// Sous-compteur : champ `parent` (id du principal) ; il fait aussi bouger le parent sauf si `pousse: false`
+const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); if (c.parent && c.pousse !== false) cptApply(d, [c.parent, day, n]); } };
+const cptSubs = (L, p) => L.filter(c => c.parent === p.id);
 async function cptLoad() {
   if (!ghReady()) return;
   try { const f = await cptGet(); cpt = { sha: f.sha, d: JSON.parse(b64d(f.content)) }; cptPend.forEach(o => cptApply(cpt.d, o)); write('cpt', cpt); } catch (e) { if (e.status !== 404) console.warn('compteurs', e); }
@@ -955,9 +957,9 @@ function cptMount(pan) {
   const ICN = { eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>', news: '<path d="M5 4h11v16H7a2 2 0 0 1-2-2zM16 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/>' };
   const btn = (a, ic, on, lab, slash) => `<button class="cb" ${a} aria-label="${lab}" aria-pressed="${on}"><svg class="ci" viewBox="0 0 24 24">${ICN[ic]}${on || !slash ? '' : '<path d="M4 4l16 16"/>'}</svg></button>`;
   const draw = () => {
-    const L = cptList(), d = today(), V = $('.veille', br);
+    const L = cptList(), d = today(), top = L.filter(c => !c.parent), V = $('.veille', br);
     if (V) V.hidden = !news;
-    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3>${L.map(c => `<div class="cr"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
+    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3>${top.flatMap(c => [c, ...cptSubs(L, c)]).map(c => `<div class="cr${c.parent ? ' sub' : ''}"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
   };
   box.onclick = e => {
     const t = e.target.closest('[data-ce],[data-cn],[data-cm],[data-cp]'); if (!t) return;
@@ -1077,7 +1079,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.34.5</p>
+      <p class="foot">Cerveau · v2.35.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>

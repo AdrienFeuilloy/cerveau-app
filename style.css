@@ -632,6 +632,7 @@ a[data-open]{color:inherit;text-decoration:underline;text-decoration-color:var(-
 .cpt .cr{display:flex;align-items:center;gap:10px;padding:6px 0}
 .cpt .cr>div{flex:1;min-width:0}.cpt .cr b{display:block;font-weight:500}.cpt .cr small{opacity:.65}
 .cpt .cr em{font-style:normal;font-size:22px;min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
+.cpt .cr.sub{padding-left:36px;font-size:.92em}.cpt .cr.sub .cic{display:none}.cpt .cr.sub em{font-size:18px}
 .cpt .cic{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--ember);background:color-mix(in srgb,var(--ember) 14%,transparent)}
 .cpt .cf{fill:currentColor;fill-opacity:.25}
 .cpt .ceye{gap:8px}
