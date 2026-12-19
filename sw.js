@@ -1,7 +1,7 @@
 // Service worker de Cerveau : l'appli s'ouvre même hors ligne.
 // Réseau d'abord (les mises à jour arrivent tout de suite), le cache sert de secours.
 // Les appels à l'API GitHub ne passent jamais par ici.
-const CACHE = "cerveau-v2.28.0";
+const CACHE = "cerveau-v2.29.0";
 const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./runa.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
@@ -44,5 +44,5 @@ self.addEventListener("push", e => {
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = new URL(e.action === "traiter" ? "./?traiter=1" : (e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => { const c = cs.find(x => x.url.startsWith(self.registration.scope)); return c ? (e.action === "traiter" ? c.navigate(url).then(x => x && x.focus()).catch(() => self.clients.openWindow(url)) : c.focus()) : self.clients.openWindow(url); }));
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => { const c = cs.find(x => x.url.startsWith(self.registration.scope)); return c ? (/[?]/.test(url) ? c.navigate(url).then(x => x && x.focus()).catch(() => self.clients.openWindow(url)) : c.focus()) : self.clients.openWindow(url); }));
 });

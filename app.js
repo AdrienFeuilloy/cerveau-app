@@ -791,6 +791,22 @@ function travailDuJour(iso) {
   return [ '9h', wd <= 3 ? '12h15' : '12h'];
 }
 const joursAvantBain = iso => mod(-dayDiff(iso, BAIN0), 3);
+// Veille du matin (écrite par l'automate dans 3-Ressources/Veille) : blocs { t: thème, items: [{ t, u, s }] }
+function veilleBlocs(txt) {
+  const out = []; let cur;
+  for (const l of txt.split('\n')) {
+    const h = /^## (.+)/.exec(l); if (h) { cur = { t: h[1], items: [] }; out.push(cur); continue; }
+    const m = /^- \[(.+)\]\((https:\/\/[^)\s]+)\)(?: · (.+))?$/.exec(l);
+    if (cur && m) cur.items.push({ t: m[1], u: m[2], s: m[3] || '' });
+  }
+  return out.filter(b => b.items.length);
+}
+// Réponse en un clic d'une question du récap : une ligne dans le journal du jour
+function noteJournal(ligne) {
+  const p = `${dirOf('journal')}/${today()}.md`;
+  if (!notes[p]) createNote(p, build({ cree: today() }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
+  saveNote(p, insertUnder(notes[p].text, 'Notes du jour', `- ${ligne}`));
+}
 // « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
 function recapDay() {
   const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5), mo = moment(new Date().getHours());
@@ -801,13 +817,22 @@ function recapDay() {
   const nums = (...a) => `<div class="nums">${a.map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
-  let html;
+  const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
+  const veilleH = vb.length ? `<h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span><a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div>` : '';
+  const chips = (q, titre, opts) => `<p class="vt">${esc(titre)}</p><div class="chips" data-q="${q}">${opts.map(o => `<button class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  let html, qs;
+  if (mo === 'soir') {
+    qs = `<h3>Deux questions</h3>${chips('Journée', 'Ta journée ?', ['😮‍💨 Lourde', '🙂 Correcte', '🔥 Top'])}${T.length ? `<p class="vt">Fait sans le cocher ?</p><div class="chips" data-tk>${T.slice(0, 4).map((t, i) => `<button class="chip" data-t="${i}">□ ${esc(plain(t.text).slice(0, 40))}</button>`).join('')}</div>` : ''}`;
+  } else {
+    qs = `<h3>Deux questions</h3>${chips('Énergie du matin', 'Ton énergie ce matin ?', ['😴 Au ralenti', '🙂 Ça va', '🔥 À fond'])}${T.length ? chips('Priorité du jour', 'Premier truc à faire ?', T.slice(0, 3).map(t => plain(t.text).slice(0, 40))) : ''}`;
+  }
   if (mo === 'soir') {
     const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
     html = `<div class="br"><p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites'], [T.length, 'restent'], [T2.length + E2.length, 'demain'])}
       <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
       <h3>Accomplissements</h3>${ul(li('★', done.length ? `${plural(done.length, 'victoire')} aujourd’hui` : 'Tu es venu jusqu’ici, c’est déjà ça') + (nin.length ? li('◆', `${plural(nin.length, 'projet')} presque ${nin.length > 1 ? 'finis' : 'fini'} : ${nin[0].title}`) : ''))}
       <h3>Demain</h3>${ul(E2.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e))).join('') + T2.slice(0, 5).map(t => li('□', plain(t.text))).join('') + (late.length ? li('⚠', `${plural(late.length, 'tâche')} en retard à rattraper`, 'bad') : '') + rhythm(d2)) || '<p class="empty">Rien de prévu. Profites-en.</p>'}
+      ${veilleH}${qs}
       <p class="wink">${esc(phrase('soirVanne', seed))}</p></div>`;
   } else {
     const nxt = E.find(e => !e.ad && e.s.slice(11, 16) >= now);
@@ -816,12 +841,19 @@ function recapDay() {
       <h3>La journée</h3>${ul(rhythm(d) + E.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '')).join('')) || '<p class="empty">Aucun rendez-vous.</p>'}
       ${T.length ? `<h3>À faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '')).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`) : ''))}` : ''}
       ${nin.length ? `<h3>Presque finis</h3>${ul(nin.slice(0, 2).map(p => li(p.pc + '%', `${p.title} : ${resteTxt(p.reste).toLowerCase()}`)).join(''))}` : ''}
+      ${veilleH}${qs}
       <p class="wink">${esc(phrase('matinVanne', seed))}</p>
       <div class="btns"><button class="btn" data-act="maintenant">Et maintenant ?</button></div></div>`;
   }
   const pan = layer(mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour', html);
   vibrate();
   $('[data-act=maintenant]', pan)?.addEventListener('click', () => closeLayer(() => maintenant()));
+  pan.addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c || c.disabled) return;
+    const q = c.parentElement.dataset.q;
+    if (q) { noteJournal(`${q} : ${c.dataset.v}`); $$('.chip', c.parentElement).forEach(x => { x.disabled = true; x.classList.toggle('on', x === c); }); toast('Noté dans ton journal'); }
+    else if (c.dataset.t) { const t = T[+c.dataset.t]; toggleLine(t.path, t.line, t.raw); c.disabled = true; c.classList.add('on'); c.textContent = c.textContent.replace('□', '✓'); }
+  });
 }
 /* ==========================================================
    Runa : « Et maintenant ? », liste « presque finis », messages délicats. Voix et calculs dans runa.js.
@@ -949,7 +981,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.28.0</p>
+      <p class="foot">Cerveau · v2.29.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
