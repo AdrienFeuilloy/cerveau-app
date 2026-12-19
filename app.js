@@ -584,6 +584,7 @@ function inline(s) {
     .replace(/(^|[\s(])(https?:\/\/[^\s<)\u0000]+)/g, (m, p, u) => p + put(`<a href="${u}" target="_blank" rel="noopener">${u.length > 46 ? u.slice(0, 44) + '…' : u}</a>`))
     .replace(/⏰\s*(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/gu, (m, d, h, mi) => `<span class="due rem">⏰ ${d === today() ? '' : frDate(d, { day: 'numeric', month: 'short' }) + ' '}${h}h${mi}</span>`)
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<i>$2</i>')
+    .replace(/\|\|([^|]+)\|\|/g, (m, c) => put(`<button type="button" class="spoil" data-s="${c}" aria-label="Masqué, toucher pour afficher">••••</button>`))
     .replace(/==([^=]+)==/g, '<mark class="mark">$1</mark>')
     .replace(/(^|\s)#([\p{L}\p{N}_/-]+)/gu, '$1<span class="tg">#$2</span>')
     .replace(/📅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => `<span class="due ${d < today() ? 'late' : ''}">→ ${dueLabel(d)}</span>`)
@@ -828,7 +829,7 @@ function archiveRecap() {
   const m = read('meteo', null), L = [];
   if (m?.d === d && m.t) L.push(`- Météo : ${m.t}`);
   if (done.length) L.push(`- Tâches faites : ${done.map(t => plain(t.text)).join(' ; ')}`);
-  const cs = cptList().filter(c => cptDay(c, d)); if (cs.length) L.push(`- Compteurs : ${cs.map(c => `${c.nom} ${cptDay(c, d)} (cumul ${cptTot(c)})`).join(', ')}`);
+  const cs = cptList(); if (cs.length) L.push(`- Compteurs : ||${cs.map(c => `${c.nom} ${cptDay(c, d)} (cumul ${cptTot(c)})`).join(' · ')}||`);
   if (!L.length) return;
   if (!notes[p]) createNote(p, build({ cree: d }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
   const T = notes[p].text.split('\n'), re = /^#{1,6}\s+Récap du jour\s*$/i, h = T.findIndex(l => re.test(l));
@@ -1076,7 +1077,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.34.0</p>
+      <p class="foot">Cerveau · v2.34.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1459,6 +1460,7 @@ const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre,
 const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
+  const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }
   if (e.target.closest('a[target]')) return;
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }

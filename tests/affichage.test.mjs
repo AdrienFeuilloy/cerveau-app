@@ -27,3 +27,9 @@ test('les règles suivantes ne touchent plus les liens déjà fabriqués', () =>
   for (const s of ['[x](https://a.fr/==b==)', '[x](https://a.fr/**b**)', '![](%22onerror%3Dalert(1)%20x.png)', 'https://a.fr/`c` ⏰ 2026-11-28 10:00', '[[note|https://a.fr]]', '[`c` ==m==](https://a.fr)'])
     assert.ok(tagsOk(inline(s)), s + ' → ' + inline(s));
 });
+
+test('||texte|| est masqué par défaut et sans balise injectée', () => {
+  const h = inline('Compteurs : ||a <b>x</b> 1||');
+  assert.match(h, /class="spoil"[^>]*>••••<\/button>/);
+  assert.ok(!h.includes('<b>x'), h);
+});
