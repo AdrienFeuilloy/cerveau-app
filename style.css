@@ -642,4 +642,3 @@ a[data-open]{color:inherit;text-decoration:underline;text-decoration-color:var(-
 .spoil{font:inherit;color:var(--mut);background:var(--line2);border:0;border-radius:6px;padding:0 8px;letter-spacing:.15em;cursor:pointer}.spoil.open{letter-spacing:0;color:inherit}
 .cpt .cs{fill:currentColor;fill-rule:evenodd;stroke:none}
 .cpt .ct{fill:none;stroke:currentColor;stroke-width:4.6;stroke-linecap:round}.cpt .ch{fill:color-mix(in srgb,var(--ember) 14%,var(--sheet));stroke-width:1.4}
-.cpt .cs{stroke:currentColor;stroke-width:.55;stroke-linejoin:round}
