@@ -931,8 +931,8 @@ const cptDay = (c, d) => +c.jours?.[d] || 0, cptTot = c => (+c.base || 0) + Obje
 const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => d[0] === '~' ? `<path class="cf" d="${d.slice(1)}"/>` : d[0] === '#' ? `<path class="cs" d="${d.slice(1)}"/>` : d[0] === '@' ? `<path class="ct" d="${d.slice(1)}"/>` : d[0] === '=' ? `<path class="ch" d="${d.slice(1)}"/>` : `<path d="${d}"/>`).join('')}</svg>`;
 const b64e = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
 const cptGet = () => gh(`/contents/${CPT_F}?ref=${encodeURIComponent(cfg.branch)}`);
-// Sous-compteur : champ `parent` (id du principal) ; il fait aussi bouger le parent sauf si `pousse: false`
-const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); if (c.parent && c.pousse !== false) cptApply(d, [c.parent, day, n]); } };
+// Sous-compteur : champ `parent` (id du principal) ; il ne touche jamais le parent et ne monte que si le parent du jour est >= 1
+const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); } };
 const cptSubs = (L, p) => L.filter(c => c.parent === p.id);
 async function cptLoad() {
   if (!ghReady()) return;
@@ -965,7 +965,7 @@ function cptMount(pan) {
     const t = e.target.closest('[data-ce],[data-cn],[data-cm],[data-cp]'); if (!t) return;
     if ('ce' in t.dataset) vis = !vis;
     else if ('cn' in t.dataset) news = !news;
-    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); if (!c || (n < 0 && !cptDay(c, today()))) return; const o = [id, today(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
+    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, today())) || (n > 0 && c.parent && !cptDay(pr || {}, today()))) return; const o = [id, today(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
     draw();
   };
   draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
@@ -1079,7 +1079,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.35.0</p>
+      <p class="foot">Cerveau · v2.35.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
