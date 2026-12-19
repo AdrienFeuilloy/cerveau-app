@@ -611,3 +611,15 @@ html[data-theme="dark"] .btn:not(.line):not(.bad):not(.soft){color:#2a1608}
 .br .vt{margin:12px 0 4px;font:600 12.5px var(--mono);color:var(--ink2)}
 .br li a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.br li small{color:var(--mut)}
 .br .chip:disabled:not(.on){opacity:.4}
+
+/* Zones cliquables (v2.30.0) : même retour partout, cible tactile d'au moins 44 px */
+.lk{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lk:focus-visible{outline:2px solid var(--hud);outline-offset:2px}
+.br li.lk{align-items:center;min-height:44px}
+.br li.lk:hover,.br .nums .lk:hover,.row.ev.lk:hover{background:var(--line2)}
+.br .nums .lk{cursor:pointer;min-height:44px}
+.rg .lk{min-height:44px;justify-content:center}
+.vic.lk{min-height:44px;align-items:center}
+.row.ev.lk{min-height:44px}
+.lk:active{opacity:.7}
+a[data-open]{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}

@@ -683,7 +683,7 @@ function taskSheet(t) {
   const pan = layer('Tâche', `<div class="fld"><label for="tsT">Tâche</label><input id="tsT" value="${esc(t.text)}"></div>
     <span class="sub">Échéance</span>${dueChips('tsDue', t.due)}
     <div class="fld" style="margin-top:12px"><label for="tsR">Rappel ⏰ (heure, le jour de l’échéance ou aujourd’hui)</label><input id="tsR" type="time" value="${t.rem ? t.rem.slice(11, 16) : ''}"></div>
-    <p class="hint">Dans « ${esc(t.note.title)} »</p>
+    <p class="hint">Dans <a href="#" data-open="${esc(t.path)}">« ${esc(t.note.title)} »</a></p>
     <div class="btns"><button class="btn" id="tsOk">Enregistrer</button><button class="btn line" id="tsTh">🧵 Ouvrir le fil</button></div>
     <div class="btns" style="margin-top:4px"><button class="btn bad" id="tsDel">Supprimer la tâche</button></div>`);
   const getDue = dueGroup(pan, 'tsDue');
@@ -761,7 +761,7 @@ const evOn = (e, d) => e.s.slice(0, 10) === d || (e.ad && e.s.slice(0, 10) <= d 
 const evSort = (x, y) => (x.ad ? '0' : x.s).localeCompare(y.ad ? '0' : y.s);
 function evRow(e, day = today(), ask = true) {
   const t = cfg.calKey ? calPlain[e.id] : undefined, past = day === today() && !e.ad && (e.e || e.s).slice(11, 16) < new Date().toTimeString().slice(0, 5);
-    return `<div class="row ev ${past ? 'past' : ''}${e.c ? ' fam' : ''}"><span class="evt">${evTime(e)}${!e.ad && e.e ? `<small>${e.e.slice(11, 16).replace(':', 'h')}</small>` : ''}</span><span class="m"><span class="t">${t ? esc(t) : t === null ? '<span class="lock">🔒 Clé de l’agenda incorrecte</span>' : `<span class="lock">🔒 ${cfg.calKey ? 'déchiffrement…' : 'Titre chiffré'}</span>`}</span>${e.c ? '<span class="evfam">Famille</span>' : ''}</span>${t && ask && cfg.aiKey ? `<button class="btn sm line askbtn" data-cal="${esc(e.id)}">◆ Analyser</button>` : ''}</div>`;
+    return `<div class="row ev ${past ? 'past' : ''}${e.c ? ' fam' : ''}${ask ? ' lk' : ''}"${ask ? ' data-go="agenda" role="button" tabindex="0"' : ''}><span class="evt">${evTime(e)}${!e.ad && e.e ? `<small>${e.e.slice(11, 16).replace(':', 'h')}</small>` : ''}</span><span class="m"><span class="t">${t ? esc(t) : t === null ? '<span class="lock">🔒 Clé de l’agenda incorrecte</span>' : `<span class="lock">🔒 ${cfg.calKey ? 'déchiffrement…' : 'Titre chiffré'}</span>`}</span>${e.c ? '<span class="evfam">Famille</span>' : ''}</span>${t && ask && cfg.aiKey ? `<button class="btn sm line askbtn" data-cal="${esc(e.id)}">◆ Analyser</button>` : ''}</div>`;
 }
 // Vue Agenda : 3 semaines, jour par jour : rendez-vous Google et échéances de projets (pas les tâches)
 function vAgenda(I) {
@@ -814,8 +814,9 @@ function recapDay() {
   const evs = day => calEvents().filter(e => evOn(e, day)).sort(evSort);
   const E = evs(d), T = I.tasks.filter(t => !t.done && t.due && t.due <= d && inS2(t)).sort((a, b) => a.due.localeCompare(b.due)), late = T.filter(t => t.due < d);
   const hm = s => s.slice(11, 16).replace(':', 'h'), ttl = e => calPlain[e.id] || '🔒 titre chiffré';
-  const li = (a, b, cls = '') => `<li class="${cls}"><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
-  const nums = (...a) => `<div class="nums">${a.map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
+  const O = p => `data-open="${esc(p)}"`, G = v => `data-go="${v}"`;
+  const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
+  const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
@@ -829,19 +830,19 @@ function recapDay() {
   }
   if (mo === 'soir') {
     const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
-    html = `<div class="br"><p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites'], [T.length, 'restent'], [T2.length + E2.length, 'demain'])}
-      <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
-      <h3>Accomplissements</h3>${ul(li('★', done.length ? `${plural(done.length, 'victoire')} aujourd’hui` : 'Tu es venu jusqu’ici, c’est déjà ça') + (nin.length ? li('◆', `${plural(nin.length, 'projet')} presque ${nin.length > 1 ? 'finis' : 'fini'} : ${nin[0].title}`) : ''))}
-      <h3>Demain</h3>${ul(E2.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e))).join('') + T2.slice(0, 5).map(t => li('□', plain(t.text))).join('') + (late.length ? li('⚠', `${plural(late.length, 'tâche')} en retard à rattraper`, 'bad') : '') + rhythm(d2)) || '<p class="empty">Rien de prévu. Profites-en.</p>'}
+    html = `<div class="br"><p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
+      <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text), '', O(t.path))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
+      <h3>Accomplissements</h3>${ul(li('★', done.length ? `${plural(done.length, 'victoire')} aujourd’hui` : 'Tu es venu jusqu’ici, c’est déjà ça') + (nin.length ? li('◆', `${plural(nin.length, 'projet')} presque ${nin.length > 1 ? 'finis' : 'fini'} : ${nin[0].title}`, '', O(nin[0].path)) : ''))}
+      <h3>Demain</h3>${ul(E2.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), '', G('agenda'))).join('') + T2.slice(0, 5).map(t => li('□', plain(t.text), '', O(t.path))).join('') + (late.length ? li('⚠', `${plural(late.length, 'tâche')} en retard à rattraper`, 'bad', G('taches')) : '') + rhythm(d2)) || '<p class="empty">Rien de prévu. Profites-en.</p>'}
       ${veilleH}${qs}
       <p class="wink">${esc(phrase('soirVanne', seed))}</p></div>`;
   } else {
     const nxt = E.find(e => !e.ad && e.s.slice(11, 16) >= now);
-    html = `<div class="br"><p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV'], [T.length, 'à faire'], [late.length, 'en retard'])}
+    html = `<div class="br"><p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV', G('agenda')], [T.length, 'à faire', G('taches')], [late.length, 'en retard', G('taches')])}
       ${nxt ? `<p class="hint" style="margin:10px 0 0">▸ Prochain : <b>${esc(ttl(nxt))}</b> à ${hm(nxt.s)}</p>` : ''}
-      <h3>La journée</h3>${ul(rhythm(d) + E.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '')).join('')) || '<p class="empty">Aucun rendez-vous.</p>'}
-      ${T.length ? `<h3>À faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '')).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`) : ''))}` : ''}
-      ${nin.length ? `<h3>Presque finis</h3>${ul(nin.slice(0, 2).map(p => li(p.pc + '%', `${p.title} : ${resteTxt(p.reste).toLowerCase()}`)).join(''))}` : ''}
+      <h3>La journée</h3>${ul(rhythm(d) + E.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '', G('agenda'))).join('')) || '<p class="empty">Aucun rendez-vous.</p>'}
+      ${T.length ? `<h3>À faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '', O(t.path))).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`, '', G('taches')) : ''))}` : ''}
+      ${nin.length ? `<h3>Presque finis</h3>${ul(nin.slice(0, 2).map(p => li(p.pc + '%', `${p.title} : ${resteTxt(p.reste).toLowerCase()}`, '', O(p.path))).join(''))}` : ''}
       ${veilleH}${qs}
       <p class="wink">${esc(phrase('matinVanne', seed))}</p>
       <div class="btns"><button class="btn" data-act="maintenant">Et maintenant ?</button></div></div>`;
@@ -881,7 +882,7 @@ function maintenant(ignore = []) {
   if (!c) { layer('Et maintenant ?', `<p class="say-b">${esc(ignore.length ? 'Plus rien d’autre à te proposer. Tu as fait le tour : respire, ou capture une idée.' : phrase('rien', today()))}</p><div class="btns"><button class="btn" data-cap>＋ Capturer une idée</button></div>`); return; }
   const t = c.t, mn = minutes(c.text), seed = today() + ignore.length;
   const pan = layer('Et maintenant ?', `<p class="say-b" id="mSay">${esc(defi(c, seed))}</p>
-    <div class="defi"><h3>${inline(t.text)}</h3><div class="meta">${esc(t.note.title)}${t.due ? ' · ' + dueLabel(t.due) : ''}</div></div>
+    <div class="defi"><h3>${inline(t.text)}</h3><div class="meta"><a href="#" data-open="${esc(t.path)}">${esc(t.note.title)}</a>${t.due ? ' · ' + dueLabel(t.due) : ''}</div></div>
     <div class="timer" id="mT">${String(mn).padStart(2, '0')}:00</div><div class="bigbar"><i id="mB" style="width:0"></i></div>
     <div class="btns"><button class="btn" id="mGo">Je m’y mets</button><button class="btn line" id="mOther">Une autre</button></div>
     <div class="btns"><button class="btn line" id="mOpen">Ouvrir la tâche</button></div>`, { onClose: stop });
@@ -982,7 +983,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.29.1</p>
+      <p class="foot">Cerveau · v2.30.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1042,9 +1043,9 @@ function vToday(I, lateAll) {
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
     : esc(accueil('calme', 0, seed));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
-  const vic = `<div class="vic">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
-  const st = !ghReady() ? 'mode local' : sstate === 'err' ? 'liaison : erreur' : 'liaison GitHub OK', cell = (n, l, hot) => `<span class="${hot && n ? 'hot' : ''}"><i class="st"></i><b>${n}</b>${l}</span>`;
-  const runa = `<div class="runa"><div class="ribbon"></div><div class="rune">${runeSvg('raidho')}</div><div class="say"><div class="who"><i class="blip"></i>RUNA · ${st}<span class="clk" data-clock></span></div><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div><div class="rg">${cell(notesOf(I).n, 'notes')}${cell(I.box.length, 'boîte')}${cell(I.tasks.filter(t => !t.done).length, 'tâches')}${cell(I.asks.length, 'assistant', true)}</div>${vic}</div>`;
+  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
+  const st = !ghReady() ? 'mode local' : sstate === 'err' ? 'liaison : erreur' : 'liaison GitHub OK', cell = (n, l, hot, at) => `<span class="lk ${hot && n ? 'hot' : ''}" ${at} role="button" tabindex="0"><i class="st"></i><b>${n}</b>${l}</span>`;
+  const runa = `<div class="runa"><div class="ribbon"></div><div class="rune">${runeSvg('raidho')}</div><div class="say"><div class="who"><i class="blip"></i>RUNA · ${st}<span class="clk" data-clock></span></div><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div><div class="rg">${cell(notesOf(I).n, 'notes', 0, 'data-go="notes"')}${cell(I.box.length, 'boîte', 0, 'data-go="boite"')}${cell(I.tasks.filter(t => !t.done).length, 'tâches', 0, 'data-go="taches"')}${cell(I.asks.length, 'assistant', true, I.asks.length ? `data-open="${esc(I.asks[0].path)}"` : 'data-go="notes"')}</div>${vic}</div>`;
   const mo = moment(new Date().getHours());
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
     + `<div class="trio"><button data-act="presque">${runeSvg('berkano')}<span><b>Presque finis</b><small>${nin.length ? 'Le dernier pas' : 'Rien à finir'}</small></span>${nin.length ? `<span class="n">${nin.length}</span>` : ''}</button><button data-act="delicat">${runeSvg('othala')}<span><b>Message délicat</b><small>Dire non, relancer</small></span></button></div>`;
@@ -1371,15 +1372,18 @@ document.addEventListener('click', e => {
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
   const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) { ping(tk); toast(phrase('victoire', String(Date.now()))); } render(); } return; }
   const sp = e.target.closest('[data-sph]'); if (sp) { sphere = sp.dataset.sph; saveUI(); return render(); }
-  const vw = e.target.closest('[data-view]'); if (vw) return go(vw.dataset.view);
+  const inOv = !!e.target.closest('.ov'), nav = f => inOv ? closeLayer(f) : f();
+  const vw = e.target.closest('[data-view]'); if (vw) return nav(() => go(vw.dataset.view));
   if (e.target.closest('[data-cap]')) return capture();
   const ac = e.target.closest('[data-act]'); if (ac) { const f = ACTS[ac.dataset.act]; if (f) { e.preventDefault(); return f(); } }
   const cv = e.target.closest('[data-cal]'); if (cv) return analyseEvent(cv.dataset.cal);
-  const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return g.dataset.go === 'lancer' ? lancerClaude() : g.dataset.go === 'newdom' ? editNote(null, { kind: 'domaine', fm: { type: 'domaine' } }) : g.dataset.go === 'calkey' ? settings('cal') : go(g.dataset.go); }
+  const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return g.dataset.go === 'lancer' ? lancerClaude() : g.dataset.go === 'newdom' ? editNote(null, { kind: 'domaine', fm: { type: 'domaine' } }) : g.dataset.go === 'calkey' ? settings('cal') : nav(() => go(g.dataset.go)); }
   const ni = e.target.closest('[data-newin]'); if (ni) return editNote(null, { kind: 'ressource', sub: ni.dataset.newin, fm: { domaine: sphere || undefined } });
   const cl = e.target.closest('[data-classify]'); if (cl) return classify(cl.dataset.classify, false);
   const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openNote(op.dataset.open); }
 });
+// Zones cliquables qui ne sont pas des boutons : Entrée ou espace = clic
+addEventListener('keydown', e => { const k = e.target.closest?.('.lk[tabindex]'); if (k && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); k.click(); } });
 // Raccourcis clavier (ordinateur) : N = capturer, / = aller à
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || (ov && !ov.hidden)) return;
