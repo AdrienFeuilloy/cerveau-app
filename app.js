@@ -803,10 +803,39 @@ function veilleBlocs(txt) {
   return out.filter(b => b.items.length);
 }
 // Réponse en un clic d'une question du récap : une ligne dans le journal du jour
-function noteJournal(ligne) {
+function noteJournal(ligne, section = 'Notes du jour') {
   const p = `${dirOf('journal')}/${today()}.md`;
   if (!notes[p]) createNote(p, build({ cree: today() }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
-  saveNote(p, insertUnder(notes[p].text, 'Notes du jour', `- ${ligne}`));
+  saveNote(p, insertUnder(notes[p].text, section, `- ${ligne}`));
+}
+// Lignes « - » d'une section de la note du jour
+const jSec = (text, h) => { const L = (text || '').split('\n'), re = new RegExp('^#{1,6}\\s+' + escRe(h) + '\\s*$', 'i'), i = L.findIndex(l => re.test(l)); if (i < 0) return []; let e = i + 1; while (e < L.length && !/^#{1,6}\s/.test(L[e])) e++; return L.slice(i + 1, e).filter(l => l.startsWith('- ')).map(l => l.slice(2)); };
+// Météo du jour (Open-Meteo, sans clé) : position arrondie à 0,1°, gardée sur l'appareil seulement
+const WMO = c => c === 0 ? ['☀️', 'dégagé'] : c <= 2 ? ['🌤️', 'peu nuageux'] : c === 3 ? ['☁️', 'couvert'] : c <= 48 ? ['🌫️', 'brouillard'] : c <= 57 ? ['🌦️', 'bruine'] : c <= 67 ? ['🌧️', 'pluie'] : c <= 77 ? ['❄️', 'neige'] : c <= 82 ? ['🌦️', 'averses'] : c <= 86 ? ['🌨️', 'averses de neige'] : ['⛈️', 'orage'];
+const lieu = () => read('lieu', null) || new Promise(ok => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { const l = [p.coords.latitude, p.coords.longitude].map(v => Math.round(v * 10) / 10); write('lieu', l); ok(l); }, () => ok(null), { timeout: 8000, maximumAge: 864e5 }) : ok(null));
+async function meteoDuJour() {
+  const c = read('meteo', null); if (c?.d === today()) return c.t;
+  try {
+    const l = await lieu(); if (!l) return '';
+    const j = (await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${l[0]}&longitude=${l[1]}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=1`, { referrerPolicy: 'no-referrer' })).json()).daily;
+    const [e, w] = WMO(j.weather_code[0]), mm = j.precipitation_sum[0], t = `${e} ${w}, ${Math.round(j.temperature_2m_min[0])}° / ${Math.round(j.temperature_2m_max[0])}°${mm >= 0.2 ? `, ${Math.round(mm * 10) / 10} mm` : ''}`;
+    write('meteo', { d: today(), t }); return t;
+  } catch { return ''; }
+}
+// Résumé figé du jour dans la note du jour (section « Récap du jour », remplacée à chaque fois)
+function archiveRecap() {
+  const d = today(), p = `${dirOf('journal')}/${d}.md`, I = buildIndex(), done = I.tasks.filter(t => t.done && t.doneAt === d);
+  const m = read('meteo', null), L = [];
+  if (m?.d === d && m.t) L.push(`- Météo : ${m.t}`);
+  if (done.length) L.push(`- Tâches faites : ${done.map(t => plain(t.text)).join(' ; ')}`);
+  const cs = cptList().filter(c => cptDay(c, d)); if (cs.length) L.push(`- Compteurs : ${cs.map(c => `${c.nom} ${cptDay(c, d)} (cumul ${cptTot(c)})`).join(', ')}`);
+  if (!L.length) return;
+  if (!notes[p]) createNote(p, build({ cree: d }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
+  const T = notes[p].text.split('\n'), re = /^#{1,6}\s+Récap du jour\s*$/i, h = T.findIndex(l => re.test(l));
+  let out;
+  if (h < 0) { while (T.length && !T[T.length - 1].trim()) T.pop(); out = [...T, '', '## Récap du jour', ...L, ''].join('\n'); }
+  else { let e = h + 1; while (e < T.length && !/^#{1,6}\s/.test(T[e])) e++; out = [...T.slice(0, h + 1), ...L, '', ...T.slice(e)].join('\n'); }
+  if (out !== notes[p].text) saveNote(p, out);
 }
 // « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
 function recapDay(force) {
@@ -818,7 +847,7 @@ function recapDay(force) {
   const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
   const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
-  const jn = notes[`${dirOf('journal')}/${d}.md`], jraw = (jn ? jn.text.split('\n') : []).filter(l => l.startsWith('- ')).map(l => l.slice(2)), jl = (jn ? jn.text.split('\n') : []).filter(l => /^- (?!\[)/.test(l)).map(l => plain(l.slice(2))).filter(Boolean);
+  const jn = notes[`${dirOf('journal')}/${d}.md`], jraw = jSec(jn?.text, 'Notes du jour'), jfait = jSec(jn?.text, "Fait aujourd'hui"), jl = jraw.map(l => plain(l)).filter(Boolean);
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
   const veilleH = vb.length ? `<div class="veille" hidden><h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div></div>` : '';
@@ -831,13 +860,14 @@ function recapDay(force) {
     ? [['Intention', 'Si cette journée est réussie, qu’est-ce qui sera fait ce soir ?'], nextE && [`À propos de « ${clair(nextE)} »`, `Pour « ${clair(nextE)} » à ${hm(nextE.s)} : qu’est-ce que tu veux en sortir ?`], late[0] && [`À propos de « ${q1(late[0])} »`, `« ${q1(late[0])} » traîne : qu’est-ce qui te freine ?`]]
     : [['Fierté', 'Un truc dont tu es fier aujourd’hui, même petit ?'], pastE[0] && [`À propos de « ${clair(pastE[0])} »`, `Comment s’est passé « ${clair(pastE[0])} » ?`], T[0] && [`À propos de « ${q1(T[0])} »`, `« ${q1(T[0])} » n’a pas bougé : tu la décales, tu la lâches, ou quelque chose bloque ?`], ['Demain', 'La première chose de demain ?']];
   const wqs = WQ.filter(Boolean).slice(0, 3).map(([k, t]) => wq(k, t)).join('');
-  const tabs = `<div class="rtabs" role="tablist"><button class="chip${mo === 'matin' ? ' on' : ''}" data-rm="matin">☀ Matin${ans('Énergie du matin') ? '' : ' <i class="rdot" title="Pas encore répondu"></i>'}</button><button class="chip${mo !== 'matin' ? ' on' : ''}" data-rm="soir">☾ Soir</button></div>`;
+  const tabs = `<div class="rtabs" role="tablist"><button class="chip${mo === 'matin' ? ' on' : ''}" data-rm="matin">☀ Matin${ans('Énergie du matin') ? '' : ' <i class="rdot" title="Pas encore répondu"></i>'}</button><button class="chip${mo !== 'matin' ? ' on' : ''}" data-rm="soir">☾ Soir</button></div><p class="hint rmeteo" style="margin:0 0 8px"></p>`;
   let html, qs;
   if (mo !== 'matin') {
     qs = `<h3>Questions</h3>${chips('Journée', 'Ta journée ?', ['😮‍💨 Lourde', '🙂 Correcte', '🔥 Top'])}${wqs}${T.length ? `<p class="vt">Fait sans le cocher ?</p><div class="chips" data-tk>${T.slice(0, 4).map((t, i) => `<button class="chip" data-t="${i}">□ ${esc(plain(t.text).slice(0, 40))}</button>`).join('')}</div>` : ''}`;
   } else {
     qs = `<h3>Questions</h3>${chips('Énergie du matin', 'Ton énergie ce matin ?', ['😴 Au ralenti', '🙂 Ça va', '🔥 À fond'])}${T.length ? chips('Priorité du jour', 'Premier truc à faire ?', T.slice(0, 3).map(t => plain(t.text).slice(0, 40))) : ''}${wqs}`;
   }
+  qs += `<h3>Hors Runa</h3>${jfait.length ? ul(jfait.map(l => li('✎', plain(l))).join('')) : ''}<div class="qa"><textarea rows="2" aria-label="Ce que tu as fait hors Runa" placeholder="Ce que tu as vécu ou fait aujourd’hui, en vrac…"></textarea><button class="btn sm line qfait">Ajouter</button></div>`;
   if (mo !== 'matin') {
     const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
     html = `<div class="br">${tabs}<p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
@@ -859,11 +889,14 @@ function recapDay(force) {
       <p class="wink">${esc(phrase('matinVanne', seed))}</p>
       <div class="btns"><button class="btn" data-act="maintenant">Et maintenant ?</button></div></div>`;
   }
-  const pan = layer(mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour', html);
+  const pan = layer(mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour', html, { onClose: mo !== 'matin' ? archiveRecap : undefined });
   vibrate(); cptMount(pan);
+  if (mo !== 'matin') archiveRecap();
+  meteoDuJour().then(t => { const el = $('.rmeteo', pan); if (el && t) el.textContent = t; if (t && mo !== 'matin') archiveRecap(); });
   $('[data-act=maintenant]', pan)?.addEventListener('click', () => closeLayer(() => maintenant()));
   pan.addEventListener('click', e => {
     const rm = e.target.closest('[data-rm]'); if (rm) return recapDay(rm.dataset.rm);
+    const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
     const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; return toast('Noté dans ton journal'); }
     const c = e.target.closest('.chip'); if (!c || c.disabled) return;
     const q = c.parentElement.dataset.q;
@@ -1043,7 +1076,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.33.0</p>
+      <p class="foot">Cerveau · v2.34.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
