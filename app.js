@@ -809,8 +809,8 @@ function noteJournal(ligne) {
   saveNote(p, insertUnder(notes[p].text, 'Notes du jour', `- ${ligne}`));
 }
 // « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
-function recapDay() {
-  const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5), mo = moment(new Date().getHours());
+function recapDay(force) {
+  const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5), mo = typeof force === 'string' ? force : moment(new Date().getHours());
   const evs = day => calEvents().filter(e => evOn(e, day)).sort(evSort);
   const E = evs(d), T = I.tasks.filter(t => !t.done && t.due && t.due <= d && inS2(t)).sort((a, b) => a.due.localeCompare(b.due)), late = T.filter(t => t.due < d);
   const hm = s => s.slice(11, 16).replace(':', 'h'), ttl = e => calPlain[e.id] || '🔒 titre chiffré';
@@ -818,20 +818,29 @@ function recapDay() {
   const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
   const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
-  const jn = notes[`${dirOf('journal')}/${d}.md`], jl = (jn ? jn.text.split('\n') : []).filter(l => /^- (?!\[)/.test(l)).map(l => plain(l.slice(2))).filter(Boolean);
+  const jn = notes[`${dirOf('journal')}/${d}.md`], jraw = (jn ? jn.text.split('\n') : []).filter(l => l.startsWith('- ')).map(l => l.slice(2)), jl = (jn ? jn.text.split('\n') : []).filter(l => /^- (?!\[)/.test(l)).map(l => plain(l.slice(2))).filter(Boolean);
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
-  const veilleH = vb.length ? `<h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div>` : '';
-  const chips = (q, titre, opts) => `<p class="vt">${esc(titre)}</p><div class="chips" data-q="${q}">${opts.map(o => `<button class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  const veilleH = vb.length ? `<div class="veille" hidden><h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div></div>` : '';
+  const ans = k => jraw.find(l => l.startsWith(k + ' : '))?.slice(k.length + 3);
+  const chips = (q, titre, opts) => { const a = ans(q); return `<p class="vt">${esc(titre)}</p><div class="chips" data-q="${q}">${opts.map(o => `<button class="chip${a === o ? ' on' : ''}" data-v="${esc(o)}"${a ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</div>`; };
+  const wq = (k, titre) => { const a = ans(k); return a ? `<p class="vt">${esc(titre)}</p><p class="ans">✓ ${esc(a)}</p>` : `<div class="qa" data-k="${esc(k)}"><p class="vt">${esc(titre)}</p><textarea rows="2" aria-label="${esc(titre)}" placeholder="Ta réponse…"></textarea><button class="btn sm line qsend">Noter</button></div>`; };
+  const q1 = t => plain(t.text).slice(0, 50), clair = e => calPlain[e.id];
+  const pastE = E.filter(e => !e.ad && (e.e || e.s).slice(11, 16) < now && clair(e)), nextE = E.find(e => !e.ad && e.s.slice(11, 16) >= now && clair(e));
+  const WQ = mo === 'matin'
+    ? [['Intention', 'Si cette journée est réussie, qu’est-ce qui sera fait ce soir ?'], nextE && [`À propos de « ${clair(nextE)} »`, `Pour « ${clair(nextE)} » à ${hm(nextE.s)} : qu’est-ce que tu veux en sortir ?`], late[0] && [`À propos de « ${q1(late[0])} »`, `« ${q1(late[0])} » traîne : qu’est-ce qui te freine ?`]]
+    : [['Fierté', 'Un truc dont tu es fier aujourd’hui, même petit ?'], pastE[0] && [`À propos de « ${clair(pastE[0])} »`, `Comment s’est passé « ${clair(pastE[0])} » ?`], T[0] && [`À propos de « ${q1(T[0])} »`, `« ${q1(T[0])} » n’a pas bougé : tu la décales, tu la lâches, ou quelque chose bloque ?`], ['Demain', 'La première chose de demain ?']];
+  const wqs = WQ.filter(Boolean).slice(0, 3).map(([k, t]) => wq(k, t)).join('');
+  const tabs = `<div class="rtabs" role="tablist"><button class="chip${mo === 'matin' ? ' on' : ''}" data-rm="matin">☀ Matin${ans('Énergie du matin') ? '' : ' <i class="rdot" title="Pas encore répondu"></i>'}</button><button class="chip${mo !== 'matin' ? ' on' : ''}" data-rm="soir">☾ Soir</button></div>`;
   let html, qs;
   if (mo !== 'matin') {
-    qs = `<h3>Deux questions</h3>${chips('Journée', 'Ta journée ?', ['😮‍💨 Lourde', '🙂 Correcte', '🔥 Top'])}${T.length ? `<p class="vt">Fait sans le cocher ?</p><div class="chips" data-tk>${T.slice(0, 4).map((t, i) => `<button class="chip" data-t="${i}">□ ${esc(plain(t.text).slice(0, 40))}</button>`).join('')}</div>` : ''}`;
+    qs = `<h3>Questions</h3>${chips('Journée', 'Ta journée ?', ['😮‍💨 Lourde', '🙂 Correcte', '🔥 Top'])}${wqs}${T.length ? `<p class="vt">Fait sans le cocher ?</p><div class="chips" data-tk>${T.slice(0, 4).map((t, i) => `<button class="chip" data-t="${i}">□ ${esc(plain(t.text).slice(0, 40))}</button>`).join('')}</div>` : ''}`;
   } else {
-    qs = `<h3>Deux questions</h3>${chips('Énergie du matin', 'Ton énergie ce matin ?', ['😴 Au ralenti', '🙂 Ça va', '🔥 À fond'])}${T.length ? chips('Priorité du jour', 'Premier truc à faire ?', T.slice(0, 3).map(t => plain(t.text).slice(0, 40))) : ''}`;
+    qs = `<h3>Questions</h3>${chips('Énergie du matin', 'Ton énergie ce matin ?', ['😴 Au ralenti', '🙂 Ça va', '🔥 À fond'])}${T.length ? chips('Priorité du jour', 'Premier truc à faire ?', T.slice(0, 3).map(t => plain(t.text).slice(0, 40))) : ''}${wqs}`;
   }
   if (mo !== 'matin') {
     const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
-    html = `<div class="br"><p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
+    html = `<div class="br">${tabs}<p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
       <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text), '', O(t.path))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
       ${jl.length ? `<h3>Dans ton journal</h3>${ul(jl.slice(0, 6).map(l => li('✎', l)).join(''))}` : ''}
       ${T.length ? `<h3>Reste à faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '', O(t.path))).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`, '', G('taches')) : ''))}` : ''}
@@ -841,7 +850,7 @@ function recapDay() {
       <p class="wink">${esc(phrase('soirVanne', seed))}</p></div>`;
   } else {
     const nxt = E.find(e => !e.ad && e.s.slice(11, 16) >= now);
-    html = `<div class="br"><p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV', G('agenda')], [T.length, 'à faire', G('taches')], [late.length, 'en retard', G('taches')])}
+    html = `<div class="br">${tabs}<p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV', G('agenda')], [T.length, 'à faire', G('taches')], [late.length, 'en retard', G('taches')])}
       ${nxt ? `<p class="hint" style="margin:10px 0 0">▸ Prochain : <b>${esc(ttl(nxt))}</b> à ${hm(nxt.s)}</p>` : ''}
       <h3>La journée</h3>${ul(rhythm(d) + E.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '', G('agenda'))).join('')) || '<p class="empty">Aucun rendez-vous.</p>'}
       ${T.length ? `<h3>À faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '', O(t.path))).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`, '', G('taches')) : ''))}` : ''}
@@ -854,6 +863,8 @@ function recapDay() {
   vibrate(); cptMount(pan);
   $('[data-act=maintenant]', pan)?.addEventListener('click', () => closeLayer(() => maintenant()));
   pan.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]'); if (rm) return recapDay(rm.dataset.rm);
+    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; return toast('Noté dans ton journal'); }
     const c = e.target.closest('.chip'); if (!c || c.disabled) return;
     const q = c.parentElement.dataset.q;
     if (q) { noteJournal(`${q} : ${c.dataset.v}`); $$('.chip', c.parentElement).forEach(x => { x.disabled = true; x.classList.toggle('on', x === c); }); toast('Noté dans ton journal'); }
@@ -879,11 +890,11 @@ function memoireSheet() {
 }
 // Compteurs privés : nom, icône et valeurs viennent de JSON_COMPTEURS.json (dépôt privé), rien de perso dans ce code
 // { compteurs: [{ id, nom, icone: ["tracé SVG", ...], base: 0, jours: { "AAAA-MM-JJ": n } }] } ; affichés dans le récap, masqués par défaut
-const CPT_F = 'JSON_COMPTEURS.json', CPT_D = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/;
+const CPT_F = 'JSON_COMPTEURS.json', CPT_D = /^~?[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/;
 let cpt = read('cpt', null), cptPend = read('cptp', []), cptBusy = false, cptTimer = null;
 const cptList = () => (cpt?.d?.compteurs || []).filter(c => c && typeof c.id === 'string' && typeof c.nom === 'string');
 const cptDay = (c, d) => +c.jours?.[d] || 0, cptTot = c => (+c.base || 0) + Object.values(c.jours || {}).reduce((a, b) => a + (+b || 0), 0);
-const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => `<path d="${d}"/>`).join('')}</svg>`;
+const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => d[0] === '~' ? `<path class="cf" d="${d.slice(1)}"/>` : `<path d="${d}"/>`).join('')}</svg>`;
 const b64e = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
 const cptGet = () => gh(`/contents/${CPT_F}?ref=${encodeURIComponent(cfg.branch)}`);
 const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); } };
@@ -906,14 +917,18 @@ async function cptFlush() {
 function cptMount(pan) {
   const br = $('.br', pan); if (!br) return;
   const box = document.createElement('div'); box.className = 'cpt'; br.append(box);
-  let vis = false;
+  let vis = false, news = false;
+  const ICN = { eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>', news: '<path d="M5 4h11v16H7a2 2 0 0 1-2-2zM16 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/>' };
+  const btn = (a, ic, on, lab, slash) => `<button class="cb" ${a} aria-label="${lab}" aria-pressed="${on}"><svg class="ci" viewBox="0 0 24 24">${ICN[ic]}${on || !slash ? '' : '<path d="M4 4l16 16"/>'}</svg></button>`;
   const draw = () => {
-    const L = cptList(), d = today(); if (!L.length) { box.innerHTML = ''; return; }
-    box.innerHTML = (vis ? `<h3>Compteurs</h3>${L.map(c => `<div class="cr"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + `<div class="ceye"><button class="cb" data-ce aria-label="${vis ? 'Masquer' : 'Afficher'} les compteurs" aria-pressed="${vis}"><svg class="ci" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>${vis ? '<path d="M4 4l16 16"/>' : ''}</svg></button></div>`;
+    const L = cptList(), d = today(), V = $('.veille', br);
+    if (V) V.hidden = !news;
+    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3>${L.map(c => `<div class="cr"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
   };
   box.onclick = e => {
-    const t = e.target.closest('[data-ce],[data-cm],[data-cp]'); if (!t) return;
+    const t = e.target.closest('[data-ce],[data-cn],[data-cm],[data-cp]'); if (!t) return;
     if ('ce' in t.dataset) vis = !vis;
+    else if ('cn' in t.dataset) news = !news;
     else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); if (!c || (n < 0 && !cptDay(c, today()))) return; const o = [id, today(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
     draw();
   };
@@ -1028,7 +1043,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.32.0</p>
+      <p class="foot">Cerveau · v2.33.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
