@@ -640,3 +640,4 @@ a[data-open]{color:inherit;text-decoration:underline;text-decoration-color:var(-
 .qa .btn{margin-top:6px}.ans{margin:2px 0 8px;color:var(--ink2)}
 .cpt .cic{width:46px;height:46px;border-radius:13px}.cpt .cic .ci{width:32px;height:32px}
 .spoil{font:inherit;color:var(--mut);background:var(--line2);border:0;border-radius:6px;padding:0 8px;letter-spacing:.15em;cursor:pointer}.spoil.open{letter-spacing:0;color:inherit}
+.cpt .cs{fill:currentColor;fill-rule:evenodd;stroke:none}
