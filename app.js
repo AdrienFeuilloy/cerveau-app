@@ -818,20 +818,23 @@ function recapDay() {
   const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
   const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
+  const jn = notes[`${dirOf('journal')}/${d}.md`], jl = (jn ? jn.text.split('\n') : []).filter(l => /^- (?!\[)/.test(l)).map(l => plain(l.slice(2))).filter(Boolean);
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
   const veilleH = vb.length ? `<h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div>` : '';
   const chips = (q, titre, opts) => `<p class="vt">${esc(titre)}</p><div class="chips" data-q="${q}">${opts.map(o => `<button class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   let html, qs;
-  if (mo === 'soir') {
+  if (mo !== 'matin') {
     qs = `<h3>Deux questions</h3>${chips('Journée', 'Ta journée ?', ['😮‍💨 Lourde', '🙂 Correcte', '🔥 Top'])}${T.length ? `<p class="vt">Fait sans le cocher ?</p><div class="chips" data-tk>${T.slice(0, 4).map((t, i) => `<button class="chip" data-t="${i}">□ ${esc(plain(t.text).slice(0, 40))}</button>`).join('')}</div>` : ''}`;
   } else {
     qs = `<h3>Deux questions</h3>${chips('Énergie du matin', 'Ton énergie ce matin ?', ['😴 Au ralenti', '🙂 Ça va', '🔥 À fond'])}${T.length ? chips('Priorité du jour', 'Premier truc à faire ?', T.slice(0, 3).map(t => plain(t.text).slice(0, 40))) : ''}`;
   }
-  if (mo === 'soir') {
+  if (mo !== 'matin') {
     const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
     html = `<div class="br"><p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
       <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text), '', O(t.path))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
+      ${jl.length ? `<h3>Dans ton journal</h3>${ul(jl.slice(0, 6).map(l => li('✎', l)).join(''))}` : ''}
+      ${T.length ? `<h3>Reste à faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '', O(t.path))).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`, '', G('taches')) : ''))}` : ''}
       <h3>Accomplissements</h3>${ul(li('★', done.length ? `${plural(done.length, 'victoire')} aujourd’hui` : 'Tu es venu jusqu’ici, c’est déjà ça') + (nin.length ? li('◆', `${plural(nin.length, 'projet')} presque ${nin.length > 1 ? 'finis' : 'fini'} : ${nin[0].title}`, '', O(nin[0].path)) : ''))}
       <h3>Demain</h3>${ul(E2.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), '', G('agenda'))).join('') + T2.slice(0, 5).map(t => li('□', plain(t.text), '', O(t.path))).join('') + (late.length ? li('⚠', `${plural(late.length, 'tâche')} en retard à rattraper`, 'bad', G('taches')) : '') + rhythm(d2)) || '<p class="empty">Rien de prévu. Profites-en.</p>'}
       ${veilleH}${qs}
@@ -848,7 +851,7 @@ function recapDay() {
       <div class="btns"><button class="btn" data-act="maintenant">Et maintenant ?</button></div></div>`;
   }
   const pan = layer(mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour', html);
-  vibrate();
+  vibrate(); cptMount(pan);
   $('[data-act=maintenant]', pan)?.addEventListener('click', () => closeLayer(() => maintenant()));
   pan.addEventListener('click', e => {
     const c = e.target.closest('.chip'); if (!c || c.disabled) return;
@@ -874,26 +877,47 @@ function memoireSheet() {
   const full = x => `<details class="para"><summary><b>${esc(x.title)}</b></summary><div class="doc">${md(x.body)}</div><div class="btns"><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></details>`;
   layer('Mémoire de Runa', `<p class="say-b">${neufs.length ? 'Ce que j’ai retenu et que je n’ai pas encore rangé dans mes fiches.' : 'Tout est rangé dans mes fiches. Rien en attente.'}</p>${neufs.map(full).join('')}${lbl('Mes fiches')}<div class="list">${fiches.map(noteRow).join('') || '<p class="empty">Aucune fiche.</p>'}</div>${vus.length ? `<details class="para"><summary><b>Récaps déjà rangés</b><span class="c">${vus.length}</span></summary><div class="list">${vus.map(noteRow).join('')}</div></details>` : ''}`);
 }
-// Compteurs privés : noms et valeurs seulement sur cet appareil (sc.cpt), jamais envoyés, valeurs masquées par défaut
-function compteursSheet() {
-  const vu = new Set();
-  const pan = layer('Compteurs', '');
+// Compteurs privés : nom, icône et valeurs viennent de JSON_COMPTEURS.json (dépôt privé), rien de perso dans ce code
+// { compteurs: [{ id, nom, icone: ["tracé SVG", ...], base: 0, jours: { "AAAA-MM-JJ": n } }] } ; affichés dans le récap, masqués par défaut
+const CPT_F = 'JSON_COMPTEURS.json', CPT_D = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/;
+let cpt = read('cpt', null), cptPend = read('cptp', []), cptBusy = false, cptTimer = null;
+const cptList = () => (cpt?.d?.compteurs || []).filter(c => c && typeof c.id === 'string' && typeof c.nom === 'string');
+const cptDay = (c, d) => +c.jours?.[d] || 0, cptTot = c => (+c.base || 0) + Object.values(c.jours || {}).reduce((a, b) => a + (+b || 0), 0);
+const cptIco = c => `<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(c.icone) ? c.icone : []).filter(d => typeof d === 'string' && CPT_D.test(d)).map(d => `<path d="${d}"/>`).join('')}</svg>`;
+const b64e = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+const cptGet = () => gh(`/contents/${CPT_F}?ref=${encodeURIComponent(cfg.branch)}`);
+const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); } };
+async function cptLoad() {
+  if (!ghReady()) return;
+  try { const f = await cptGet(); cpt = { sha: f.sha, d: JSON.parse(b64d(f.content)) }; cptPend.forEach(o => cptApply(cpt.d, o)); write('cpt', cpt); } catch (e) { if (e.status !== 404) console.warn('compteurs', e); }
+  cptFlush();
+}
+async function cptFlush() {
+  if (cptBusy || !cptPend.length || !ghReady()) return;
+  cptBusy = true;
+  try {
+    for (let k = 0; k < 3; k++) {
+      const f = await cptGet(), d = JSON.parse(b64d(f.content)); cptPend.forEach(o => cptApply(d, o));
+      try { const r = await gh('/contents/' + CPT_F, { method: 'PUT', body: { message: 'Cerveau : compteurs', content: b64e(JSON.stringify(d, null, 1) + '\n'), branch: cfg.branch, sha: f.sha } }); cpt = { sha: r.content.sha, d }; cptPend = []; write('cpt', cpt); write('cptp', cptPend); break; }
+      catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
+    }
+  } catch (e) { console.warn('compteurs', e); } finally { cptBusy = false; }
+}
+function cptMount(pan) {
+  const br = $('.br', pan); if (!br) return;
+  const box = document.createElement('div'); box.className = 'cpt'; br.append(box);
+  let vis = false;
   const draw = () => {
-    const L = read('cpt', []);
-    $('.pb', pan).innerHTML = `<p class="say-b">Rien que toi et moi : ça reste sur cet appareil, pas dans les notes, pas dans les notifications. Touche un compteur pour le montrer.</p>${L.map((c, i) => `<div class="defi"><h3 data-cv="${i}" role="button" tabindex="0">${esc(c.n)} : ${vu.has(i) ? c.v : '•••'}</h3><div class="btns"><button class="btn line" data-cm="${i}" aria-label="Moins un">− 1</button><button class="btn" data-cp="${i}" aria-label="Plus un">+ 1</button><button class="btn line" data-cx="${i}" aria-label="Supprimer">🗑</button></div></div>`).join('') || '<p class="empty">Aucun compteur.</p>'}<div class="btns"><button class="btn line" data-cn>＋ Nouveau compteur</button></div>`;
+    const L = cptList(), d = today(); if (!L.length) { box.innerHTML = ''; return; }
+    box.innerHTML = (vis ? `<h3>Compteurs</h3>${L.map(c => `<div class="cr"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + `<div class="ceye"><button class="cb" data-ce aria-label="${vis ? 'Masquer' : 'Afficher'} les compteurs" aria-pressed="${vis}"><svg class="ci" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>${vis ? '<path d="M4 4l16 16"/>' : ''}</svg></button></div>`;
   };
-  const upd = (i, d) => { const L = read('cpt', []); if (!L[i]) return; L[i].v = Math.max(0, L[i].v + d); write('cpt', L); draw(); };
-  pan.onclick = e => {
-    const t = e.target.closest('[data-cv],[data-cm],[data-cp],[data-cx],[data-cn]'); if (!t) return;
-    const a = t.dataset, L = read('cpt', []);
-    if ('cv' in a) vu.has(+a.cv) ? vu.delete(+a.cv) : vu.add(+a.cv);
-    else if ('cm' in a) return upd(+a.cm, -1);
-    else if ('cp' in a) return upd(+a.cp, 1);
-    else if ('cx' in a) { if (confirm('Supprimer ce compteur ?')) { L.splice(+a.cx, 1); write('cpt', L); vu.clear(); } }
-    else { const n = (prompt('Nom du compteur') || '').trim().slice(0, 40); if (n) { L.push({ n, v: 0 }); write('cpt', L); } }
+  box.onclick = e => {
+    const t = e.target.closest('[data-ce],[data-cm],[data-cp]'); if (!t) return;
+    if ('ce' in t.dataset) vis = !vis;
+    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); if (!c || (n < 0 && !cptDay(c, today()))) return; const o = [id, today(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
     draw();
   };
-  draw();
+  draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
 }
 let runaTimer = null;
 function maintenant(ignore = []) {
@@ -995,7 +1019,6 @@ function shell() {
       <button class="nav" data-act="presque">${ico('berkano', 18)}Presque finis</button>
       <button class="nav" data-act="delicat">${ico('othala', 18)}Message délicat</button>
       <button class="nav" data-act="chat">${ico('chat', 18)}Parler à Runa</button>
-      <button class="nav" data-act="compteurs">${ico('rune', 18)}Compteurs</button>
       <button class="nav" data-act="memoire">${ico('rune', 18)}Mémoire de Runa</button>
       <div class="bottom"><span data-sync class="sync"></span><span data-synct style="flex:1"></span><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
     </aside>
@@ -1005,7 +1028,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.31.0</p>
+      <p class="foot">Cerveau · v2.32.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1385,7 +1408,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), compteurs: () => compteursSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }

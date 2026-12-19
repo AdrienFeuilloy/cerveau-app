@@ -623,3 +623,13 @@ html[data-theme="dark"] .btn:not(.line):not(.bad):not(.soft){color:#2a1608}
 .row.ev.lk{min-height:44px}
 .lk:active{opacity:.7}
 a[data-open]{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+
+/* Compteurs privés du récap */
+.cpt .ceye{position:sticky;bottom:6px;display:flex;justify-content:flex-end;margin-top:8px}
+.cpt .cb{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;display:grid;place-items:center;cursor:pointer}
+.cpt .ceye .cb{border-radius:50%;opacity:.8}
+.cpt .ci{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cpt .cr{display:flex;align-items:center;gap:10px;padding:6px 0}
+.cpt .cr>div{flex:1;min-width:0}.cpt .cr b{display:block;font-weight:500}.cpt .cr small{opacity:.65}
+.cpt .cr em{font-style:normal;font-size:22px;min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
+.cpt .cic{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--ember);background:color-mix(in srgb,var(--ember) 14%,transparent)}
