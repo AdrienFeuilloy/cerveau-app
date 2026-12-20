@@ -713,14 +713,22 @@ function projRow(p) {
   return `<button class="row" data-open="${esc(p.path)}"><span class="gl" style="color:${sc(p.dom)}">${ico('proj', 18)}</span><span class="m"><span class="t" style="font-family:var(--serif);font-size:16.5px">${esc(p.title)}</span><span class="s">${nx ? '→ ' + esc(plain(nx.text)) : ts.length ? 'Tout est fait' : 'Aucune tâche'}</span><span class="bar" style="--c:${sc(p.dom)}"><i style="width:${pc}%"></i></span></span><span class="r">${isISO(p.fm.echeance) ? `<span class="${late ? 'late' : ''}">${frDate(p.fm.echeance, { day: 'numeric', month: 'short' })}</span><br>` : ''}${ts.length ? `${d}/${ts.length}` : ''}</span></button>`;
 }
 // Pastilles « Aujourd'hui chez toi » : le menu de Violette et l'activité PhantStudio, lus dans les autres applis
+// Repli discret « Violette et travail » : menu du jour (lu dans l'appli Violette) et horaires ; fermé par défaut, le choix est gardé
+function persoHTML() {
+  if (sphere && sphere !== 'Perso') return '';
+  const v = ext['JSON_VIOLETTE.json']?.d, t = today(), LB = { breakfast: 'Matin', lunch: 'Midi', snack: 'Goûter', dinner: 'Soir', fresh: 'Frais' };
+  const p = v?.plans[['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()]] || {};
+  const meals = Object.keys(LB).filter(k => (p[k] || []).length).map(k => `<span class="vm"><i>${LB[k]}</i>${esc(p[k].map(x => x.name).join(', '))}</span>`).join('');
+  const hr = d => { const w = travailDuJour(d); return w ? (w.off ? 'jour off' : `${w[0]} → pause midi ${w[1]}`) : ''; };
+  let n = 0; while (n < 7 && !hr(addDays(t, n))) n++;
+  const work = n === 0 ? hr(t) : n < 7 ? `pas aujourd’hui · ${frDate(addDays(t, n), { weekday: 'long' })} ${hr(addDays(t, n))}` : '';
+  if (!meals && !v && !work) return '';
+  return `<details class="perso"${UI.perso ? ' open' : ''}><summary><i class="dot"></i>Violette et travail</summary><div class="box2">`
+    + (v ? `<div class="l"><i>Violette</i><span class="pl-b">${meals || '<span class="vm">Pas de menu prévu</span>'}</span></div>` : '')
+    + (work ? `<div class="l"><i>Travail</i><span>${esc(work)}</span></div>` : '') + `</div></details>`;
+}
 function todayPills() {
-  const out = [], wd = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
-  const v = ext['JSON_VIOLETTE.json']?.d;
-  if (v && (!sphere || sphere === 'Perso')) {
-    const p = v.plans[wd] || {}, LB = { breakfast: 'Matin', lunch: 'Midi', snack: 'Goûter', dinner: 'Soir', fresh: 'Frais' };
-    const parts = Object.keys(LB).filter(k => (p[k] || []).length).map(k => `<span class="vm"><i>${LB[k]}</i>${esc(p[k].map(x => x.name).join(', '))}</span>`);
-    out.push(`<a class="pill vio" href="${VIOLETTE_URL}" target="_blank" rel="noopener"><span class="pl-h"><span class="pl-dot"></span>Violette mange aujourd’hui<span class="pl-go">›</span></span><span class="pl-b">${parts.join('') || '<span class="vm">Pas de menu prévu</span>'}</span></a>`);
-  }
+  const out = [];
   const ph = ext['data.json']?.d;
   if (ph && (!sphere || sphere === 'PhantStudio')) {
     const cur = ph.projects.filter(p => /cours/i.test(p.status)), cl = id => ph.clients.find(c => c.id === id);
@@ -1092,13 +1100,13 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.38.0</p>
+      <p class="foot">Cerveau · v2.39.0</p>
     </div></main>
     <nav class="tabs">
-      <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
-      <button data-view="boite">${ico('inbox')}Boîte<span class="bdg" id="bdg" hidden></span></button><button data-view="notes">${ico('notes')}Notes</button>
-    </nav>
-    <button class="fab" data-cap aria-label="Capturer">${ico('plus')}</button></div>`;
+      <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
+      <button class="plus" data-cap aria-label="Capturer">${ico('plus')}<span class="bdg" id="bdg" hidden></span></button>
+      <button data-view="agenda">${ico('cal')}Agenda</button><button data-view="notes">${ico('notes')}Notes</button>
+    </nav></div>`;
   const top = $('.top');
   addEventListener('scroll', () => top.classList.toggle('stuck', scrollY > 8), { passive: true });
 }
@@ -1109,6 +1117,7 @@ function render() {
   const late = I.tasks.filter(t => !t.done && t.due && t.due < today());
   $('#kick').textContent = view === 'today' ? frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }) : (sphere || 'Tous les domaines');
   $('#ttl').textContent = view === 'today' ? (new Date().getHours() < 18 && new Date().getHours() >= 5 ? 'Bonjour.' : 'Bonsoir.') : VIEWS[view];
+  document.body.dataset.view = view;
   const bdg = $('#bdg'); bdg.hidden = !I.box.length; bdg.textContent = I.box.length;
   const counts = { boite: I.box.length || '', afaire: I.tasks.filter(t => !t.done && t.due && t.due <= today() && inS2(t)).length || '', notes: notesOf(I).n };
   $$('[data-count]').forEach(el => { el.textContent = counts[el.dataset.count] ?? ''; el.parentElement.setAttribute('aria-label', VIEWS[el.dataset.count] + (el.textContent ? ', ' + el.textContent : '')); });
@@ -1153,14 +1162,12 @@ function vToday(I, lateAll) {
     : esc(accueil('calme', 0, seed));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
-  const st = !ghReady() ? 'mode local' : sstate === 'err' ? 'liaison : erreur' : 'liaison GitHub OK', cell = (n, l, hot, at) => `<span class="lk ${hot && n ? 'hot' : ''}" ${at} role="button" tabindex="0"><i class="st"></i><b>${n}</b>${l}</span>`;
-  const runa = `<div class="runa"><div class="ribbon"></div><div class="rune">${runeSvg('raidho')}</div><div class="say"><div class="who"><i class="blip"></i>RUNA · ${st}<span class="clk" data-clock></span></div><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div><div class="rg">${cell(notesOf(I).n, 'notes', 0, 'data-go="notes"')}${cell(I.box.length, 'boîte', 0, 'data-go="boite"')}${cell(I.tasks.filter(t => !t.done).length, 'tâches', 0, 'data-go="taches"')}${cell(I.asks.length, 'assistant', true, I.asks.length ? `data-open="${esc(I.asks[0].path)}"` : 'data-go="notes"')}</div>${vic}</div>`;
+  const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours());
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
-    + `<div class="trio"><button data-act="presque">${runeSvg('berkano')}<span><b>Presque finis</b><small>${nin.length ? 'Le dernier pas' : 'Rien à finir'}</small></span>${nin.length ? `<span class="n">${nin.length}</span>` : ''}</button><button data-act="delicat">${runeSvg('othala')}<span><b>Message délicat</b><small>Dire non, relancer</small></span></button></div>`;
-  h += todayPills(); // Violette, PhantStudio
+    + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
+  h += persoHTML() + todayPills(); // Violette et travail (repli), PhantStudio
   h += agendaHTML(); // rendez-vous du jour
-  h += `<div class="btns"><button class="btn line" data-act="recap">${ico('review', 16)} ${mo === 'matin' ? 'Briefing du matin' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>`;
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
@@ -1395,6 +1402,7 @@ function bindView() {
   bindBento();
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); });
+  $$('details.perso').forEach(d => d.ontoggle = () => { UI.perso = d.open; saveUI(); if (!d.isConnected) render(); }); // écran redessiné entre-temps : on le redessine avec le bon état
   const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
   const qT = $('#qT'); if (qT) {
     const add = () => {
