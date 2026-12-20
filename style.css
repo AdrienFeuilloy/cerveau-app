@@ -672,12 +672,12 @@ a[data-open]{color:inherit;text-decoration:underline;text-decoration-color:var(-
 /* ---------- Aujourd'hui v2 : ciel boréal, Runa à plat, raccourcis en puces, + dans la barre basse ---------- */
 :root{--sky-a:rgba(120,205,165,.34);--sky-b:rgba(165,150,235,.26);--sky-c:rgba(255,170,120,.30);--sky-top:#f7f1e4}
 html[data-theme="dark"]{--sky-a:rgba(89,220,164,.30);--sky-b:rgba(60,190,200,.16);--sky-c:rgba(140,110,230,.16);--sky-top:#07100f}
-body[data-view="today"]::before{content:"";position:absolute;left:0;right:0;top:0;height:460px;z-index:0;pointer-events:none;
+body[data-ecran="today"]::before{content:"";position:absolute;left:0;right:0;top:0;height:460px;z-index:0;pointer-events:none;
   background:radial-gradient(60% 38% at 22% 18%,var(--sky-a),transparent 70%),radial-gradient(45% 30% at 72% 8%,var(--sky-b),transparent 70%),radial-gradient(50% 30% at 98% 36%,var(--sky-c),transparent 70%),linear-gradient(180deg,var(--sky-top),transparent);
   -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 .app{position:relative;z-index:1}
-body[data-view="today"] .top:not(.stuck){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
-body[data-view="today"] .kick{font:600 13.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--acc)}
+body[data-ecran="today"] .top:not(.stuck){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+body[data-ecran="today"] .kick{font:600 13.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--acc)}
 .runa{background:none!important;border:0!important;box-shadow:none!important;padding:6px 0 0;margin-top:18px;overflow:visible}
 .runa::after{display:none}
 .runa .lead{font:400 19.5px/1.38 var(--serif)}
@@ -708,6 +708,7 @@ body[data-view="today"] .kick{font:600 13.5px var(--sans);letter-spacing:0;text-
   .tabs .plus svg{width:26px;height:26px;stroke-width:2.4}
   .tabs .plus .bdg{top:-6px;left:auto;right:-8px;margin:0;background:var(--ink);color:var(--paper)}
 }
-/* Démarrage en clair : aurore pastel (menthe, lavande, pêche) au lieu du vert-bleu */
-html[data-theme="light"] .splash .a1{background:linear-gradient(90deg,transparent,rgba(120,205,165,.45),rgba(255,170,120,.28),transparent)}
-html[data-theme="light"] .splash .a2{background:linear-gradient(90deg,transparent,rgba(165,150,235,.32),rgba(255,170,120,.30),transparent)}
+/* Clair : une aube chaude et unie (sable → papier) plutôt que des taches de couleur */
+html[data-theme="light"] body[data-ecran="today"]::before{background:linear-gradient(180deg,#f5e6d3 0%,#f3ebdf 40%,transparent 100%)}
+html[data-theme="light"] .splash{background:linear-gradient(180deg,#f5e6d3,var(--paper) 70%)}
+html[data-theme="light"] .splash .au{display:none}

@@ -1100,7 +1100,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.39.0</p>
+      <p class="foot">Cerveau · v2.39.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1117,7 +1117,7 @@ function render() {
   const late = I.tasks.filter(t => !t.done && t.due && t.due < today());
   $('#kick').textContent = view === 'today' ? frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }) : (sphere || 'Tous les domaines');
   $('#ttl').textContent = view === 'today' ? (new Date().getHours() < 18 && new Date().getHours() >= 5 ? 'Bonjour.' : 'Bonsoir.') : VIEWS[view];
-  document.body.dataset.view = view;
+  document.body.dataset.ecran = view; // pas data-view : réservé aux boutons de navigation
   const bdg = $('#bdg'); bdg.hidden = !I.box.length; bdg.textContent = I.box.length;
   const counts = { boite: I.box.length || '', afaire: I.tasks.filter(t => !t.done && t.due && t.due <= today() && inS2(t)).length || '', notes: notesOf(I).n };
   $$('[data-count]').forEach(el => { el.textContent = counts[el.dataset.count] ?? ''; el.parentElement.setAttribute('aria-label', VIEWS[el.dataset.count] + (el.textContent ? ', ' + el.textContent : '')); });
