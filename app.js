@@ -953,19 +953,21 @@ async function cptFlush() {
 function cptMount(pan) {
   const br = $('.br', pan); if (!br) return;
   const box = document.createElement('div'); box.className = 'cpt'; br.append(box);
-  let vis = false, news = false;
+  let vis = false, news = false, back = 0; // back = jours en arrière (0 = aujourd'hui)
+  const day = () => addDays(today(), -back), lab = () => back ? (back === 1 ? 'Hier' : new Date(day() + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' })) : "Aujourd'hui";
   const ICN = { eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>', news: '<path d="M5 4h11v16H7a2 2 0 0 1-2-2zM16 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/>' };
   const btn = (a, ic, on, lab, slash) => `<button class="cb" ${a} aria-label="${lab}" aria-pressed="${on}"><svg class="ci" viewBox="0 0 24 24">${ICN[ic]}${on || !slash ? '' : '<path d="M4 4l16 16"/>'}</svg></button>`;
   const draw = () => {
-    const L = cptList(), d = today(), top = L.filter(c => !c.parent), V = $('.veille', br);
+    const L = cptList(), d = day(), top = L.filter(c => !c.parent), V = $('.veille', br);
     if (V) V.hidden = !news;
-    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3>${top.flatMap(c => [c, ...cptSubs(L, c)]).map(c => `<div class="cr${c.parent ? ' sub' : ''}"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
+    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3><div class="cday"><button class="cb" data-cd="1" aria-label="Jour précédent">‹</button><b>${esc(lab())}</b><button class="cb" data-cd="-1" aria-label="Jour suivant"${back ? '' : ' disabled'}>›</button></div>${top.flatMap(c => [c, ...cptSubs(L, c)]).map(c => `<div class="cr${c.parent ? ' sub' : ''}"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
   };
   box.onclick = e => {
-    const t = e.target.closest('[data-ce],[data-cn],[data-cm],[data-cp]'); if (!t) return;
+    const t = e.target.closest('[data-ce],[data-cn],[data-cm],[data-cp],[data-cd]'); if (!t) return;
     if ('ce' in t.dataset) vis = !vis;
+    else if ('cd' in t.dataset) back = Math.max(0, Math.min(30, back + +t.dataset.cd));
     else if ('cn' in t.dataset) news = !news;
-    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, today())) || (n > 0 && c.parent && !cptDay(pr || {}, today()))) return; const o = [id, today(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
+    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, day())) || (n > 0 && c.parent && !cptDay(pr || {}, day()))) return; const o = [id, day(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
     draw();
   };
   draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
@@ -1079,7 +1081,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.35.1</p>
+      <p class="foot">Cerveau · v2.36.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
