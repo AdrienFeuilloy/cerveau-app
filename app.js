@@ -823,15 +823,12 @@ async function meteoDuJour() {
     write('meteo', { d: today(), t }); return t;
   } catch { return ''; }
 }
-// Ligne « Compteurs » du journal (masquée par défaut) ; '' s'il n'y a aucun compteur
-function cptLine(d) { const cs = cptList(), sb = p => cptSubs(cs, p).filter(x => cptDay(x, d)).map(x => `${x.nom} ${cptDay(x, d)}`).join(', '); return cs.length ? `- Compteurs : ||${cs.filter(c => !c.parent).map(c => `${c.nom} ${cptDay(c, d)} (cumul ${cptTot(c)})${sb(c) ? ` dont ${sb(c)}` : ''}`).join(' · ')}||` : ''; }
 // Résumé figé du jour dans la note du jour (section « Récap du jour », remplacée à chaque fois)
 function archiveRecap() {
   const d = today(), p = `${dirOf('journal')}/${d}.md`, I = buildIndex(), done = I.tasks.filter(t => t.done && t.doneAt === d);
   const m = read('meteo', null), L = [];
   if (m?.d === d && m.t) L.push(`- Météo : ${m.t}`);
   if (done.length) L.push(`- Tâches faites : ${done.map(t => plain(t.text)).join(' ; ')}`);
-  const cl = cptLine(d); if (cl) L.push(cl);
   if (!L.length) return;
   if (!notes[p]) createNote(p, build({ cree: d }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
   const T = notes[p].text.split('\n'), re = /^#{1,6}\s+Récap du jour\s*$/i, h = T.findIndex(l => re.test(l));
@@ -952,7 +949,7 @@ async function cptFlush() {
     }
   } catch (e) { console.warn('compteurs', e); } finally { cptBusy = false; }
 }
-function cptMount(pan, fixed, host, onChange) { // fixed = jour imposé (note du Journal), host = où l'insérer
+function cptMount(pan, fixed, host) { // fixed = jour imposé (note du Journal), host = où l'insérer
   const br = host || $('.br', pan); if (!br) return;
   const box = document.createElement('div'); box.className = 'cpt'; br.append(box);
   let vis = false, news = false, back = 0; // back = jours en arrière (0 = aujourd'hui)
@@ -969,7 +966,7 @@ function cptMount(pan, fixed, host, onChange) { // fixed = jour imposé (note du
     if ('ce' in t.dataset) vis = !vis;
     else if ('cd' in t.dataset) back = Math.max(0, Math.min(30, back + +t.dataset.cd));
     else if ('cn' in t.dataset) news = !news;
-    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, day())) || (n > 0 && c.parent && !cptDay(pr || {}, day()))) return; const o = [id, day(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); onChange?.(); }
+    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, day())) || (n > 0 && c.parent && !cptDay(pr || {}, day()))) return; const o = [id, day(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
     draw();
   };
   draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
@@ -1083,7 +1080,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.36.2</p>
+      <p class="foot">Cerveau · v2.36.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1692,6 +1689,7 @@ function toTaskSheet(path) {
 }
 
 /* ---------- Lire une note ---------- */
+const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de compteurs du journal : plus affichées (les chiffres sont dans JSON_COMPTEURS.json)
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
@@ -1709,7 +1707,7 @@ function openNote(path) {
     <div class="ntitle">${esc(x.title)}</div>
     <div class="nmeta">${metaBits}</div>
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
-    <div class="doc scan" id="nMd">${md(x.body, offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
+    <div class="doc scan" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
     <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
@@ -1717,15 +1715,15 @@ function openNote(path) {
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
     <p class="path">${esc(path)}</p>`, { page: true, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
   const jd = x.kind === 'journal' && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
-  if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h, () => { const T = notes[path].text.split('\n'), i = T.findIndex(l => l.startsWith('- Compteurs : ')), cl = cptLine(jd); if (i < 0 || !cl) return; T[i] = cl; saveNote(path, T.join('\n')); redraw(); }); }
-  const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(y.body, notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
+  if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
+  const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
   $('#nMd', pan).addEventListener('click', e => {
     const tx = e.target.closest('[data-thr]'); if (tx && !e.target.closest('a')) { const i = +tx.dataset.thr; return openThread(path, i, notes[path].text.split('\n')[i]); }
     const b = e.target.closest('[data-tl]'); if (!b) return;
     const i = +b.dataset.tl;
     if (toggleLine(path, i, notes[path].text.split('\n')[i])) ping(b);
-    const y = info(path); $('#nMd', pan).innerHTML = md(y.body, notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
+    const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
   });
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
   on('#nEd', () => editNote(path));
