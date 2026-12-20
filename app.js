@@ -933,6 +933,17 @@ const cptGet = () => gh(`/contents/${CPT_F}?ref=${encodeURIComponent(cfg.branch)
 // Sous-compteur : champ `parent` (id du principal) ; il ne touche jamais le parent et ne monte que si le parent du jour est >= 1
 const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id === id); if (c) { c.jours = c.jours || {}; c.jours[day] = Math.max(0, (+c.jours[day] || 0) + n); } };
 const cptSubs = (L, p) => L.filter(c => c.parent === p.id);
+// Chambrages : phrases dans le dépôt privé (JSON_CHAMBRAGES.json : { idCompteur: [phrases], _defaut: [...] }), jamais dans ce code
+let chb = read('chb', null), chbLast = {}, chbDone = false;
+async function chbGet() {
+  if (chbDone || !ghReady()) return; chbDone = true;
+  try { const f = await gh(`/contents/JSON_CHAMBRAGES.json?ref=${encodeURIComponent(cfg.branch)}`); chb = JSON.parse(b64d(f.content)); write('chb', chb); } catch (e) { if (e.status !== 404) console.warn('chambrages', e); }
+}
+function chambrer(id) {
+  const L = chb?.[id]?.length ? chb[id] : chb?._defaut; if (!Array.isArray(L) || !L.length) return;
+  let k; do k = Math.floor(Math.random() * L.length); while (L.length > 1 && L[k] === chbLast[id]);
+  chbLast[id] = L[k]; toast(String(L[k])); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 6000);
+}
 async function cptLoad() {
   if (!ghReady()) return;
   try { const f = await cptGet(); cpt = { sha: f.sha, d: JSON.parse(b64d(f.content)) }; cptPend.forEach(o => cptApply(cpt.d, o)); write('cpt', cpt); } catch (e) { if (e.status !== 404) console.warn('compteurs', e); }
@@ -966,10 +977,10 @@ function cptMount(pan, fixed, host) { // fixed = jour imposé (note du Journal),
     if ('ce' in t.dataset) vis = !vis;
     else if ('cd' in t.dataset) back = Math.max(0, Math.min(30, back + +t.dataset.cd));
     else if ('cn' in t.dataset) news = !news;
-    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, day())) || (n > 0 && c.parent && !cptDay(pr || {}, day()))) return; const o = [id, day(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); }
+    else { const n = 'cp' in t.dataset ? 1 : -1, id = t.dataset.cp || t.dataset.cm, c = cptList().find(x => x.id === id); const pr = c && c.parent && cptList().find(x => x.id === c.parent); if (!c || (n < 0 && !cptDay(c, day())) || (n > 0 && c.parent && !cptDay(pr || {}, day()))) return; const o = [id, day(), n]; cptApply(cpt.d, o); cptPend.push(o); write('cpt', cpt); write('cptp', cptPend); clearTimeout(cptTimer); cptTimer = setTimeout(cptFlush, 2000); if (n > 0) chambrer(id); }
     draw();
   };
-  draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
+  chbGet(); draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
 }
 let runaTimer = null;
 function maintenant(ignore = []) {
@@ -1080,7 +1091,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.36.3</p>
+      <p class="foot">Cerveau · v2.37.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
