@@ -4,6 +4,7 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 
 ## Fichiers
 - `runa.js` : la voix et les calculs de Runa (phrases, « Et maintenant ? », presque finis, messages délicats), sans réseau ni dépendance, testés dans `tests/runa.test.mjs`.
+- `dossiers.js` : calculs purs des dossiers de l'écran Notes (clés « Parent / Enfant », ordre, renommage), testés dans `tests/dossiers.test.mjs`.
 - `index.html` : coquille minimale. `style.css` : styles. `sw.js` : cache hors ligne. `manifest.webmanifest` : installation.
 - Les notes ne sont pas ici : ce sont des fichiers Markdown d'un dépôt privé (voir `README.md`).
 
@@ -34,3 +35,5 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - **Mémoire de Runa** (v2.28.0) : `memoireSheet()` (bouton du menu, `data-act="memoire"`) affiche les notes de `3-Ressources/Runa/` : récaps non rangés lisibles en texte (dépliables), fiches, récaps déjà rangés. Lues dans le dépôt privé comme toute note.
 - **Veille et questions du récap** (v2.29.0) : `recapDay()` affiche la note `3-Ressources/Veille/Veille du jour.md` (écrite chaque matin par l'automate, lue par `veilleBlocs()`) et deux questions à réponse en un clic (`.chip` dans `.br`) : la réponse est ajoutée au journal du jour par `noteJournal()`, ou la tâche est cochée avec `toggleLine`. La notification du matin ouvre l'appli sur `?act=recap` (`sw.js` navigue quand l'adresse a une requête).
 - **Tout est cliquable** (v2.30.0) : une zone qui renvoie à une note, une tâche, un projet ou un écran porte `data-open` (chemin de la note) ou `data-go` (écran), plus la classe `lk` (+ `role="button" tabindex="0"` si ce n'est pas un bouton : Entrée ou espace déclenchent le clic). Le clic global gère tout ; depuis une feuille (récap, fiche), `nav()` la ferme avant de changer d'écran. Cible tactile de 44 px minimum (`.lk` dans `style.css`). Branché : cases de la carte de Runa, victoires, rendez-vous, récap matin/soir (chiffres, tâches, projets, rendez-vous), nom de la note dans la fiche tâche et dans « Et maintenant ? ».
+
+- **Notes en tuiles** (v2.38.0) : `bento()` dessine les dossiers de Ressources en tuiles (taille, couleur, ordre choisis, gardés sur l'appareil dans `UI.bento`, `UI.ord`, `UI.dirs`) ; `ndir` = dossier ouvert, `nedit` = mode Organiser. `folderSheet`, `newDirSheet`, `dirPick` (feuilles), `moveDir` (renomme/déplace un dossier et ses notes), `moveNoteToDir`. Glisser-déposer (appui long, ou souris) : moteur `pointerdown/move/up` en fin de bloc ; une ligne `data-dn` (note) se dépose sur un `data-tdir` (tuile ou fil d'Ariane), une tuile `data-dt` se réordonne en mode Organiser. Un dossier vide n'existe que sur l'appareil (git ne garde pas les dossiers vides) jusqu'à sa première note.

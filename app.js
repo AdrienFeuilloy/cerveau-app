@@ -5,6 +5,7 @@
    Synchro par l'API Git de GitHub : un commit par lot, fusion note par note.
    ========================================================== */
 
+import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, placer, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
 
 /* ---------- Outils ---------- */
@@ -1064,7 +1065,7 @@ const groupesRessources = () => { const have = [...new Set(buildIndex().idx.filt
 const groupChips = id => `<div class="chips" id="${id}">${['', ...groupesRessources()].map(g => `<button type="button" class="chip ${g ? '' : 'on'}" data-v="${esc(g)}">${esc(g || 'Sans groupe')}</button>`).join('')}</div>`;
 const groupDir = g => dirOf('ressource') + (g ? '/' + g.split(' / ').join('/') : '');
 const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' › ');
-const noteRow = x => `<button class="row" data-open="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc([locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
+const noteRow = x => `<button class="row" data-open="${esc(x.path)}" data-dn="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc([locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
 function shell() {
   document.body.innerHTML = `<div class="app">
@@ -1091,7 +1092,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.37.0</p>
+      <p class="foot">Cerveau · v2.38.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1232,19 +1233,155 @@ function vNotes(I) {
   const { keep, T, J, A } = notesOf(I);
   let h = domsHTML() + rsay(parle('notes', keep.length, today())) + hudm(`Carnet : <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map(noteRow).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
-  h += `<p class="hint notes-hint">Ce que tu veux <b>garder</b> : idées, recettes, liens, infos. Ce qui est à <b>faire</b> vit dans « À faire ».</p>`;
-  const loose = keep.filter(x => !x.sub), subs = [...new Set(keep.filter(x => x.sub).map(x => x.sub))].sort((a, b) => a.localeCompare(b, 'fr'));
-  h += `<div class="list">${loose.length ? loose.map(noteRow).join('') : keep.length ? '' : `<p class="empty">${sphere ? 'Aucune note ici.' : 'Aucune note pour l’instant.'}</p>`}</div>`;
-  h += subs.map(g => lbl(g) + `<div class="list">${keep.filter(x => x.sub === g).map(noteRow).join('')}</div>`).join('');
+  const subs = enfants(dirKeys(), '');
+  h += bento(keep);
   const free = GROUPES.filter(([g]) => !subs.some(s => norm(s) === norm(g)) && !(g === 'Astuces' && T.length));
   const ph = free.length ? `<details class="para" data-k="groupes" ${UI.open?.groupes !== false ? 'open' : ''}><summary><span class="n">＋</span><b>Groupes vides à remplir</b><span class="c">${free.length}</span></summary><p class="hint">Un groupe est un dossier de Ressources. Touche-en un pour y écrire ta première note : le groupe apparaît alors tout seul ci-dessus.</p><div class="list">${free.map(([g, d]) => `<button class="row ph" data-newin="${esc(g)}"><span class="gl">＋</span><span class="m"><span class="t">${esc(g)}</span><span class="s">${esc(d)}</span></span><span class="r">vide</span></button>`).join('')}</div></details>` : '';
   UI.open ||= {};
   const fold = (k, label, X) => X.length ? `<details class="para" data-k="${k}" ${UI.open[k] ? 'open' : ''}><summary><span class="n">${k === 'journal' ? 'J' : '4'}</span><b>${label}</b><span class="c">${X.length}</span></summary><div class="list">${X.map(noteRow).join('')}</div></details>` : '';
   const tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length);
   const tipsHTML = T.length ? `<details class="para" data-k="astuce" ${UI.open.astuce ? 'open' : ''}><summary><span class="n">${ico('bulb', 16)}</span><b>Trucs et astuces</b><span class="c">${T.length}</span></summary>${tags.map(t => lbl('#' + t) + `<div class="list">${T.filter(x => tagsOf(x).includes(t)).map(noteRow).join('')}</div>`).join('')}${none.length ? (tags.length ? lbl('Sans tag') : '') + `<div class="list">${none.map(noteRow).join('')}</div>` : ''}</details>` : '';
-  h += `<div style="margin-top:18px">${ph}${tipsHTML}${fold('journal', 'Journal', J)}${fold('archive', 'Archives', A)}</div>`;
-  return h + `<div class="btns"><button class="btn line" data-act="newnote">＋ Nouvelle note</button></div>`;
+  if (!ndir) h += `<div style="margin-top:18px">${ph}${tipsHTML}${fold('journal', 'Journal', J)}${fold('archive', 'Archives', A)}</div>`;
+  return h + `<div class="btns"><button class="btn line" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Nouvelle note</button></div>`;
 }
+/* ---------- Notes en tuiles (bento) : dossiers, sous-dossiers, taille et place au choix ---------- */
+// Réglages gardés sur l'appareil (UI) : bento = { dossier: { s: taille, c: couleur } }, ord = { parent: [dossiers dans l'ordre] }, dirs = dossiers vides.
+let ndir = '', nedit = false;
+const lay = k => (UI.bento ||= {})[k] || {};
+const dirKeys = () => [...notesOf(buildIndex()).keep.filter(x => x.sub).map(x => x.sub), ...(UI.dirs || [])];
+const allDirs = () => { const S = new Set(); dirKeys().forEach(k => k.split(SEP).forEach((_, i, a) => S.add(a.slice(0, i + 1).join(SEP)))); return [...S].sort((a, b) => a.localeCompare(b, 'fr')); };
+const kidsIn = (dir, cles = dirKeys()) => trier(enfants(cles, dir), UI.ord?.[dir || '/']);
+function bento(keep) {
+  const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles);
+  const tile = k => {
+    const under = keep.filter(x => x.sub && dans(x.sub, k)).length, subs = enfants(cles, k), L = lay(k);
+    const size = L.s || (under >= 12 ? 'w' : 's'), col = COULEURS[L.c] ?? couleurDe(k);
+    const pv = (subs.length ? subs.map(nom) : keep.filter(x => x.sub === k).map(x => x.title)).slice(0, size === 's' ? 2 : 5).join(' · ');
+    return `<div class="tile z${size}" style="--c:var(${col})" data-tdir="${esc(k)}"${nedit ? ` data-dt="${esc(k)}"` : ''}><button class="tl" data-ndir="${esc(k)}"><b>${esc(nom(k))}</b><span class="tn">${under}</span><span class="tp">${esc(pv) || 'Vide'}</span>${subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${nedit ? `<button class="tx" data-fmenu="${esc(k)}" aria-label="Réglages du dossier ${esc(nom(k))}">⋯</button>` : ''}</div>`;
+  };
+  const parts = ndir ? ndir.split(SEP) : [];
+  const crumb = ndir ? `<nav class="crumb">${[['', 'Notes'], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
+  return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button><button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
+    <p class="hint notes-hint">${nedit ? 'Maintiens une tuile pour la glisser à sa place. ⋯ : taille, couleur, nom, déplacer.' : 'Maintiens une note et glisse-la sur un dossier pour la ranger.'}</p>
+    ${kids.length ? `<div class="bento${nedit ? ' ed' : ''}">${kids.map(tile).join('')}</div>` : ndir && !here.length ? '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>' : ''}
+    ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + `<div class="list">${here.map(noteRow).join('')}</div>` : ''}`;
+}
+function bindBento() {
+  $$('[data-ndir]').forEach(b => b.onclick = () => { ndir = b.dataset.ndir; scrollTo({ top: 0 }); render(); });
+  const e = $('[data-nedit]'); if (e) e.onclick = () => { nedit = !nedit; render(); };
+  const n = $('[data-nnew]'); if (n) n.onclick = () => newDirSheet(ndir);
+  $$('[data-fmenu]').forEach(b => b.onclick = () => folderSheet(b.dataset.fmenu));
+}
+// Déplacer (ou renommer) un dossier et tout ce qu'il contient ; renvoie la nouvelle clé, ou null si impossible
+function moveDir(k, dest, name) {
+  const to = cle(dest, name);
+  if (to === k) return k;
+  if (dans(to, k)) { toast('Un dossier ne peut pas entrer dans lui-même'); return null; }
+  if (dirKeys().some(s => dans(s, to))) { toast(`« ${name} » existe déjà à cet endroit`); return null; }
+  const A = groupDir(k) + '/', B = groupDir(to) + '/';
+  Object.keys(notes).filter(p => p.startsWith(A)).forEach(p => moveNote(p, B + p.slice(A.length)));
+  UI.bento = remapObj(UI.bento, k, to);
+  UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([p, l]) => [p, l.map(v => remap(v, k, to))]));
+  UI.dirs = (UI.dirs || []).map(d => remap(d, k, to)); ndir = remap(ndir, k, to);
+  saveUI(); return to;
+}
+function moveNoteToDir(path, k) {
+  const x = info(path), dir = groupDir(k);
+  if (!x || folderOf(path) === dir) return path;
+  const np = moveNote(path, uniquePath(dir, x.title));
+  undoToast(`« ${x.title} » rangée dans ${k ? nom(k) : 'Ressources'}`, () => { moveNote(np, path); render(); });
+  render(); return np;
+}
+const swatches = (id, on) => `<div class="chips" id="${id}">${COULEURS.map((v, i) => `<button type="button" class="chip sw ${i === on ? 'on' : ''}" data-v="${i}" style="--c:var(${v})" aria-label="Couleur ${i + 1}"></button>`).join('')}</div>`;
+const tailles = (id, on) => `<div class="chips" id="${id}">${Object.entries(TAILLES).map(([v, t]) => `<button type="button" class="chip ${v === on ? 'on' : ''}" data-v="${v}">${t[2]}</button>`).join('')}</div>`;
+function dirPick(title, skip, onPick, newBtn = true) {
+  const D = allDirs().filter(d => !skip || !dans(d, skip));
+  const pan = layer(title, `<div class="list"><button class="row" data-p="-1"><span class="m"><span class="t">Tout en haut (Notes)</span></span></button>${D.map((d, i) => `<button class="row" data-p="${i}" style="padding-left:${d.split(SEP).length * 16 - 14}px"><span class="m"><span class="t">${esc(nom(d))}</span></span></button>`).join('')}</div>${newBtn ? '<div class="btns"><button class="btn line" id="pNew">＋ Nouveau dossier…</button></div>' : ''}`);
+  pan.addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (b) return closeLayer(() => onPick(+b.dataset.p < 0 ? '' : D[+b.dataset.p]));
+    if (e.target.closest('#pNew')) closeLayer(() => newDirSheet(ndir, onPick));
+  });
+}
+function newDirSheet(def = '', then) {
+  const D = allDirs();
+  const pan = layer('Nouveau dossier', `<div class="fld"><label for="dN">Nom</label><input id="dN" placeholder="Ex. Journal, Maison, Janvier 2027…" autocomplete="off"></div>
+    <div class="fld" style="margin-top:12px"><label for="dP">Où ?</label><select id="dP"><option value="">Tout en haut (Notes)</option>${D.map(d => `<option value="${esc(d)}" ${d === def ? 'selected' : ''}>${'— '.repeat(d.split(SEP).length - 1)}${esc(nom(d))}</option>`).join('')}</select></div>
+    <span class="sub" style="margin-top:12px">Taille de la tuile</span>${tailles('dS', 's')}
+    <span class="sub" style="margin-top:10px">Couleur</span>${swatches('dC', 0)}
+    <button class="btn block" id="dOk">Créer le dossier</button>`);
+  const gs = chipGroup(pan, 'dS'), gc = chipGroup(pan, 'dC');
+  $('#dOk', pan).onclick = () => {
+    const n = nettoyer($('#dN', pan).value); if (!n) return toast('Donne un nom au dossier');
+    const k = cle($('#dP', pan).value, n);
+    if (dirKeys().some(s => dans(s, k))) return toast(`« ${n} » existe déjà`);
+    (UI.dirs ||= []).push(k); (UI.bento ||= {})[k] = { s: gs(), c: +gc() }; saveUI();
+    closeLayer(() => { toast(`Dossier « ${n} » créé`); if (then) return then(k); ndir = parent(k); render(); });
+  };
+  setTimeout(() => $('#dN', pan)?.focus(), 60);
+}
+function folderSheet(k) {
+  const L = lay(k), vide = !notesOf(buildIndex()).keep.some(x => x.sub && dans(x.sub, k)) && !enfants(dirKeys(), k).length;
+  const pan = layer('Dossier', `<div class="fld"><label for="fN">Nom</label><input id="fN" value="${esc(nom(k))}" autocomplete="off"></div>
+    <span class="sub" style="margin-top:12px">Taille de la tuile</span>${tailles('fS', L.s || 's')}
+    <span class="sub" style="margin-top:10px">Couleur</span>${swatches('fC', L.c ?? COULEURS.indexOf(couleurDe(k)))}
+    <button class="btn block" id="fOk">Enregistrer</button>
+    <div class="btns"><button class="btn line" id="fMv">Déplacer vers…</button>${vide ? '<button class="btn bad" id="fDel">Supprimer</button>' : ''}</div>`);
+  const gs = chipGroup(pan, 'fS'), gc = chipGroup(pan, 'fC');
+  $('#fOk', pan).onclick = () => {
+    const n = nettoyer($('#fN', pan).value) || nom(k), kk = n === nom(k) ? k : moveDir(k, parent(k), n); if (kk === null) return;
+    (UI.bento ||= {})[kk] = { s: gs(), c: +gc() }; saveUI(); closeLayer(render);
+  };
+  $('#fMv', pan).onclick = () => closeLayer(() => dirPick(`Déplacer « ${nom(k)} » vers…`, k, d => { if (d !== parent(k) && moveDir(k, d, nom(k)) !== null) toast('Dossier déplacé'); render(); }));
+  const del = $('#fDel', pan); if (del) del.onclick = () => { UI.dirs = (UI.dirs || []).filter(d => d !== k); delete UI.bento?.[k]; saveUI(); closeLayer(render); };
+}
+/* Glisser-déposer : appui long (ou glisser à la souris) sur une note → dépôt sur un dossier ; en mode Organiser, sur une tuile → nouvelle place */
+let dragEnd = 0;
+(() => {
+  let st = null;
+  const hit = (x, y) => document.elementFromPoint(x, y)?.closest('[data-tdir]');
+  const stop = () => { if (!st) return; clearTimeout(st.t); clearInterval(st.sc); st.g?.remove(); st.src.classList.remove('lift'); $$('.over').forEach(e => e.classList.remove('over')); st = null; };
+  const put = () => { if (st.g) { st.g.style.left = st.x - Math.min(st.w / 2, 70) + 'px'; st.g.style.top = st.y - 26 + 'px'; } };
+  const go = () => {
+    st.on = true; vibrate();
+    const r = st.src.getBoundingClientRect(), g = st.src.cloneNode(true); st.w = Math.min(r.width, 260);
+    g.classList.add('dghost'); g.style.width = st.w + 'px'; g.style.height = Math.min(r.height, 96) + 'px'; document.body.appendChild(g); st.g = g;
+    st.src.classList.add('lift'); put();
+    st.sc = setInterval(() => { if (st.y < 90) scrollBy(0, -12); else if (st.y > innerHeight - 90) scrollBy(0, 12); }, 16);
+  };
+  const drop = (src, t) => {
+    const to = t.dataset.tdir;
+    if (src.dataset.dn) { moveNoteToDir(src.dataset.dn, to); return; }
+    const k = src.dataset.dt; if (k == null || to === k) return;
+    if (t.dataset.dt != null && parent(to) === parent(k)) { const p = parent(k); (UI.ord ||= {})[p || '/'] = placer(kidsIn(p), k, to); saveUI(); render(); }
+    else if (t.closest('.crumb') && moveDir(k, to, nom(k)) !== null) render();
+  };
+  document.addEventListener('pointerdown', e => {
+    if (view !== 'notes' || nq.trim() || e.button > 0) return;
+    const src = e.target.closest('#view [data-dn], #view [data-dt]'); if (!src || e.target.closest('[data-fmenu]')) return;
+    stop(); st = { src, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, on: false, mouse: e.pointerType === 'mouse' };
+    if (!st.mouse) st.t = setTimeout(go, src.dataset.dt != null ? 220 : 380);
+  });
+  document.addEventListener('pointermove', e => {
+    if (!st) return; st.x = e.clientX; st.y = e.clientY;
+    if (!st.on) { if (Math.hypot(st.x - st.x0, st.y - st.y0) > (st.mouse ? 6 : 8)) { if (st.mouse) go(); else stop(); } return; }
+    put(); $$('.over').forEach(el => el.classList.remove('over'));
+    const t = hit(e.clientX, e.clientY); if (t && t !== st.src) t.classList.add('over');
+  });
+  document.addEventListener('pointerup', e => {
+    if (!st) return;
+    if (st.on) {
+      dragEnd = Date.now(); const src = st.src, t = hit(e.clientX, e.clientY);
+      if (t && t !== src) drop(src, t);
+      else if (!t && src.dataset.dt != null && document.elementFromPoint(e.clientX, e.clientY)?.closest('.bento')) { const k = src.dataset.dt, p = parent(k); (UI.ord ||= {})[p || '/'] = placer(kidsIn(p), k, null); saveUI(); render(); }
+    }
+    stop();
+  });
+  document.addEventListener('pointercancel', stop);
+  document.addEventListener('touchmove', e => { if (st?.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (st && e.target.closest('[data-dn],[data-dt]')) e.preventDefault(); });
+  document.addEventListener('click', e => { if (Date.now() - dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
+
 function hits(q) {
   const W = norm(q).split(/\s+/).filter(Boolean); if (!W.length) return [];
   return buildIndex().idx.map(x => {
@@ -1255,6 +1392,7 @@ function hits(q) {
 }
 
 function bindView() {
+  bindBento();
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); });
   const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
@@ -1720,7 +1858,7 @@ function openNote(path) {
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
-    <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
+    <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
@@ -1740,6 +1878,7 @@ function openNote(path) {
   on('#nEd', () => editNote(path));
   on('#nCl', () => classify(path, false));
   on('#nMv', () => moveSheet(path));
+  on('#nDir', () => dirPick(`Ranger « ${x.title} » dans…`, null, k => { const np = moveNoteToDir(path, k); render(); openNote(np); }));
   on('#nTk', () => toTaskSheet(path));
   on('#nAsk', () => askSheet(path));
   on('#nChat', () => chat('', path));
