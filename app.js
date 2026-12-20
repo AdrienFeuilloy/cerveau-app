@@ -950,17 +950,17 @@ async function cptFlush() {
     }
   } catch (e) { console.warn('compteurs', e); } finally { cptBusy = false; }
 }
-function cptMount(pan) {
-  const br = $('.br', pan); if (!br) return;
+function cptMount(pan, fixed, host) { // fixed = jour imposé (note du Journal), host = où l'insérer
+  const br = host || $('.br', pan); if (!br) return;
   const box = document.createElement('div'); box.className = 'cpt'; br.append(box);
   let vis = false, news = false, back = 0; // back = jours en arrière (0 = aujourd'hui)
-  const day = () => addDays(today(), -back), lab = () => back ? (back === 1 ? 'Hier' : new Date(day() + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' })) : "Aujourd'hui";
+  const day = () => fixed || addDays(today(), -back), lab = () => back ? (back === 1 ? 'Hier' : new Date(day() + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' })) : "Aujourd'hui";
   const ICN = { eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>', news: '<path d="M5 4h11v16H7a2 2 0 0 1-2-2zM16 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/>' };
   const btn = (a, ic, on, lab, slash) => `<button class="cb" ${a} aria-label="${lab}" aria-pressed="${on}"><svg class="ci" viewBox="0 0 24 24">${ICN[ic]}${on || !slash ? '' : '<path d="M4 4l16 16"/>'}</svg></button>`;
   const draw = () => {
-    const L = cptList(), d = day(), top = L.filter(c => !c.parent), V = $('.veille', br);
+    const L = cptList(), d = day(), top = L.filter(c => !c.parent), V = fixed ? null : $('.veille', br);
     if (V) V.hidden = !news;
-    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3><div class="cday"><button class="cb" data-cd="1" aria-label="Jour précédent">‹</button><b>${esc(lab())}</b><button class="cb" data-cd="-1" aria-label="Jour suivant"${back ? '' : ' disabled'}>›</button></div>${top.flatMap(c => [c, ...cptSubs(L, c)]).map(c => `<div class="cr${c.parent ? ' sub' : ''}"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
+    box.innerHTML = (vis && L.length ? `<h3>Compteurs</h3>${fixed ? '' : `<div class="cday"><button class="cb" data-cd="1" aria-label="Jour précédent">‹</button><b>${esc(lab())}</b><button class="cb" data-cd="-1" aria-label="Jour suivant"${back ? '' : ' disabled'}>›</button></div>`}${top.flatMap(c => [c, ...cptSubs(L, c)]).map(c => `<div class="cr${c.parent ? ' sub' : ''}"><span class="cic">${cptIco(c)}</span><div><b>${esc(c.nom)}</b><small>cumul : ${cptTot(c)}</small></div><em>${cptDay(c, d)}</em><button class="cb" data-cm="${esc(c.id)}" aria-label="Moins un">−</button><button class="cb" data-cp="${esc(c.id)}" aria-label="Plus un">+</button></div>`).join('')}` : '') + (V || L.length ? `<div class="ceye">${V ? btn('data-cn', 'news', news, (news ? 'Masquer' : 'Afficher') + ' les news du jour') : ''}${L.length ? btn('data-ce', 'eye', vis, (vis ? 'Masquer' : 'Afficher') + ' les compteurs', 1) : ''}</div>` : '');
   };
   box.onclick = e => {
     const t = e.target.closest('[data-ce],[data-cn],[data-cm],[data-cp],[data-cd]'); if (!t) return;
@@ -1081,7 +1081,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.36.0</p>
+      <p class="foot">Cerveau · v2.36.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="agenda">${ico('cal')}Agenda</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1714,6 +1714,8 @@ function openNote(path) {
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
     <p class="path">${esc(path)}</p>`, { page: true, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
+  const jd = x.kind === 'journal' && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
+  if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(y.body, notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
   $('#nMd', pan).addEventListener('click', e => {
