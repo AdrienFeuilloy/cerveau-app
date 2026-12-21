@@ -1100,7 +1100,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.40.0</p>
+      <p class="foot">Cerveau · v2.41.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1115,8 +1115,9 @@ function render() {
   TK = [];
   const I = buildIndex();
   const late = I.tasks.filter(t => !t.done && t.due && t.due < today());
-  $('#kick').textContent = view === 'today' ? frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }) : (sphere || 'Tous les domaines');
-  $('#ttl').textContent = view === 'today' ? (new Date().getHours() < 18 && new Date().getHours() >= 5 ? 'Bonjour.' : 'Bonsoir.') : VIEWS[view];
+  $('#kick').innerHTML = view === 'today' ? `<span data-sync class="sync"></span>${esc(cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })))}` : esc(sphere || 'Tous les domaines');
+  const hi = new Date().getHours() < 18 && new Date().getHours() >= 5 ? 'Bonjour' : 'Bonsoir';
+  $('#ttl').innerHTML = view === 'today' ? (cfg.prenom ? `${hi}<span class="nm">, ${esc(cfg.prenom)}.</span>` : hi + '.') : esc(VIEWS[view]);
   document.body.dataset.ecran = view; // pas data-view : réservé aux boutons de navigation
   const bdg = $('#bdg'); bdg.hidden = !I.box.length; bdg.textContent = I.box.length;
   const counts = { boite: I.box.length || '', afaire: I.tasks.filter(t => !t.done && t.due && t.due <= today() && inS2(t)).length || '', notes: notesOf(I).n };
@@ -1170,7 +1171,7 @@ function vToday(I, lateAll) {
   h += agendaHTML(); // rendez-vous du jour
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
-    ? `<div class="list">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
+    ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
     : `<div class="list"><p class="empty">Rien de prévu aujourd’hui.${next ? ` Prochaine : « ${esc(plain(next.text))} », ${dueLabel(next.due)}.` : ''}</p></div>`);
   if (nin.length) h += `<div class="lbl"><b>Presque finis</b><a class="more" href="#" data-act="presque">Tout voir</a></div><div class="list">${nin.slice(0, 2).map(ninRow).join('')}</div>`;
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
@@ -2526,6 +2527,7 @@ function settings(focus) {
   const f = (id, l, v, at = '') => `<div class="fld"><label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" ${at}></div>`;
   const pan = layer('Réglages', `
     <span class="sub">Apparence</span>
+    ${f('sP', 'Ton prénom (accueil, reste sur cet appareil)', cfg.prenom || '', 'autocomplete="given-name"')}
     <div class="chips" id="sTh">${[['auto', 'Comme le téléphone'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => `<button type="button" class="chip ${cfg.theme === k ? 'on' : ''}" data-v="${k}">${l}</button>`).join('')}</div>
     <details class="sdet" open><summary>Connexion</summary>
     <span class="sub" style="margin-top:6px">Dépôt GitHub privé des notes</span>
@@ -2562,7 +2564,7 @@ function settings(focus) {
   const collect = () => {
     const changedRepo = val('sO') !== cfg.owner || val('sR') !== cfg.repo || (val('sB') || 'main') !== cfg.branch || val('sD') !== cfg.root;
     if (val('sC') !== (cfg.calKey || '')) calPlain = {};
-    Object.assign(cfg, { owner: val('sO'), repo: val('sR'), branch: val('sB') || 'main', root: val('sD').replace(/^\/+|\/+$/g, ''), token: val('sK'), calKey: val('sC'), aiKey: val('sA'), aiModel: $('#sAM', pan).value, work: val('sW'), theme: getTh() || 'auto' });
+    Object.assign(cfg, { owner: val('sO'), repo: val('sR'), branch: val('sB') || 'main', root: val('sD').replace(/^\/+|\/+$/g, ''), token: val('sK'), calKey: val('sC'), aiKey: val('sA'), aiModel: $('#sAM', pan).value, work: val('sW'), prenom: val('sP'), theme: getTh() || 'auto' });
     saveCfg(); applyTheme();
     if (changedRepo) { notes = {}; Object.assign(meta, { head: null, tree: null, treeSha: null, last: 0, deleted: {}, seeded: false }); persist(); }
   };
