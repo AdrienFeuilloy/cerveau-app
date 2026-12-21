@@ -1100,7 +1100,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.41.1</p>
+      <p class="foot">Cerveau · v2.42.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1206,7 +1206,7 @@ function vAFaire(I) {
     const block = (x, kind) => {
       const ts = tasksOf(x), o = ts.filter(t => !t.done), d = ts.length - o.length, pc = ts.length ? Math.round(d * 100 / ts.length) : 0;
       const late = isISO(x.fm.echeance) && x.fm.echeance < td;
-      return `<div class="pblock" style="--c:${sc(x.dom)}"><button class="pb-h" data-open="${esc(x.path)}"><span class="pb-t">${kind === 'projet' ? ico('proj', 16) : dot(x.dom)}<b>${esc(x.title)}</b></span><span class="pb-m">${isISO(x.fm.echeance) ? `<span class="${late ? 'late' : ''}">${frDate(x.fm.echeance, { day: 'numeric', month: 'short' })}</span> · ` : ''}${ts.length ? `${d}/${ts.length}` : 'aucune tâche'}</span></button>${kind === 'projet' ? `<span class="bar"><i style="width:${pc}%"></i></span>` : ''}
+      return `<div class="pblock${UI.fold?.[x.path] ? ' fold' : ''}" style="--c:${sc(x.dom)}"><div class="pb-r"><button class="pb-f" data-fold="${esc(x.path)}" aria-label="Replier ou déplier" aria-expanded="${UI.fold?.[x.path] ? 'false' : 'true'}">▾</button><button class="pb-h" data-open="${esc(x.path)}"><span class="pb-t">${kind === 'projet' ? ico('proj', 16) : dot(x.dom)}<b>${esc(x.title)}</b></span><span class="pb-m">${isISO(x.fm.echeance) ? `<span class="${late ? 'late' : ''}">${frDate(x.fm.echeance, { day: 'numeric', month: 'short' })}</span> · ` : ''}${ts.length ? `${d}/${ts.length}` : 'aucune tâche'}</span></button></div>${kind === 'projet' ? `<span class="bar"><i style="width:${pc}%"></i></span>` : ''}
         <div class="list">${o.length ? o.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(t => taskRow(t, false)).join('') : `<p class="empty sm">${kind === 'projet' ? 'Plus rien à faire : projet terminé ?' : 'Rien en cours.'}</p>`}</div></div>`;
     };
     h += act.length ? act.map(p => block(p, 'projet')).join('') : `<p class="empty">Aucun projet en cours.</p>`;
@@ -1403,6 +1403,7 @@ function hits(q) {
 function bindView() {
   bindBento();
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
+  $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); });
   $$('details.perso').forEach(d => d.ontoggle = () => { UI.perso = d.open; saveUI(); if (!d.isConnected) render(); }); // écran redessiné entre-temps : on le redessine avec le bon état
   const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };

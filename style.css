@@ -324,6 +324,10 @@ body.booting{overflow:hidden}
 .seg3 button{flex:1;padding:8px 4px;border-radius:8px;font-weight:650;font-size:13.5px;color:var(--mut)}
 .seg3 button.on{background:var(--sheet);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .pblock{margin:18px 0 4px;padding-left:12px;border-left:3px solid var(--c)}
+.pb-r{display:flex;align-items:center;gap:4px;margin-left:-6px}
+.pb-f{flex:none;width:32px;height:32px;color:var(--mut);font-size:16px;transition:transform .15s}
+.pblock.fold .pb-f{transform:rotate(-90deg)}
+.pblock.fold .list,.pblock.fold .bar{display:none}
 .pb-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:2px 0}
 .pb-t{display:flex;align-items:center;gap:8px;min-width:0}
 .pb-t b{font:600 17px var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
