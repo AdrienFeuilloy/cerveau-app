@@ -727,10 +727,11 @@ body[data-ecran="today"] .kick{display:flex;align-items:center;gap:8px}
 body[data-ecran="today"] .kick .sync{width:7px;height:7px}
 body[data-ecran="today"] .kick .sync.ok{background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .top h1 .nm{font-weight:400;color:var(--mut)}
-@media (max-width:959px){body[data-ecran="today"] .top .net-b,body[data-ecran="today"] .top [data-act="sync"]{display:none}}
-body[data-ecran="today"]::after{content:"";position:absolute;top:calc(8px + var(--safe-t));right:104px;width:30px;height:56px;opacity:.9;z-index:0;pointer-events:none;background:var(--stars) no-repeat center/contain}
+@media (max-width:959px){body[data-ecran="today"] .top [data-act="sync"]{display:none}}
+body[data-ecran="today"]::after{content:"";position:absolute;top:calc(92px + var(--safe-t));right:16px;width:92px;height:166px;z-index:0;pointer-events:none;opacity:.26;background:var(--stars) no-repeat center/contain}
+html[data-theme="light"] body[data-ecran="today"]::after{opacity:.18}
+@media (min-width:960px){body[data-ecran="today"]::after{display:none}}
 :root{--stars:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 54'%3E%3Cpath d='M4 4v46M4 4l22 14-22 14 23 18' fill='none' stroke='%231c7a57' stroke-opacity='.4' stroke-dasharray='1.5 2.5'/%3E%3Cg fill='%232a4a3c'%3E%3Ccircle cx='4' cy='4' r='1.8'/%3E%3Ccircle cx='26' cy='18' r='1.5'/%3E%3Ccircle cx='4' cy='32' r='1.6'/%3E%3Ccircle cx='27' cy='50' r='2'/%3E%3Ccircle cx='4' cy='50' r='1.4'/%3E%3C/g%3E%3C/svg%3E")}
 html[data-theme="dark"]{--stars:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 54'%3E%3Cpath d='M4 4v46M4 4l22 14-22 14 23 18' fill='none' stroke='%2359dca4' stroke-opacity='.5' stroke-dasharray='1.5 2.5'/%3E%3Cg fill='%23e6fff3'%3E%3Ccircle cx='4' cy='4' r='1.8'/%3E%3Ccircle cx='26' cy='18' r='1.5'/%3E%3Ccircle cx='4' cy='32' r='1.6'/%3E%3Ccircle cx='27' cy='50' r='2'/%3E%3Ccircle cx='4' cy='50' r='1.4'/%3E%3C/g%3E%3C/svg%3E")}
-@media (min-width:960px){body[data-ecran="today"]::after{display:none}}
 body[data-ecran="today"] .list.card{border:1px solid var(--line);border-radius:16px;background:var(--sheet);padding:0 14px}
 body[data-ecran="today"] .list.card .row:last-child{border-bottom:0}
