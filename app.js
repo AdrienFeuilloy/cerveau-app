@@ -760,7 +760,7 @@ async function decryptAgenda() {
 const evTime = e => e.ad ? '<span class="evad">Journée</span>' : e.s.slice(11, 16).replace(':', 'h');
 function agendaHTML() {
   const a = ext['JSON_AGENDA.json']?.d;
-  if (!a) return UI.noCal ? '' : `<div class="calset"><span>${ico('today', 16)} Relie ton agenda Google : tes rendez-vous du jour apparaîtront ici, titres chiffrés.</span><button class="btn sm line" data-act="calguide">Voir comment</button><button class="ib" data-act="calhide" aria-label="Masquer">${ico('x')}</button></div>`;
+  if (!a) return UI.noCal ? '' : `<div class="calset"><span>${ico('today', 16)} Relie ton agenda Google</span><button class="btn sm line" data-act="calguide">Voir comment</button><button class="ib" data-act="calhide" aria-label="Masquer">${ico('x')}</button></div>`;
   const evs = a.events.filter(e => e.s.slice(0, 10) === today() || (e.ad && e.s <= today() && (e.e || e.s) > today())).sort((x, y) => (x.ad ? '0' : x.s).localeCompare(y.ad ? '0' : y.s));
   const tomorrow = a.events.filter(e => e.s.slice(0, 10) === addDays(today(), 1)).length;
   if (cfg.calKey) decryptAgenda();
@@ -1100,7 +1100,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.39.1</p>
+      <p class="foot">Cerveau · v2.40.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1175,7 +1175,8 @@ function vToday(I, lateAll) {
   if (nin.length) h += `<div class="lbl"><b>Presque finis</b><a class="more" href="#" data-act="presque">Tout voir</a></div><div class="list">${nin.slice(0, 2).map(ninRow).join('')}</div>`;
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
   if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
-  h += lbl('Projets en cours', projs.length ? 'Tous' : '', 'projets') + (projs.length ? `<div class="list">${projs.slice(0, 3).map(projRow).join('')}</div>` : `<div class="list"><p class="empty">Aucun projet en cours.</p></div><div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button></div>`);
+  UI.open ||= {};
+  h += projs.length ? `<details class="para" data-k="tproj" ${UI.open.tproj ? 'open' : ''}><summary><span class="n">1</span><b>Projets en cours</b><span class="c">${projs.length}</span></summary><div class="list">${projs.slice(0, 3).map(projRow).join('')}</div><button class="morebtn" data-go="projets">Tous les projets</button></details>` : lbl('Projets en cours') + `<div class="list"><p class="empty">Aucun projet en cours.</p></div><div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button></div>`;
   h += `<div class="duo">${sphere ? '' : `<button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button>`}<button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>`;
   return h;
 }

@@ -712,3 +712,12 @@ body[data-ecran="today"] .kick{font:600 13.5px var(--sans);letter-spacing:0;text
 html[data-theme="light"] body[data-ecran="today"]::before{background:linear-gradient(180deg,#f5e6d3 0%,#f3ebdf 40%,transparent 100%)}
 html[data-theme="light"] .splash{background:linear-gradient(180deg,#f5e6d3,var(--paper) 70%)}
 html[data-theme="light"] .splash .au{display:none}
+
+/* ---------- Lisibilité (v2.40.0) : titres de section et infos en caractères nets, contraste renforcé ---------- */
+.lbl{font:700 13px/1.2 var(--sans);letter-spacing:.06em;color:var(--ink2)}
+.row .s,.row .s.meta{font-family:var(--sans);font-size:13px;color:var(--ink2)}
+.row .s .tdate{font-family:var(--sans)}
+details.para summary .c,details.para summary .n{font-size:13px;color:var(--ink2)}
+.calset{padding:8px 12px;margin:10px 0 0}
+.calset span{align-items:center}
+@media (max-width:520px){.calset{flex-wrap:nowrap}.calset span{flex:1 1 auto}}
