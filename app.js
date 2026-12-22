@@ -1115,7 +1115,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.44.1</p>
+      <p class="foot">Cerveau · v2.45.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1282,6 +1282,8 @@ const noteTile = x => { const im = firstImg(x), host = (/https?:\/\/([^\s/)]+)/.
   return `<button class="gt" data-open="${esc(x.path)}" data-dn="${esc(x.path)}">${im ? `<img class="att" data-att="${esc(im)}" alt="">` : `<span class="gx">${esc(host ? host.replace(/^www\./, '') : excerpt(x))}</span>`}<b>${esc(x.title)}</b></button>`; };
 const VUES = [['liste', '☰ Liste'], ['demi', '▦ Demi'], ['large', '▭ Image']];
 const vueOf = (dir, X) => (UI.vue || {})[dir || '/'] || (isGallery(dir, X) ? 'demi' : 'liste');
+const hereOf = dir => notesOf(buildIndex()).keep.filter(x => (x.sub || '') === dir);
+function cycleVue(dir) { const c = vueOf(dir, hereOf(dir)); (UI.vue ||= {})[dir || '/'] = VUES[(VUES.findIndex(v => v[0] === c) + 1) % 3][0]; saveUI(); render(); }
 const notesList = (dir, X) => { const v = vueOf(dir, X); return v === 'liste' ? `<div class="list">${X.map(noteRow).join('')}</div>` : `<div class="gal${v === 'large' ? ' l' : ''}">${X.map(noteTile).join('')}</div>`; };
 function bento(keep) {
   const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles);
@@ -1289,7 +1291,7 @@ function bento(keep) {
     const under = keep.filter(x => x.sub && dans(x.sub, k)).length, subs = enfants(cles, k), L = lay(k);
     const size = L.s || (under >= 12 ? 'w' : 's'), col = COULEURS[L.c] ?? couleurDe(k);
     const pv = (subs.length ? subs.map(nom) : keep.filter(x => x.sub === k).map(x => x.title)).slice(0, size === 's' ? 2 : 5).join(' · ');
-    return `<div class="tile z${size}" style="--c:var(${col})" data-tdir="${esc(k)}"${nedit ? ` data-dt="${esc(k)}"` : ''}><button class="tl" data-ndir="${esc(k)}"><b>${esc(nom(k))}</b><span class="tn">${under}</span><span class="tp">${esc(pv) || 'Vide'}</span>${subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${nedit ? `<button class="tx" data-fmenu="${esc(k)}" aria-label="Réglages du dossier ${esc(nom(k))}">⋯</button>` : ''}</div>`;
+    return `<div class="tile z${size}" style="--c:var(${col})" data-tdir="${esc(k)}"${nedit ? ` data-dt="${esc(k)}"` : ''}><button class="tv" data-vuek="${esc(k)}" aria-label="Changer l’affichage du dossier ${esc(nom(k))}">${VUES.find(v => v[0] === vueOf(k, keep.filter(x => x.sub === k)))[1]}</button><button class="tl" data-ndir="${esc(k)}"><b>${esc(nom(k))}</b><span class="tn">${under}</span><span class="tp">${esc(pv) || 'Vide'}</span>${subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${nedit ? `<button class="tx" data-fmenu="${esc(k)}" aria-label="Réglages du dossier ${esc(nom(k))}">⋯</button>` : ''}</div>`;
   };
   const parts = ndir ? ndir.split(SEP) : [];
   const crumb = ndir ? `<nav class="crumb">${[['', 'Notes'], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
@@ -1300,7 +1302,8 @@ function bento(keep) {
 }
 function bindBento() {
   $$('[data-ndir]').forEach(b => b.onclick = () => { ndir = b.dataset.ndir; scrollTo({ top: 0 }); render(); });
-  const vu = $('[data-vue]'); if (vu) vu.onclick = () => { const k = ndir || '/', here = notesOf(buildIndex()).keep.filter(x => (x.sub || '') === ndir), c = vueOf(ndir, here); (UI.vue ||= {})[k] = VUES[(VUES.findIndex(v => v[0] === c) + 1) % 3][0]; saveUI(); render(); };
+  const vu = $('[data-vue]'); if (vu) vu.onclick = () => cycleVue(ndir);
+  $$('[data-vuek]').forEach(b => b.onclick = e => { e.stopPropagation(); cycleVue(b.dataset.vuek); });
   const e = $('[data-nedit]'); if (e) e.onclick = () => { nedit = !nedit; render(); };
   const n = $('[data-nnew]'); if (n) n.onclick = () => newDirSheet(ndir);
   $$('[data-fmenu]').forEach(b => b.onclick = () => folderSheet(b.dataset.fmenu));
