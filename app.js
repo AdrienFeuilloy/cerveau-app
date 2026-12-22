@@ -5,7 +5,7 @@
    Synchro par l'API Git de GitHub : un commit par lot, fusion note par note.
    ========================================================== */
 
-import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, placer, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
+import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
 import { comprendre, pourListe, articles, rayon } from './saisie.js';
 
@@ -189,7 +189,8 @@ function moveNote(from, to) {
   const text = notes[from].text;
   deleteNote(from); createNote(to, text);
   [cur, ...pile].forEach(c => { if (c?.path === from) c.path = to; });
-  if (UI.fmt?.[from]) { UI.fmt = remapObj(UI.fmt, from, to); saveUI(); }
+  const id = i => i === 'n:' + from ? 'n:' + to : i === 'p:' + from ? 'p:' + to : i, cles = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id(k), v]));
+  UI.fmt = remapObj(UI.fmt, from, to); UI.bento = cles(UI.bento); UI.cache = cles(UI.cache); UI.pins = (UI.pins || []).map(p => p === from ? to : p); UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([d, l]) => [d, l.map(id)])); saveUI();
   if (titleOf(from) !== titleOf(to)) relink(titleOf(from), titleOf(to));
   return to;
 }
@@ -1193,7 +1194,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.52.0</p>
+      <p class="foot">Cerveau · v2.53.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1368,31 +1369,23 @@ function notesOf(I) {
   return { keep, T, J, A, n: all.length + J.length + A.length };
 }
 function vNotes(I) {
-  const { keep, T, J, A } = notesOf(I);
+  const { T } = notesOf(I);
   let h = domsHTML() + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map((x, i) => noteRow(x, i, extrait(x, nq))).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
-  const subs = enfants(dirKeys(), '');
-  if (!ndir) {
-    const P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort(byTitle), D = I.doms.filter(inS).sort(byTitle), rep = (k, l, X, f) => X.length ? `<details class="para" data-k="${k}" ${UI.open?.[k] ? 'open' : ''}><summary><b>${l}</b><span class="c">${X.length}</span></summary><div class="list">${X.map(f).join('')}</div></details>` : '';
-    h += `<button class="lieu" data-view="boite"><b>Boîte de réception</b><small>pas encore rangé</small><span class="c">${I.box.length}</span></button>` + rep('tprojets', 'Projets', P, projRow) + rep('tdoms', 'Domaines', D, x => noteRow(x)) + lbl(`Dossiers et notes · ${keep.length}`);
-  }
-  h += bento(keep);
-  const free = GROUPES.filter(([g]) => !subs.some(s => norm(s) === norm(g)) && !(g === 'Astuces' && T.length));
-  const ph = free.length ? `<details class="para" data-k="groupes" ${UI.open?.groupes === true ? 'open' : ''}><summary><span class="n">＋</span><b>Groupes vides à remplir</b><span class="c">${free.length}</span></summary><p class="hint">Un groupe est un dossier de Ressources. Touche-en un pour y écrire ta première note : le groupe apparaît alors tout seul ci-dessus.</p><div class="list">${free.map(([g, d]) => `<button class="row ph" data-newin="${esc(g)}"><span class="gl">＋</span><span class="m"><span class="t">${esc(g)}</span><span class="s">${esc(d)}</span></span><span class="r">vide</span></button>`).join('')}</div></details>` : '';
-  UI.open ||= {};
-  const fold = (k, label, X) => X.length ? `<details class="para" data-k="${k}" ${UI.open[k] ? 'open' : ''}><summary><span class="n">${k === 'journal' ? 'J' : '4'}</span><b>${label}</b><span class="c">${X.length}</span></summary><div class="list">${X.map(noteRow).join('')}</div></details>` : '';
-  const tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length);
-  const tipsHTML = T.length ? `<details class="para" data-k="astuce" ${UI.open.astuce ? 'open' : ''}><summary><span class="n">${ico('bulb', 16)}</span><b>Trucs et astuces</b><span class="c">${T.length}</span></summary>${tags.map(t => lbl('#' + t) + `<div class="list">${T.filter(x => tagsOf(x).includes(t)).map(noteRow).join('')}</div>`).join('')}${none.length ? (tags.length ? lbl('Sans tag') : '') + `<div class="list">${none.map(noteRow).join('')}</div>` : ''}</details>` : '';
-  if (!ndir) h += `<div style="margin-top:18px">${ph}${tipsHTML}${fold('journal', 'Journal', J)}${fold('archive', 'Archives', A)}</div>`;
-  return h + `<div class="btns"><button class="btn line" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Nouvelle note</button></div>`;
+  if (ndir[0] !== '@') return h + bento(I) + `<div class="btns"><button class="btn line" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Nouvelle note</button></div>`;
+  // Tuile « spéciale » ouverte : projets, astuces, journal, archives
+  const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
+  h += filAriane();
+  if (ndir === '@astuces') return h + tags.map(t => lbl('#' + t) + liste(T.filter(x => tagsOf(x).includes(t)))).join('') + (none.length ? (tags.length ? lbl('Sans tag') : '') + liste(none) : '');
+  return h + (X.length ? liste(X) : '<p class="empty">Rien ici.</p>') + (ndir === '@projets' ? `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button><button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>` : '');
 }
 /* ---------- Notes en tuiles (bento) : dossiers, sous-dossiers, taille et place au choix ---------- */
-// Réglages gardés sur l'appareil (UI) : bento = { dossier: { s: taille, c: couleur } }, ord = { parent: [dossiers dans l'ordre] }, dirs = dossiers vides.
+// Une tuile = un id : clé de dossier, « n:chemin » (note), « p:chemin » (raccourci épinglé), « @nom » (boîte, projets, astuces…).
+// Réglages gardés sur l'appareil (UI) : bento = { id: { s: taille, c: couleur } }, ord = { parent: [ids dans l'ordre] }, cache = { id: 1 }, pins = [chemins], dirs = dossiers vides.
 let ndir = '', nedit = false;
 const lay = k => (UI.bento ||= {})[k] || {};
 const dirKeys = () => [...notesOf(buildIndex()).keep.filter(x => x.sub).map(x => x.sub), ...(UI.dirs || [])];
 const allDirs = () => { const S = new Set(); dirKeys().forEach(k => k.split(SEP).forEach((_, i, a) => S.add(a.slice(0, i + 1).join(SEP)))); return [...S].sort((a, b) => a.localeCompare(b, 'fr')); };
-const kidsIn = (dir, cles = dirKeys()) => trier(enfants(cles, dir), UI.ord?.[dir || '/']);
 // Galerie (dossier Inspiration ou dossier surtout fait d'images) : vignettes plutôt qu'une liste de titres
 const firstImg = x => { const re = /!\[\[([^\]|]+?)(?:\|[^\]]*)?\]\]/g; let m; while ((m = re.exec(x.body))) if (isImgName(m[1].trim())) return m[1].trim(); return ''; };
 const isGallery = (dir, X) => X.length > 0 && (/inspiration/i.test(nom(dir || '')) || X.filter(firstImg).length * 2 > X.length);
@@ -1405,38 +1398,82 @@ const fmtDir = (dir, X) => UI.fmtDir?.[dir || '/'] || (isGallery(dir, X) ? 's' :
 const sizeOf = (k, n) => lay(k).s || (n >= 12 ? 'w' : 's');
 const band = (attr, f, name) => `<button class="tv" ${attr} aria-label="${esc(name)} : affichage ${fmtOf(f)[2]}, toucher pour changer">${fmtOf(f)[1]}</button>`;
 const timg = n => `<img class="att" data-att="${esc(n)}" alt="">`;
-const noteTile = (x, def) => {
-  const f = UI.fmt?.[x.path] || def, im = f === 'l' ? '' : firstImg(x), host = (/https?:\/\/(?:www\.)?([^\s/)]+)/.exec(x.body) || [])[1], ex = excerpt(x);
+const noteTile = (x, def, pin) => {
+  const id = (pin ? 'p:' : 'n:') + x.path, f = (pin ? lay(id).s : UI.fmt?.[x.path]) || def, col = COULEURS[lay(id).c], im = f === 'l' ? '' : firstImg(x), host = (/https?:\/\/(?:www\.)?([^\s/)]+)/.exec(x.body) || [])[1], ex = excerpt(x);
   const doc = /^\W*$/.test(ex) && /!?\[\[([^\]|]+\.\w+)\]\]/.exec(x.body)?.[1];
   const sub = doc ? '📎 ' + doc : (!ex || /^https?:|^!\[/.test(ex)) && host ? '🔗 ' + host : ex;
-  return `<div class="tile nt z${f}${im ? ' im' : ''}" style="--c:${sc(x.dom)}" data-dn="${esc(x.path)}">${band(`data-nfmt="${esc(x.path)}" data-f="${f}"`, f, x.title)}<button class="tl" data-open="${esc(x.path)}">${im ? timg(im) : ''}<b>${x.ask ? '◆ ' : ''}${esc(x.title)}</b>${im ? '' : `<span class="tp">${esc(sub)}</span>`}</button></div>`;
+  return `<div class="tile nt z${f}${im ? ' im' : ''}${UI.cache?.[id] ? ' cache' : ''}" style="--c:${col ? `var(${col})` : sc(x.dom)}" data-id="${esc(id)}"${pin ? '' : ` data-dn="${esc(x.path)}"`}>${band(`data-fmt="${esc(id)}" data-f="${f}"`, f, x.title)}<button class="tl" data-open="${esc(x.path)}">${im ? timg(im) : ''}<b>${x.ask ? '◆ ' : ''}${esc(x.title)}</b>${im ? '' : `<span class="tp">${esc(sub)}</span>`}</button>${regl(id, x.title)}</div>`;
 };
-function bento(keep) {
-  const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles), def = fmtDir(ndir, here);
-  const tile = k => {
-    const U = keep.filter(x => x.sub && dans(x.sub, k)), under = U.length, subs = enfants(cles, k);
-    const size = sizeOf(k, under), col = COULEURS[lay(k).c] ?? couleurDe(k), ims = size === 'b' ? U.map(firstImg).filter(Boolean).slice(0, 4) : [];
-    const pv = (subs.length ? subs.map(nom) : keep.filter(x => x.sub === k).map(x => x.title)).slice(0, size === 's' ? 2 : 5).join(' · ');
-    return `<div class="tile z${size}" style="--c:var(${col})" data-tdir="${esc(k)}"${nedit ? ` data-dt="${esc(k)}"` : ''}>${band(`data-dfmt="${esc(k)}"`, size, nom(k))}<button class="tl" data-ndir="${esc(k)}"><b>${esc(nom(k))}</b><span class="tn">${under}</span>${ims.length ? `<span class="tims n${ims.length}">${ims.map(timg).join('')}</span>` : `<span class="tp">${esc(pv) || 'Vide'}</span>`}${subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${nedit ? `<button class="tx" data-fmenu="${esc(k)}" aria-label="Réglages du dossier ${esc(nom(k))}">⋯</button>` : ''}</div>`;
-  };
-  const parts = ndir ? ndir.split(SEP) : [];
-  const crumb = ndir ? `<nav class="crumb">${[['', 'Notes'], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
-  return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button>${here.length ? `<button class="chip" data-vue>${fmtOf(def)[1]} Tout en ${fmtOf(def)[2].toLowerCase()}</button>` : ''}<button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
-    <p class="hint notes-hint">${nedit ? 'Maintiens une tuile pour la glisser à sa place. ⋯ : taille, couleur, nom, déplacer.' : 'Bandeau coloré : change le format (ligne, demi, image). Maintiens une note pour la glisser dans un dossier.'}</p>
-    ${kids.length ? `<div class="bento${nedit ? ' ed' : ''}">${kids.map(tile).join('')}</div>` : ndir && !here.length ? '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>' : ''}
-    ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + `<div class="bento">${here.map(x => noteTile(x, def)).join('')}</div>` : ''}`;
+const regl = (id, n) => nedit ? `<button class="tx" data-fmenu="${esc(id)}" aria-label="Réglages de ${esc(n)}">⋯</button>` : '';
+// Tuiles « spéciales » de la racine
+function blocs(I) {
+  const { T, J, A } = notesOf(I), P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort(byTitle);
+  return { '@boite': { n: 'Boîte de réception', X: I.box, c: 3 }, '@projets': { n: 'Projets', X: P, c: 4 }, ...(T.length ? { '@astuces': { n: 'Trucs et astuces', X: T, c: 5 } } : {}), ...(J.length ? { '@journal': { n: 'Ancien journal', X: J, c: 5 } } : {}), ...(A.length ? { '@archives': { n: 'Archives', X: A, c: 5 } } : {}) };
 }
+const pagesDom = I => sphere ? I.doms.filter(d => d.title === sphere) : []; // la page du domaine choisi en haut, sans liste de domaines en double
+const pins = () => (UI.pins || []).filter(p => notes[p]);
+// Tous les ids d'un niveau, tuiles masquées comprises : l'ordre choisi d'abord, puis l'ordre par défaut
+function idsIn(dir, I = buildIndex()) {
+  const B = dir ? [] : Object.keys(blocs(I)), fin = ['@astuces', '@journal', '@archives'];
+  const L = [...B.filter(b => !fin.includes(b)), ...(dir ? [] : [...pagesDom(I).map(x => x.path), ...pins()].map(p => 'p:' + p)), ...trier(enfants(dirKeys(), dir)), ...notesOf(I).keep.filter(x => (x.sub || '') === dir).map(x => 'n:' + x.path), ...B.filter(b => fin.includes(b))];
+  return ranger([...new Set(L)], UI.ord?.[dir || '/']);
+}
+function filAriane() {
+  const parts = ndir[0] === '@' ? [blocs(buildIndex())[ndir]?.n || ''] : ndir ? ndir.split(SEP) : [];
+  return ndir ? `<nav class="crumb">${[['', VIEWS.notes], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
+}
+function bento(I) {
+  const { keep } = notesOf(I), cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), def = fmtDir(ndir, here), B = blocs(I), parId = new Map(I.idx.map(x => [x.path, x]));
+  const cadre = (id, size, col, n, clic, nb, dedans, plus = '') => `<div class="tile z${size}${UI.cache?.[id] ? ' cache' : ''}" style="--c:var(${col})" data-id="${esc(id)}" ${plus}>${band(`data-fmt="${esc(id)}" data-f="${size}"`, size, n)}<button class="tl" ${clic}><b>${esc(n)}</b><span class="tn">${nb}</span>${dedans}</button>${regl(id, n)}</div>`;
+  const tile = id => {
+    if (id[1] === ':' && 'np'.includes(id[0])) { const x = parId.get(id.slice(2)); return x ? noteTile(x, id[0] === 'p' ? 'l' : def, id[0] === 'p') : ''; }
+    if (id[0] === '@') { const b = B[id], size = lay(id).s || 'l'; return cadre(id, size, COULEURS[lay(id).c ?? b.c], b.n, id === '@boite' ? 'data-view="boite"' : `data-ndir="${id}"`, b.X.length, `<span class="tp">${esc(b.X.slice(0, size === 's' ? 2 : 5).map(x => x.title).join(' · ')) || (id === '@boite' ? 'Tout est rangé' : 'Vide')}</span>`); }
+    const U = keep.filter(x => x.sub && dans(x.sub, id)), subs = enfants(cles, id), size = sizeOf(id, U.length), ims = size === 'b' ? U.map(firstImg).filter(Boolean).slice(0, 4) : [];
+    const pv = (subs.length ? subs.map(nom) : keep.filter(x => x.sub === id).map(x => x.title)).slice(0, size === 's' ? 2 : 5).join(' · ');
+    return cadre(id, size, COULEURS[lay(id).c] ?? couleurDe(id), nom(id), `data-ndir="${esc(id)}"`, U.length, (ims.length ? `<span class="tims n${ims.length}">${ims.map(timg).join('')}</span>` : `<span class="tp">${esc(pv) || 'Vide'}</span>`) + (subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''), `data-tdir="${esc(id)}"`);
+  };
+  const ids = idsIn(ndir, I), nc = ids.filter(i => UI.cache?.[i]).length, L = nedit ? ids : ids.filter(i => !UI.cache?.[i]);
+  return `${filAriane()}<div class="ntools"><button class="chip ${nedit ? 'on' : ''}" data-nedit>${nedit ? '✓ Terminé' : '✎ Organiser'}</button><button class="chip" data-nnew>＋ Dossier</button>${nedit ? `${ndir ? '' : '<button class="chip" data-npin>＋ Raccourci</button>'}${here.length ? `<button class="chip" data-vue>${fmtOf(fmtNext(def))[1]} Notes en ${fmtOf(fmtNext(def))[2].toLowerCase()}</button>` : ''}<button class="chip" data-nraz>↺ D’origine</button>` : nc ? `<button class="chip" data-nedit>${nc} masquée${nc > 1 ? 's' : ''}</button>` : ''}</div>
+    ${nedit ? '<p class="hint notes-hint">Maintiens une tuile et glisse-la : sur le bord d’une autre pour prendre sa place, au centre d’un dossier pour la ranger dedans. ⋯ : taille, couleur, masquer.</p>' : ''}
+    ${L.length ? `<div class="bento${nedit ? ' org' : ''}">${L.map(tile).join('')}</div>` : '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>'}`;
+}
+const GARDE = ['bento', 'ord', 'fmt', 'fmtDir', 'cache', 'pins'];
 function bindBento() {
   $$('[data-ndir]').forEach(b => b.onclick = () => { markScroll(); ndir = b.dataset.ndir; track(); scrollTo({ top: 0 }); render(); });
-  const vu = $('[data-vue]'); if (vu) vu.onclick = () => { // tout le dossier d'un coup : les formats choisis note par note sont oubliés
+  const on = (q, f) => $$(q).forEach(b => b.onclick = () => f(b));
+  on('[data-vue]', () => { // tout le dossier d'un coup : les formats choisis note par note sont oubliés
     const X = hereOf(ndir), P = new Set(X.map(x => x.path)); (UI.fmtDir ||= {})[ndir || '/'] = fmtNext(fmtDir(ndir, X));
     UI.fmt = Object.fromEntries(Object.entries(UI.fmt || {}).filter(([p]) => !P.has(p))); saveUI(); render();
-  };
-  $$('[data-nfmt]').forEach(b => b.onclick = () => { (UI.fmt ||= {})[b.dataset.nfmt] = fmtNext(b.dataset.f); saveUI(); render(); });
-  $$('[data-dfmt]').forEach(b => b.onclick = () => { const k = b.dataset.dfmt, n = notesOf(buildIndex()).keep.filter(x => x.sub && dans(x.sub, k)).length; (UI.bento ||= {})[k] = { ...lay(k), s: fmtNext(sizeOf(k, n)) }; saveUI(); render(); });
-  const e = $('[data-nedit]'); if (e) e.onclick = () => { nedit = !nedit; render(); };
-  const n = $('[data-nnew]'); if (n) n.onclick = () => newDirSheet(ndir);
-  $$('[data-fmenu]').forEach(b => b.onclick = () => folderSheet(b.dataset.fmenu));
+  });
+  on('[data-fmt]', b => { taille(b.dataset.fmt, fmtNext(b.dataset.f)); render(); });
+  on('[data-nedit]', () => { nedit = !nedit; render(); });
+  on('[data-nnew]', () => newDirSheet(ndir));
+  on('[data-npin]', () => pinSheet());
+  on('[data-nraz]', () => { const av = JSON.stringify(GARDE.map(k => UI[k])); GARDE.forEach(k => delete UI[k]); saveUI(); render(); undoToast('Disposition d’origine', () => { JSON.parse(av).forEach((v, i) => { if (v) UI[GARDE[i]] = v; }); saveUI(); render(); }); });
+  on('[data-fmenu]', b => /^(@|[np]:)/.test(b.dataset.fmenu) ? tileSheet(b.dataset.fmenu) : folderSheet(b.dataset.fmenu));
+}
+function taille(id, s) { if (id.startsWith('n:')) (UI.fmt ||= {})[id.slice(2)] = s; else (UI.bento ||= {})[id] = { ...lay(id), s }; saveUI(); }
+function masquer(id) {
+  const c = (UI.cache ||= {}), av = c[id]; if (av) delete c[id]; else c[id] = 1; saveUI(); render();
+  if (av) toast('Tuile affichée'); else undoToast('Tuile masquée, rien n’est supprimé', () => { delete c[id]; saveUI(); render(); });
+}
+const btnMasquer = id => `<button class="btn line" id="tH">${UI.cache?.[id] ? 'Réafficher' : 'Masquer'}</button>`;
+function tileSheet(id) {
+  const p = id.slice(2), sp = id[0] === '@', n = sp ? blocs(buildIndex())[id]?.n : titleOf(p), T0 = id[0] === 'n' ? UI.fmt?.[p] || fmtDir(ndir, hereOf(ndir)) : lay(id).s || 'l', epingle = id[0] === 'p' && (UI.pins || []).includes(p);
+  const pan = layer(n, `<span class="sub">Taille de la tuile</span>${tailles('tS', T0)}<span class="sub" style="margin-top:10px">Couleur</span>${swatches('tC', lay(id).c ?? -1)}
+    <div class="btns">${btnMasquer(id)}${id[0] === 'n' ? '<button class="btn line" id="tMv">Déplacer vers…</button>' : ''}${epingle ? '<button class="btn line" id="tP">Retirer le raccourci</button>' : ''}</div>`);
+  chipGroup(pan, 'tS', v => { taille(id, v); render(); }); chipGroup(pan, 'tC', v => { (UI.bento ||= {})[id] = { ...lay(id), c: +v }; saveUI(); render(); });
+  $('#tH', pan).onclick = () => closeLayer(() => masquer(id));
+  const mv = $('#tMv', pan); if (mv) mv.onclick = () => dirPick(`Déplacer « ${n} » vers…`, '', d => moveNoteToDir(p, d));
+  const re = $('#tP', pan); if (re) re.onclick = () => { UI.pins = UI.pins.filter(x => x !== p); saveUI(); closeLayer(render); };
+}
+// Épingler n'importe quelle note ou projet : la tuile est un raccourci, la note ne bouge pas
+function pinSheet() {
+  const X = buildIndex().idx.filter(x => ['projet', 'domaine', 'ressource', 'autre'].includes(x.kind) && !pins().includes(x.path)).sort(byTitle); let L = [];
+  const pan = layer('Ajouter un raccourci', `<label class="search">${ico('search')}<input id="pQ" placeholder="Un projet, un domaine, une note…" autocomplete="off"></label><div class="list" id="pR"></div>`);
+  const draw = () => { const q = norm($('#pQ', pan).value).split(/\s+/).filter(Boolean); L = X.filter(x => q.every(w => norm(x.title + ' ' + locOf(x)).includes(w))).slice(0, 30); $('#pR', pan).innerHTML = L.map((x, i) => `<button class="row" data-pi="${i}"><span class="gl">${dot(x.dom)}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(locOf(x))}</span></span></button>`).join('') || '<p class="empty">Rien trouvé.</p>'; };
+  $('#pQ', pan).oninput = draw; draw();
+  $('#pR', pan).onclick = e => { const b = e.target.closest('[data-pi]'); if (!b) return; const p = L[+b.dataset.pi].path; (UI.pins ||= []).push(p); if (UI.ord?.['/']) UI.ord['/'] = ['p:' + p, ...UI.ord['/'].filter(i => i !== 'p:' + p)]; saveUI(); closeLayer(() => { toast('Raccourci ajouté'); render(); }); };
 }
 // Déplacer (ou renommer) un dossier et tout ce qu'il contient ; renvoie la nouvelle clé, ou null si impossible
 function moveDir(k, dest, name) {
@@ -1446,7 +1483,7 @@ function moveDir(k, dest, name) {
   if (dirKeys().some(s => dans(s, to))) { toast(`« ${name} » existe déjà à cet endroit`); return null; }
   const A = groupDir(k) + '/', B = groupDir(to) + '/';
   Object.keys(notes).filter(p => p.startsWith(A)).forEach(p => moveNote(p, B + p.slice(A.length)));
-  UI.bento = remapObj(UI.bento, k, to); UI.fmtDir = remapObj(UI.fmtDir, k, to);
+  UI.bento = remapObj(UI.bento, k, to); UI.cache = remapObj(UI.cache, k, to); UI.fmtDir = remapObj(UI.fmtDir, k, to);
   UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([p, l]) => [p, l.map(v => remap(v, k, to))]));
   UI.dirs = (UI.dirs || []).map(d => remap(d, k, to)); ndir = remap(ndir, k, to); trail.forEach(t => { t[1] = remap(t[1], k, to); }); // le chemin de retour suit le dossier
   saveUI(); return to;
@@ -1462,7 +1499,7 @@ const swatches = (id, on) => `<div class="chips" id="${id}">${COULEURS.map((v, i
 const tailles = (id, on) => `<div class="chips" id="${id}">${Object.entries(TAILLES).map(([v, t]) => `<button type="button" class="chip ${v === on ? 'on' : ''}" data-v="${v}">${t[2]}</button>`).join('')}</div>`;
 function dirPick(title, skip, onPick, newBtn = true) {
   const D = allDirs().filter(d => !skip || !dans(d, skip));
-  const pan = layer(title, `<div class="list"><button class="row" data-p="-1"><span class="m"><span class="t">Tout en haut (Notes)</span></span></button>${D.map((d, i) => `<button class="row" data-p="${i}" style="padding-left:${d.split(SEP).length * 16 - 14}px"><span class="m"><span class="t">${esc(nom(d))}</span></span></button>`).join('')}</div>${newBtn ? '<div class="btns"><button class="btn line" id="pNew">＋ Nouveau dossier…</button></div>' : ''}`);
+  const pan = layer(title, `<div class="list"><button class="row" data-p="-1"><span class="m"><span class="t">Tout en haut</span></span></button>${D.map((d, i) => `<button class="row" data-p="${i}" style="padding-left:${d.split(SEP).length * 16 - 14}px"><span class="m"><span class="t">${esc(nom(d))}</span></span></button>`).join('')}</div>${newBtn ? '<div class="btns"><button class="btn line" id="pNew">＋ Nouveau dossier…</button></div>' : ''}`);
   pan.addEventListener('click', e => {
     const b = e.target.closest('[data-p]'); if (b) return closeLayer(() => onPick(+b.dataset.p < 0 ? '' : D[+b.dataset.p]));
     if (e.target.closest('#pNew')) newDirSheet(ndir, onPick);
@@ -1471,10 +1508,12 @@ function dirPick(title, skip, onPick, newBtn = true) {
 function newDirSheet(def = '', then) {
   const D = allDirs();
   const pan = layer('Nouveau dossier', `<div class="fld"><label for="dN">Nom</label><input id="dN" placeholder="Ex. Journal, Maison, Janvier 2027…" autocomplete="off"></div>
-    <div class="fld" style="margin-top:12px"><label for="dP">Où ?</label><select id="dP"><option value="">Tout en haut (Notes)</option>${D.map(d => `<option value="${esc(d)}" ${d === def ? 'selected' : ''}>${'— '.repeat(d.split(SEP).length - 1)}${esc(nom(d))}</option>`).join('')}</select></div>
+    <div class="chips" id="dG">${GROUPES.map(g => g[0]).filter(g => !D.some(d => norm(d) === norm(g))).map(g => `<button type="button" class="chip" data-v="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+    <div class="fld" style="margin-top:12px"><label for="dP">Où ?</label><select id="dP"><option value="">Tout en haut</option>${D.map(d => `<option value="${esc(d)}" ${d === def ? 'selected' : ''}>${'— '.repeat(d.split(SEP).length - 1)}${esc(nom(d))}</option>`).join('')}</select></div>
     <span class="sub" style="margin-top:12px">Taille de la tuile</span>${tailles('dS', 's')}
     <span class="sub" style="margin-top:10px">Couleur</span>${swatches('dC', 0)}
     <button class="btn block" id="dOk">Créer le dossier</button>`);
+  chipGroup(pan, 'dG', v => { $('#dN', pan).value = v; });
   const gs = chipGroup(pan, 'dS'), gc = chipGroup(pan, 'dC');
   $('#dOk', pan).onclick = () => {
     const n = nettoyer($('#dN', pan).value); if (!n) return toast('Donne un nom au dossier');
@@ -1491,21 +1530,27 @@ function folderSheet(k) {
     <span class="sub" style="margin-top:12px">Taille de la tuile</span>${tailles('fS', L.s || 's')}
     <span class="sub" style="margin-top:10px">Couleur</span>${swatches('fC', L.c ?? COULEURS.indexOf(couleurDe(k)))}
     <button class="btn block" id="fOk">Enregistrer</button>
-    <div class="btns"><button class="btn line" id="fMv">Déplacer vers…</button>${vide ? '<button class="btn bad" id="fDel">Supprimer</button>' : ''}</div>`);
+    <div class="btns"><button class="btn line" id="fMv">Déplacer vers…</button>${btnMasquer(k)}${vide ? '<button class="btn bad" id="fDel">Supprimer</button>' : ''}</div>`);
   const gs = chipGroup(pan, 'fS'), gc = chipGroup(pan, 'fC');
   $('#fOk', pan).onclick = () => {
     const n = nettoyer($('#fN', pan).value) || nom(k), kk = n === nom(k) ? k : moveDir(k, parent(k), n); if (kk === null) return;
     (UI.bento ||= {})[kk] = { s: gs(), c: +gc() }; saveUI(); closeLayer(render);
   };
+  $('#tH', pan).onclick = () => closeLayer(() => masquer(k));
   $('#fMv', pan).onclick = () => dirPick(`Déplacer « ${nom(k)} » vers…`, k, d => { if (d !== parent(k) && moveDir(k, d, nom(k)) !== null) toast('Dossier déplacé'); render(); });
   const del = $('#fDel', pan); if (del) del.onclick = () => { UI.dirs = (UI.dirs || []).filter(d => d !== k); delete UI.bento?.[k]; saveUI(); closeLayer(render); };
 }
-/* Glisser-déposer : appui long (ou glisser à la souris) sur une note → dépôt sur un dossier ; en mode Organiser, sur une tuile → nouvelle place */
+/* Glisser-déposer : appui long (ou glisser à la souris) sur une tuile. Au centre d'un dossier : rangée dedans. Ailleurs : elle prend la place de la tuile visée. */
 let dragEnd = 0;
 (() => {
   let st = null;
-  const hit = (x, y) => document.elementFromPoint(x, y)?.closest('[data-tdir]');
-  const stop = () => { if (!st) return; clearTimeout(st.t); clearInterval(st.sc); st.g?.remove(); st.src.classList.remove('lift'); $$('.over').forEach(e => e.classList.remove('over')); st = null; };
+  const hit = (x, y) => document.elementFromPoint(x, y)?.closest('[data-id],[data-tdir]');
+  const range = src => src.dataset.dn != null || (src.dataset.tdir != null && src.dataset.id != null); // notes et dossiers seulement
+  const dedans = (src, t, x, y) => {
+    if (t.dataset.tdir == null || !range(src)) return false; if (t.dataset.id == null) return true; // fil d'Ariane
+    const r = t.getBoundingClientRect(); return Math.abs(x - r.left - r.width / 2) < r.width * .28 && Math.abs(y - r.top - r.height / 2) < r.height * .3;
+  };
+  const stop = () => { if (!st) return; clearTimeout(st.t); clearInterval(st.sc); st.g?.remove(); st.src.classList.remove('lift'); $$('.over,.place').forEach(e => e.classList.remove('over', 'place')); st = null; };
   const put = () => { if (st.g) { st.g.style.left = st.x - Math.min(st.w / 2, 70) + 'px'; st.g.style.top = st.y - 26 + 'px'; } };
   const go = () => {
     st.on = true; vibrate();
@@ -1514,37 +1559,37 @@ let dragEnd = 0;
     st.src.classList.add('lift'); put();
     st.sc = setInterval(() => { if (st.y < 90) scrollBy(0, -12); else if (st.y > innerHeight - 90) scrollBy(0, 12); }, 16);
   };
-  const drop = (src, t) => {
-    const to = t.dataset.tdir;
-    if (src.dataset.dn) { moveNoteToDir(src.dataset.dn, to); return; }
-    const k = src.dataset.dt; if (k == null || to === k) return;
-    if (t.dataset.dt != null && parent(to) === parent(k)) { const p = parent(k); (UI.ord ||= {})[p || '/'] = placer(kidsIn(p), k, to); saveUI(); render(); }
-    else if (t.closest('.crumb') && moveDir(k, to, nom(k)) !== null) render();
+  const placeA = (src, t) => { const k = src.dataset.id; if (k == null || (t && t.dataset.id == null)) return; (UI.ord ||= {})[ndir || '/'] = bouger(idsIn(ndir), k, t?.dataset.id ?? null); saveUI(); render(); };
+  const drop = (src, t, x, y) => {
+    if (!dedans(src, t, x, y)) return placeA(src, t);
+    const to = t.dataset.tdir; if (src.dataset.dn) { moveNoteToDir(src.dataset.dn, to); return; }
+    const k = src.dataset.tdir, de = parent(k), kk = moveDir(k, to, nom(k)); if (kk === null || kk === k) return;
+    render(); undoToast(`« ${nom(k)} » rangé dans ${to ? nom(to) : VIEWS.notes}`, () => { moveDir(kk, de, nom(k)); render(); });
   };
   document.addEventListener('pointerdown', e => {
     if (view !== 'notes' || nq.trim() || e.button > 0) return;
-    const src = e.target.closest('#view [data-dn], #view [data-dt]'); if (!src || e.target.closest('[data-fmenu]')) return;
+    const src = e.target.closest('#view .tile, #view [data-dn]'); if (!src || e.target.closest('[data-fmenu]')) return;
     stop(); st = { src, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, on: false, mouse: e.pointerType === 'mouse' };
-    if (!st.mouse) st.t = setTimeout(go, src.dataset.dt != null ? 220 : 380);
+    if (!st.mouse) st.t = setTimeout(go, nedit ? 220 : 380);
   });
   document.addEventListener('pointermove', e => {
     if (!st) return; st.x = e.clientX; st.y = e.clientY;
     if (!st.on) { if (Math.hypot(st.x - st.x0, st.y - st.y0) > (st.mouse ? 6 : 8)) { if (st.mouse) go(); else stop(); } return; }
-    put(); $$('.over').forEach(el => el.classList.remove('over'));
-    const t = hit(e.clientX, e.clientY); if (t && t !== st.src) t.classList.add('over');
+    put(); $$('.over,.place').forEach(el => el.classList.remove('over', 'place'));
+    const t = hit(e.clientX, e.clientY); if (t && t !== st.src) t.classList.add(dedans(st.src, t, e.clientX, e.clientY) ? 'over' : 'place');
   });
   document.addEventListener('pointerup', e => {
     if (!st) return;
     if (st.on) {
       dragEnd = Date.now(); const src = st.src, t = hit(e.clientX, e.clientY);
-      if (t && t !== src) drop(src, t);
-      else if (!t && src.dataset.dt != null && document.elementFromPoint(e.clientX, e.clientY)?.closest('.bento')) { const k = src.dataset.dt, p = parent(k); (UI.ord ||= {})[p || '/'] = placer(kidsIn(p), k, null); saveUI(); render(); }
+      if (t && t !== src) drop(src, t, e.clientX, e.clientY);
+      else if (!t && document.elementFromPoint(e.clientX, e.clientY)?.closest('.bento')) placeA(src, null);
     }
     stop();
   });
   document.addEventListener('pointercancel', stop);
   document.addEventListener('touchmove', e => { if (st?.on) e.preventDefault(); }, { passive: false });
-  document.addEventListener('contextmenu', e => { if (st && e.target.closest('[data-dn],[data-dt]')) e.preventDefault(); });
+  document.addEventListener('contextmenu', e => { if (st && e.target.closest('[data-dn],.tile')) e.preventDefault(); });
   document.addEventListener('click', e => { if (Date.now() - dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 

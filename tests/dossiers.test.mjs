@@ -1,7 +1,7 @@
 // Test des dossiers de l'écran Notes : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cle, parent, nom, dans, enfants, trier, placer, remap, remapObj, nettoyer } from '../dossiers.js';
+import { cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, nettoyer } from '../dossiers.js';
 
 test('clés : parent, nom, appartenance', () => {
   assert.equal(cle('', 'Journal', 'Janvier 2027'), 'Journal / Janvier 2027');
@@ -18,11 +18,8 @@ test('enfants : directs seulement, parents implicites, sans doublon', () => {
   assert.deepEqual(enfants(k, 'Journal / Janvier'), ['Journal / Janvier / S1']);
 });
 
-test('trier et placer : l’ordre choisi gagne, le reste suit l’alphabet', () => {
+test('trier : l’ordre choisi gagne, le reste suit l’alphabet', () => {
   assert.deepEqual(trier(['b', 'a', 'c', 'é'], ['c', 'a']), ['c', 'a', 'b', 'é']);
-  assert.deepEqual(placer(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']);
-  assert.deepEqual(placer(['a', 'b'], 'a', null), ['b', 'a']);
-  assert.deepEqual(placer([], 'x', 'zz'), ['x']);
 });
 
 test('remap : renomme le dossier et ses descendants, pas ses voisins', () => {
@@ -34,4 +31,17 @@ test('remap : renomme le dossier et ses descendants, pas ses voisins', () => {
 test('nettoyer : pas de « / » ni de caractères interdits dans un nom de dossier', () => {
   assert.equal(nettoyer(' Maison / travaux: ? '), 'Maison travaux');
   assert.equal(nettoyer('///'), '');
+});
+
+test('ranger : ordre choisi, puis nouveaux venus dans leur ordre', () => {
+  assert.deepEqual(ranger(['@b', 'z', 'a', 'n:1'], ['n:1', 'z', 'disparu']), ['n:1', 'z', '@b', 'a']);
+  assert.deepEqual(ranger(['b', 'a']), ['b', 'a']);
+});
+
+test('bouger : la tuile prend la place visée, dans les deux sens', () => {
+  assert.deepEqual(bouger(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']);
+  assert.deepEqual(bouger(['a', 'b', 'c'], 'a', 'b'), ['b', 'a', 'c']);
+  assert.deepEqual(bouger(['a', 'b', 'c'], 'a', 'c'), ['b', 'c', 'a']);
+  assert.deepEqual(bouger(['a', 'b'], 'a', null), ['b', 'a']);
+  assert.deepEqual(bouger([], 'x', 'zz'), ['x']);
 });

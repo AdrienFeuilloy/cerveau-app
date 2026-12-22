@@ -19,10 +19,14 @@ export function trier(noms, ordre = []) {
   const r = n => { const i = ordre.indexOf(n); return i < 0 ? 1e9 : i; };
   return [...noms].sort((a, b) => r(a) - r(b) || a.localeCompare(b, 'fr'));
 }
-// Placer `k` juste avant `avant` (ou à la fin) dans la liste `liste` ; renvoie le nouvel ordre.
-export function placer(liste, k, avant) {
-  const l = liste.filter(x => x !== k), i = avant ? l.indexOf(avant) : -1;
-  l.splice(i < 0 ? l.length : i, 0, k); return l;
+// Ordre choisi d'abord ; les nouveaux venus gardent leur ordre d'arrivée, à la suite.
+export function ranger(ids, ordre = []) {
+  const o = new Map(ordre.map((k, i) => [k, i])); return ids.map((k, i) => [k, o.get(k) ?? 1e9 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+}
+// `k` prend la place de `cible` : avant elle en remontant, après elle en descendant (sinon glisser sur la voisine ne ferait rien).
+export function bouger(liste, k, cible) {
+  const i = liste.indexOf(k), j = liste.indexOf(cible), l = liste.filter(x => x !== k);
+  l.splice(cible == null || j < 0 ? l.length : i >= 0 && i < j ? l.indexOf(cible) + 1 : l.indexOf(cible), 0, k); return l;
 }
 // Renommer / déplacer `de` vers `vers` : applique le changement à une clé quelconque.
 export const remap = (k, de, vers) => k === de ? vers : k.startsWith(de + SEP) ? vers + k.slice(de.length) : k;
