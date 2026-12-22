@@ -764,3 +764,4 @@ html[data-theme="light"] .rchip.hot{color:color-mix(in srgb,var(--acc) 82%,#000)
 .dort{flex-wrap:wrap;margin:8px 0 4px}.dort .btn{flex:1 1 auto}
 #capW{margin-top:12px;border-bottom:0}
 @media(max-height:560px){body:has(.qadd input:focus) .tabs{display:none}} /* clavier ouvert */
+.ajoutee{margin:6px 0 14px}.ajoutee .hint{margin:6px 0}.ajoutee .hint button{font:inherit;color:var(--acc);font-weight:600;text-decoration:underline;padding:8px 0}

@@ -1193,7 +1193,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.51.0</p>
+      <p class="foot">Cerveau · v2.51.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1283,7 +1283,7 @@ function vToday(I, lateAll) {
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours());
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
-    + ajoutHTML() + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
+    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
   h += persoHTML() + todayPills(); // Violette et travail (repli), PhantStudio
   h += agendaHTML(); // rendez-vous du jour
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
@@ -1291,7 +1291,7 @@ function vToday(I, lateAll) {
     ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
     : `<div class="list"><p class="empty">Rien de prévu aujourd’hui.${next ? ` Prochaine : « ${esc(plain(next.text))} », ${dueLabel(next.due)}.` : ''}</p></div>`);
   const nd = T.filter(t => !t.due).length, dt = nd && dormante(T);
-  if (dt) h += lbl(`Sans date · ${nd}`, 'Tout voir', 'taches') + `<div class="list card">${taskRow(dt)}</div><div class="btns dort">${[['Aujourd’hui', today()], ['Demain', addDays(today(), 1)], ['Lundi', nextMonday()], ['Plus tard', '']].map(([l, d]) => `<button class="btn line sm" data-dort="${TK.length - 1}" data-d="${d}">${l}</button>`).join('')}</div>`;
+  if (dt) h += lbl(`Sans date · ${nd}`, 'Tout voir', 'taches') + `<div class="list card">${taskRow(dt)}</div>${datesHTML('Plus tard')}`;
   if (nin.length) h += `<div class="lbl"><b>Presque finis</b><a class="more" href="#" data-act="presque">Tout voir</a></div><div class="list">${nin.slice(0, 2).map(ninRow).join('')}</div>`;
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
   if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
@@ -1309,13 +1309,22 @@ function vBoite(I) {
 }
 
 /* ---------- À faire : uniquement des actions (par date ou par projet) ---------- */
-const ajoutHTML = () => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>`;
+// Boutons de date sous la dernière tâche affichée par taskRow()
+const datesHTML = (tard = '') => `<div class="btns dort">${[['Aujourd’hui', today()], ['Demain', addDays(today(), 1)], ['Lundi', nextMonday()], ...(tard ? [[tard, '']] : [])].map(([l, d]) => `<button class="btn line sm" data-dort="${TK.length - 1}" data-d="${d}">${l}</button>`).join('')}</div>`;
+// La dernière tâche ajoutée reste sous le champ, avec l'endroit où elle est rangée
+let dernier = null;
+function ajoutee(I) {
+  const t = dernier && I.tasks.find(t => !t.done && t.path === dernier.path && t.text === dernier.text); if (!t) return '';
+  const ou = t.note.kind === 'boite' ? '<button data-view="boite">Boîte de réception</button>' : `<button data-open="${esc(t.path)}">${esc(t.note.title)}</button>`;
+  return `<div class="ajoutee"><p class="hint">✓ Ajoutée. Rangée dans ${ou}, visible dans <button data-go="taches">À faire › ${t.due ? 'par date' : 'Sans date'}</button></p><div class="list card">${taskRow(t, false)}</div>${t.due ? '' : datesHTML()}</div>`;
+}
+const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>` + ajoutee(I);
 function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
   const lt = op.filter(t => t.due && t.due < td).length, wk = op.filter(t => t.due && t.due <= addDays(td, 7)).length;
   let h = domsHTML() + hudm(`<b>${z3(op.length)}</b> à faire · <b class="${lt ? 'warn' : ''}">${z3(lt)}</b> en retard`, `Charge 7 j <b>${z3(wk)}</b>`) + rsay(parle('afaire', op.length, today(), lt));
   h += `<div class="seg3">${[['date', 'Par date'], ['projet', 'Par projet'], ['faites', 'Faites']].map(([k, l]) => `<button class="${todoMode === k ? 'on' : ''}" data-tm="${k}">${l}</button>`).join('')}</div>`;
-  if (todoMode !== 'faites') h += ajoutHTML();
+  if (todoMode !== 'faites') h += ajoutHTML(I);
   if (todoMode === 'faites') {
     const D = all.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')).slice(0, 60);
     return h + `<div class="list">${D.length ? D.map(t => taskRow(t)).join('') : '<p class="empty">Aucune tâche faite pour l’instant.</p>'}</div>`;
@@ -1337,7 +1346,7 @@ function vAFaire(I) {
     return h;
   }
   const G = [['En retard', op.filter(t => t.due && t.due < td), 'bad'], ["Aujourd'hui", op.filter(t => t.due === td)], ['Demain', op.filter(t => t.due === addDays(td, 1))],
-    ['Cette semaine', op.filter(t => t.due > addDays(td, 1) && t.due <= addDays(td, 7))], ['Plus tard', op.filter(t => t.due > addDays(td, 7))], ['Sans date', op.filter(t => !t.due)]];
+    ['Cette semaine', op.filter(t => t.due > addDays(td, 1) && t.due <= addDays(td, 7))], ['Plus tard', op.filter(t => t.due > addDays(td, 7))], ['Sans date', op.filter(t => !t.due).sort((a, b) => b.note.stamp - a.note.stamp)]];
   const body = G.filter(g => g[1].length).map(([l, L, c]) => lbl(`${l} · ${L.length}`, '', '', c || '') + `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t)).join('')}</div>`).join('');
   return h + (body || `<p class="empty">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
 }
@@ -1572,7 +1581,8 @@ function bindView() {
       const li = versListe(t), c = lu(t), tgt = sphere && buildIndex().doms.find(d => d.title === sphere);
       if (li) ajouterListe(li.x.path, li.articles);
       else {
-        if (tgt) appendTo(tgt.path, { text: ligneTache(t), task: true }); else createNote(uniquePath(dirOf('boite'), firstLine(c.texte)), build({ cree: today(), domaine: sphere || undefined }, ligneTache(t) + '\n'));
+        const p = tgt ? tgt.path : uniquePath(dirOf('boite'), firstLine(c.texte)); dernier = { path: p, text: c.texte.replace(/\s+/g, ' ') };
+        if (tgt) appendTo(p, { text: ligneTache(t), task: true }); else createNote(p, build({ cree: today(), domaine: sphere || undefined }, ligneTache(t) + '\n'));
         toast(`Noté${c.due ? ' pour ' + quand(c) : ''} : ${c.texte}`);
       }
       qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus();
