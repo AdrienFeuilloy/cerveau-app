@@ -121,6 +121,8 @@ const subOf = p => segs(p).slice(1, -1).join(' / ');
 const titleOf = p => p.split('/').pop().replace(/\.md$/i, '');
 const folderOf = p => p.split('/').slice(0, -1).join('/');
 const dirOf = kind => R() + KIND(kind).dir;
+const JDIR = () => R() + '3-Ressources/Journal'; // le Journal est un dossier des Ressources
+const isJ = p => p.startsWith(JDIR() + '/');
 function uniquePath(dir, title, except) {
   title = cleanTitle(title) || 'Sans titre';
   let p = `${dir}/${title}.md`, i = 2;
@@ -507,7 +509,7 @@ Un seul endroit fiable pour tout ce qui compte, entre vie perso, boulot et [[Pha
    ========================================================== */
 function info(path) {
   const n = notes[path], { fm, order, body } = parse(n.text), kind = kindOf(path);
-  const stamp = Math.max(n.at || 0, Date.parse(fm.modifie || fm.cree || '') || 0, kind === 'journal' && isISO(titleOf(path)) ? Date.parse(titleOf(path)) : 0);
+  const stamp = Math.max(n.at || 0, Date.parse(fm.modifie || fm.cree || '') || 0, (kind === 'journal' || isJ(path)) && isISO(titleOf(path)) ? Date.parse(titleOf(path)) : 0);
   return { path, title: titleOf(path), kind, sub: subOf(path), fm, order, body, dom: SPHERES.some(s => s.id === fm.domaine) ? fm.domaine : '', stamp, ask: fm.assistant === 'à traiter', asked: fm.assistant === 'fait' };
 }
 function tasksOf(x) {
@@ -814,7 +816,7 @@ function veilleBlocs(txt) {
 }
 // Réponse en un clic d'une question du récap : une ligne dans le journal du jour
 function noteJournal(ligne, section = 'Notes du jour') {
-  const p = `${dirOf('journal')}/${today()}.md`;
+  const p = `${JDIR()}/${today()}.md`;
   if (!notes[p]) createNote(p, build({ cree: today() }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
   saveNote(p, insertUnder(notes[p].text, section, `- ${ligne}`));
 }
@@ -834,7 +836,7 @@ async function meteoDuJour() {
 }
 // Résumé figé du jour dans la note du jour (section « Récap du jour », remplacée à chaque fois)
 function archiveRecap() {
-  const d = today(), p = `${dirOf('journal')}/${d}.md`, I = buildIndex(), done = I.tasks.filter(t => t.done && t.doneAt === d);
+  const d = today(), p = `${JDIR()}/${d}.md`, I = buildIndex(), done = I.tasks.filter(t => t.done && t.doneAt === d);
   const m = read('meteo', null), L = [];
   if (m?.d === d && m.t) L.push(`- Météo : ${m.t}`);
   if (done.length) L.push(`- Tâches faites : ${done.map(t => plain(t.text)).join(' ; ')}`);
@@ -856,7 +858,7 @@ function recapDay(force) {
   const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
   const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
-  const jn = notes[`${dirOf('journal')}/${d}.md`], jraw = jSec(jn?.text, 'Notes du jour'), jfait = jSec(jn?.text, "Fait aujourd'hui"), jl = jraw.map(l => plain(l)).filter(Boolean);
+  const jn = notes[`${JDIR()}/${d}.md`], jraw = jSec(jn?.text, 'Notes du jour'), jfait = jSec(jn?.text, "Fait aujourd'hui"), jl = jraw.map(l => plain(l)).filter(Boolean);
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
   const veilleH = vb.length ? `<div class="veille" hidden><h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div></div>` : '';
@@ -1100,7 +1102,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.42.0</p>
+      <p class="foot">Cerveau · v2.42.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1874,7 +1876,7 @@ function openNote(path) {
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
     <p class="path">${esc(path)}</p>`, { page: true, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
-  const jd = x.kind === 'journal' && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
+  const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
@@ -2185,7 +2187,7 @@ function editNote(path, preset = {}) {
 
 /* ---------- Journal ---------- */
 function journal() {
-  const p = `${dirOf('journal')}/${today()}.md`;
+  const p = `${JDIR()}/${today()}.md`;
   if (!notes[p]) createNote(p, build({ cree: today() }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
   render(); editNote(p);
 }

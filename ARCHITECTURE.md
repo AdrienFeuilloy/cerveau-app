@@ -14,7 +14,7 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 
 ## Repères dans `app.js` (à chercher avec grep)
 - **Outils** : `$`, `$$`, `esc`, `norm` (texte sans accents ni majuscules). Stockage local préfixé `sc.`.
-- **Organisation PARA** : `KINDS` (boîte, projet, domaine, ressource, archive, journal, fil), `SPHERES` (Perso, Salarié, PhantStudio), `dirOf`, `uniquePath`, `subOf` (sous-dossier), `TIPS` (`3-Ressources/Astuces`).
+- **Organisation PARA** : `KINDS` (boîte, projet, domaine, ressource, archive, journal, fil), `SPHERES` (Perso, Salarié, PhantStudio), `dirOf`, `JDIR` (journal = `3-Ressources/Journal`), `uniquePath`, `subOf` (sous-dossier), `TIPS` (`3-Ressources/Astuces`).
 - **Index des notes** : `buildIndex()` renvoie `idx` (chaque note : `path`, `title`, `kind`, `sub`, `fm`, `body`, `dom`), `projs`, `doms`. `info(path)`, `backlinks(x)` (« Mentionnée dans »).
 - **Listes** : `noteRow` (une ligne), `locOf(x)` (domaine › dossier › sous-dossier).
 - **Recherche** : `hits(q)` (tous les mots, dans le titre, l'emplacement, les tags et le texte), `search()` (écran « Aller à », touche `/`), champ `#nq` de l'écran Notes.

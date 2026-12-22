@@ -15,7 +15,7 @@ Les notes ne sont **pas** dans ce dépôt : ce sont de simples fichiers Markdown
 | `3-Ressources/` | À garder pour plus tard (sous-dossiers libres) |
 | `3-Ressources/Astuces/` | Trucs et astuces : bouton 💡 sur une note (avec tags, ex. `tags: [Typographie]`), section repliable dans Notes, rangée par tag |
 | `4-Archives/` | Projets finis, notes qui ne servent plus |
-| `Journal/` | Une note par jour (`AAAA-MM-JJ.md`) |
+| `3-Ressources/Journal/` | Une note par jour (`AAAA-MM-JJ.md`), dans le dossier Journal des Ressources |
 
 - En-tête YAML : `domaine` (Perso, Salarié ou PhantStudio), `type`, `statut`, `echeance`, `cree`, `modifie`.
 - Tâches : `- [ ] texte 📅 AAAA-MM-JJ`, cochées `- [x] texte ✅ AAAA-MM-JJ` (format du module Tasks d'Obsidian).
