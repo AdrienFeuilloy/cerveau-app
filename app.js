@@ -209,7 +209,7 @@ function setFm(p, patch) {
 const API = () => `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
 async function gh(path, opt = {}) {
   const r = await fetch(API() + path, { method: opt.method || 'GET', body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store',
-    headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
+    headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } }).catch(e => { e.reseau = true; throw e; }); // distingue une coupure réseau d'une erreur de l'appli
   if (!r.ok) {
     let m = ''; try { m = (await r.json()).message || ''; } catch { }
     const e = new Error(({ 401: 'Jeton invalide ou expiré', 403: 'Accès refusé par GitHub', 404: 'Dépôt ou branche introuvable', 409: 'Le dépôt est vide' }[r.status] || 'Erreur GitHub ' + r.status) + (m ? ' (' + m + ')' : ''));
@@ -402,7 +402,7 @@ async function pull(remote) {
   for (const p of Object.keys(notes)) if (!(p in remote)) { const n = notes[p]; if (n.sha && !n.dirty) delete notes[p]; else if (n.sha) n.sha = null; }
   for (const p of Object.keys(meta.deleted)) if (!(p in remote)) delete meta.deleted[p];
 }
-let busy = false, again = false, timer = null, sstate = 'local', serr = '';
+let busy = false, again = false, essais = 0, timer = null, sstate = 'local', serr = '';
 function paint(s, err = '') {
   sstate = s; serr = err;
   const txt = { local: 'Sur cet appareil', pending: 'En attente', busy: 'Synchro…', ok: 'À jour', err: 'Erreur' }[s];
@@ -445,14 +445,18 @@ async function sync() {
       meta.head = nc.sha; meta.tree = remote; meta.treeSha = tree.sha;
       break;
     }
-    meta.last = now(); persist(); freshLogin = false;
+    meta.last = now(); essais = 0; persist(); freshLogin = false;
     paint(meta.dirty ? 'pending' : 'ok');
     if (meta.dirty && (!perdu || Object.values(notes).some(n => n.dirty))) again = true;
     if (conflicts.length) toast(`« ${conflicts[0]} » a changé sur deux appareils : les deux versions sont gardées.`);
     render(); relire();
   } catch (e) {
     if (e.status === 401 && freshLogin) { freshLogin = false; cfg.token = ''; saveCfg(); paint('err', e.message); toast('Le jeton enregistré dans ton login a été supprimé sur GitHub : colle un nouveau jeton ici, Enregistrer, puis « Activer le login ».'); return settings(); }
-    if (e.status === 401) return lockOut('Jeton GitHub refusé (supprimé ou expiré) : reconnecte-toi.'); console.error(e); persist(); const off = e instanceof TypeError; paint('err', off ? 'Hors ligne' : e.message); toast(off ? 'Hors ligne : tes notes sont gardées et partiront au retour du réseau.' : 'Synchro GitHub : ' + e.message); render(); }
+    if (e.status === 401) return lockOut('Jeton GitHub refusé (supprimé ou expiré) : reconnecte-toi.'); console.error(e); persist();
+    // Réseau pas encore réveillé au retour dans l'appli : on réessaie seul (3 s, 10 s, 30 s, puis chaque minute) et on ne prévient qu'au troisième échec
+    if (e.reseau) { clearTimeout(timer); timer = setTimeout(() => document.visibilityState === 'visible' && sync(), [3e3, 1e4, 3e4][essais] || 6e4); essais++; paint(essais < 3 ? 'pending' : 'err', essais < 3 ? '' : 'Hors ligne'); if (essais === 3) toast('Hors ligne : tes notes sont gardées et partiront au retour du réseau.'); }
+    else { paint('err', e.message); toast('Synchro : ' + e.message); }
+    render(); }
   finally { busy = false; if (again) { again = false; schedule(400); } }
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); else if (meta.dirty) { clearTimeout(timer); sync(); } });
@@ -1194,7 +1198,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.53.0</p>
+      <p class="foot">Cerveau · v2.53.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
