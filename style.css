@@ -765,3 +765,5 @@ html[data-theme="light"] .rchip.hot{color:color-mix(in srgb,var(--acc) 82%,#000)
 #capW{margin-top:12px;border-bottom:0}
 @media(max-height:560px){body:has(.qadd input:focus) .tabs{display:none}} /* clavier ouvert */
 .ajoutee{margin:6px 0 14px}.ajoutee .hint{margin:6px 0}.ajoutee .hint button{font:inherit;color:var(--acc);font-weight:600;text-decoration:underline;padding:8px 0}
+.lieu{display:flex;align-items:baseline;gap:8px;width:100%;min-height:48px;padding:14px 2px;border-bottom:1px solid var(--line);text-align:left}.lieu b{font:600 19px var(--serif)}.lieu small{flex:1;color:var(--mut)}.lieu .c{font:500 13px var(--mono);color:var(--ink2)}
+details.para[data-k] .list{margin-left:0}

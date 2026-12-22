@@ -756,7 +756,7 @@ function undoToast(msg, undo) {
    ========================================================== */
 const UI = read('ui', {}) || {};
 // Trois mondes bien séparés : ce qui est à FAIRE (cases à cocher), ce qui est à TRIER (boîte), ce qui est à GARDER (notes)
-const VIEWS = { today: "Aujourd'hui", agenda: 'Agenda', afaire: 'À faire', boite: 'Boîte', notes: 'Notes' };
+const VIEWS = { today: "Aujourd'hui", agenda: 'Agenda', afaire: 'À faire', boite: 'Boîte', notes: 'Retrouver' };
 const ALIAS = { taches: ['afaire', 'date'], projets: ['afaire', 'projet'] };
 let view = VIEWS[UI.view] ? UI.view : 'today', todoMode = UI.todoMode || 'date';
 let sphere = UI.sphere || '', projFilter = 'actif', showDone = false, nq = '';
@@ -1193,12 +1193,12 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.51.1</p>
+      <p class="foot">Cerveau · v2.52.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
       <button class="plus" data-cap aria-label="Capturer">${ico('plus')}<span class="bdg" id="bdg" hidden></span></button>
-      <button data-view="agenda">${ico('cal')}Agenda</button><button data-view="notes">${ico('notes')}Notes</button>
+      <button data-view="agenda">${ico('cal')}Agenda</button><button data-view="notes">${ico('notes')}Retrouver</button>
     </nav></div>`;
   const top = $('.top');
   addEventListener('scroll', () => top.classList.toggle('stuck', scrollY > 8), { passive: true });
@@ -1282,23 +1282,21 @@ function vToday(I, lateAll) {
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours());
-  let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
-    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
-  h += persoHTML() + todayPills(); // Violette et travail (repli), PhantStudio
-  h += agendaHTML(); // rendez-vous du jour
+  let h = domsHTML() + runa + ajoutHTML(I);
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
     : `<div class="list"><p class="empty">Rien de prévu aujourd’hui.${next ? ` Prochaine : « ${esc(plain(next.text))} », ${dueLabel(next.due)}.` : ''}</p></div>`);
-  const nd = T.filter(t => !t.due).length, dt = nd && dormante(T);
+  h += agendaHTML() + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`;
+  // Une seule chose à régler à la fois : la boîte si elle déborde, sinon une tâche sans date
+  const nd = T.filter(t => !t.due).length, dt = I.box.length <= 3 && nd && dormante(T);
   if (dt) h += lbl(`Sans date · ${nd}`, 'Tout voir', 'taches') + `<div class="list card">${taskRow(dt)}</div>${datesHTML('Plus tard')}`;
-  if (nin.length) h += `<div class="lbl"><b>Presque finis</b><a class="more" href="#" data-act="presque">Tout voir</a></div><div class="list">${nin.slice(0, 2).map(ninRow).join('')}</div>`;
-  if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
-  if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
+  if (I.box.length && !dt) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
   UI.open ||= {};
-  h += projs.length ? `<details class="para" data-k="tproj" ${UI.open.tproj ? 'open' : ''}><summary><span class="n">1</span><b>Projets en cours</b><span class="c">${projs.length}</span></summary><div class="list">${projs.slice(0, 3).map(projRow).join('')}</div><button class="morebtn" data-go="projets">Tous les projets</button></details>` : lbl('Projets en cours') + `<div class="list"><p class="empty">Aucun projet en cours.</p></div><div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button></div>`;
-  h += `<div class="duo">${sphere ? '' : `<button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button>`}<button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>`;
-  return h;
+  let plus = `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic + persoHTML() + todayPills();
+  plus += `<div class="duo">${sphere ? '' : `<button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button>`}<button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>`;
+  if (I.asks.length) plus += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
+  return h + `<details class="para" data-k="plus" ${UI.open.plus ? 'open' : ''}><summary><b>Le reste</b><span class="c">récap, journal, revue…</span></summary>${plus}</details>`;
 }
 
 /* ---------- Boîte ---------- */
@@ -1347,7 +1345,9 @@ function vAFaire(I) {
   }
   const G = [['En retard', op.filter(t => t.due && t.due < td), 'bad'], ["Aujourd'hui", op.filter(t => t.due === td)], ['Demain', op.filter(t => t.due === addDays(td, 1))],
     ['Cette semaine', op.filter(t => t.due > addDays(td, 1) && t.due <= addDays(td, 7))], ['Plus tard', op.filter(t => t.due > addDays(td, 7))], ['Sans date', op.filter(t => !t.due).sort((a, b) => b.note.stamp - a.note.stamp)]];
-  const body = G.filter(g => g[1].length).map(([l, L, c]) => lbl(`${l} · ${L.length}`, '', '', c || '') + `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t)).join('')}</div>`).join('');
+  UI.open ||= {};
+  const sd = dernier && op.some(t => !t.due && t.path === dernier.path && t.text === dernier.text), bloc = (l, L, c, html) => ['Plus tard', 'Sans date'].includes(l) ? `<details class="para" data-k="${l}" ${UI.open[l] || (sd && l === 'Sans date') ? 'open' : ''}><summary><b>${l}</b><span class="c">${L.length}</span></summary>${html}</details>` : lbl(`${l} · ${L.length}`, '', '', c || '') + html;
+  const body = G.filter(g => g[1].length).map(([l, L, c]) => bloc(l, L, c, `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t)).join('')}</div>`)).join('');
   return h + (body || `<p class="empty">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
 }
 // Projets en pause ou terminés (rarement utiles : rangés dans un panneau à part)
@@ -1368,12 +1368,16 @@ function notesOf(I) {
 }
 function vNotes(I) {
   const { keep, T, J, A } = notesOf(I);
-  let h = domsHTML() + rsay(parle('notes', keep.length, today())) + hudm(`Carnet : <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
+  let h = domsHTML() + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map((x, i) => noteRow(x, i, extrait(x, nq))).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
   const subs = enfants(dirKeys(), '');
+  if (!ndir) {
+    const P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort(byTitle), D = I.doms.filter(inS).sort(byTitle), rep = (k, l, X, f) => X.length ? `<details class="para" data-k="${k}" ${UI.open?.[k] ? 'open' : ''}><summary><b>${l}</b><span class="c">${X.length}</span></summary><div class="list">${X.map(f).join('')}</div></details>` : '';
+    h += `<button class="lieu" data-view="boite"><b>Boîte de réception</b><small>pas encore rangé</small><span class="c">${I.box.length}</span></button>` + rep('tprojets', 'Projets', P, projRow) + rep('tdoms', 'Domaines', D, x => noteRow(x)) + lbl(`Dossiers et notes · ${keep.length}`);
+  }
   h += bento(keep);
   const free = GROUPES.filter(([g]) => !subs.some(s => norm(s) === norm(g)) && !(g === 'Astuces' && T.length));
-  const ph = free.length ? `<details class="para" data-k="groupes" ${UI.open?.groupes !== false ? 'open' : ''}><summary><span class="n">＋</span><b>Groupes vides à remplir</b><span class="c">${free.length}</span></summary><p class="hint">Un groupe est un dossier de Ressources. Touche-en un pour y écrire ta première note : le groupe apparaît alors tout seul ci-dessus.</p><div class="list">${free.map(([g, d]) => `<button class="row ph" data-newin="${esc(g)}"><span class="gl">＋</span><span class="m"><span class="t">${esc(g)}</span><span class="s">${esc(d)}</span></span><span class="r">vide</span></button>`).join('')}</div></details>` : '';
+  const ph = free.length ? `<details class="para" data-k="groupes" ${UI.open?.groupes === true ? 'open' : ''}><summary><span class="n">＋</span><b>Groupes vides à remplir</b><span class="c">${free.length}</span></summary><p class="hint">Un groupe est un dossier de Ressources. Touche-en un pour y écrire ta première note : le groupe apparaît alors tout seul ci-dessus.</p><div class="list">${free.map(([g, d]) => `<button class="row ph" data-newin="${esc(g)}"><span class="gl">＋</span><span class="m"><span class="t">${esc(g)}</span><span class="s">${esc(d)}</span></span><span class="r">vide</span></button>`).join('')}</div></details>` : '';
   UI.open ||= {};
   const fold = (k, label, X) => X.length ? `<details class="para" data-k="${k}" ${UI.open[k] ? 'open' : ''}><summary><span class="n">${k === 'journal' ? 'J' : '4'}</span><b>${label}</b><span class="c">${X.length}</span></summary><div class="list">${X.map(noteRow).join('')}</div></details>` : '';
   const tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length);
