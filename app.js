@@ -573,6 +573,19 @@ function appendTo(path, { text, task, due }) {
   saveNote(path, insertUnder(n.text, task ? 'Tâches' : 'Notes', block));
 }
 
+// Ajout direct sous un titre (ou en fin de note), sans passer par l'édition. Case à cocher si la section en a déjà, ou si elle est vide dans une note de cases.
+function quickAdd(path, heading, entry) {
+  const n = notes[path], t = (entry || '').trim(); if (!n || !t) return;
+  const L = n.text.split('\n'), re = heading && new RegExp('^#{1,6}\\s+' + escRe(heading) + '\\s*$', 'i');
+  const h = re ? L.findIndex(l => re.test(l)) : -1;
+  let e = h < 0 ? L.length : h + 1; while (h >= 0 && e < L.length && !/^#{1,6}\s/.test(L[e])) e++;
+  const sec = L.slice(h < 0 ? 0 : h + 1, e).filter(l => l.trim()), box = sec.some(l => TASK.test(l)) || (!sec.some(l => /^\s*[-*+] /.test(l)) && L.some(l => TASK.test(l)));
+  const block = (box ? '- [ ] ' : '- ') + t.replace(/\s+/g, ' ');
+  if (h >= 0) return saveNote(path, insertUnder(n.text, heading, block));
+  while (L.length && !L[L.length - 1].trim()) L.pop();
+  L.push(block, ''); saveNote(path, L.join('\n'));
+}
+
 /* ---------- Affichage Markdown ---------- */
 function inline(s) {
   // Images, liens et bouts de code sont mis de côté dès qu'ils sont fabriqués : les règles suivantes ne peuvent plus toucher leurs attributs.
@@ -1102,7 +1115,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.42.1</p>
+      <p class="foot">Cerveau · v2.43.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1852,6 +1865,11 @@ function toTaskSheet(path) {
 
 /* ---------- Lire une note ---------- */
 const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de compteurs du journal : plus affichées (les chiffres sont dans JSON_COMPTEURS.json)
+function qaHTML(x) {
+  if (['fil', 'archive'].includes(x.kind)) return '';
+  const hs = [...new Set(x.body.split('\n').map(l => /^#{2,3}\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean))];
+  return `<form class="qadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<input id="qaT" placeholder="Ajouter une ligne…" enterkeyhint="send" autocomplete="off"><button class="btn" aria-label="Ajouter">+</button></form>`;
+}
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
@@ -1870,6 +1888,7 @@ function openNote(path) {
     <div class="nmeta">${metaBits}</div>
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
+    ${qaHTML(x)}
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
     <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
@@ -1887,6 +1906,8 @@ function openNote(path) {
     if (toggleLine(path, i, notes[path].text.split('\n')[i])) ping(b);
     const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
   });
+  const qa = $('#nQa', pan);
+  if (qa) qa.onsubmit = ev => { ev.preventDefault(); const t = $('#qaT', pan); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value); t.value = ''; t.focus(); vibrate(); redraw(); };
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
   on('#nEd', () => editNote(path));
   on('#nCl', () => classify(path, false));
