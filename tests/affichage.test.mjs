@@ -33,3 +33,8 @@ test('||texte|| est masqué par défaut et sans balise injectée', () => {
   assert.match(h, /class="spoil"[^>]*>••••<\/button>/);
   assert.ok(!h.includes('<b>x'), h);
 });
+
+test('tâche faite : la date de fin remplace l’échéance, sans « retard »', () => {
+  assert.ok(!/late/.test(inline('x 📅 2026-11-01 ✅ 2026-11-02')));
+  assert.match(inline('x 📅 2026-11-01'), /late/);
+});

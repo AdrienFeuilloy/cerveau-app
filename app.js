@@ -347,6 +347,7 @@ async function initEmptyRepo() {
   await gh('/contents/README.md', { method: 'PUT', body: { message: 'Cerveau : création du dépôt', content, branch: cfg.branch } });
 }
 let conflicts = [];
+const recues = new Set(); // notes changées par la dernière synchro (l'écran ouvert doit les relire)
 // Fusion ligne à ligne de deux versions d'une note à partir de leur ancêtre commun : null si une même ligne a changé des deux côtés
 function merge3(base, mine, theirs) {
   const hunks = (a, b) => { // ce qui a changé de a vers b : { s, e } lignes remplacées dans a, l lignes de b
@@ -373,6 +374,7 @@ function merge3(base, mine, theirs) {
   for (const h of all) { out.push(...B.slice(k, h.s), ...h.l); k = h.e; }
   return out.concat(B.slice(k)).join('\n');
 }
+const garderCopie = (p, t) => createNote(uniquePath(folderOf(p), `${titleOf(p)} (autre appareil ${frDate(today(), { day: 'numeric', month: 'short' })})`), t);
 async function pull(remote) {
   const need = [];
   for (const [p, sha] of Object.entries(remote)) {
@@ -384,17 +386,15 @@ async function pull(remote) {
   for (const p of need) {
     const t = texts[p], sha = remote[p], n = notes[p];
     if (!n) { notes[p] = { text: t, sha, dirty: false, v: 0, at: 0 }; continue; }
-    if (!n.dirty) { n.text = t; n.sha = sha; continue; }
+    if (!n.dirty) { n.text = t; n.sha = sha; recues.add(p); continue; }
     if (n.text === t) { n.sha = sha; n.dirty = false; continue; }
     // Modifiée des deux côtés : on fusionne si les changements ne touchent pas les mêmes lignes
     if (n.sha) try {
       const j = await gh(`/git/blobs/${n.sha}`), m = merge3(j.encoding === 'base64' ? b64d(j.content) : j.content, n.text, t);
-      if (m !== null) { n.text = m; n.sha = sha; n.v++; n.at = now(); continue; }
+      if (m !== null) { n.text = m; n.sha = sha; n.v++; n.at = now(); recues.add(p); continue; }
     } catch (e) { /* ancienne version introuvable : on garde les deux versions */ }
     // Sinon on garde les deux versions, rien n'est perdu
-    n.sha = sha;
-    const cp = uniquePath(folderOf(p), `${titleOf(p)} (autre appareil ${frDate(today(), { day: 'numeric', month: 'short' })})`);
-    notes[cp] = { text: t, sha: null, dirty: true, v: 1, at: now() };
+    n.sha = sha; garderCopie(p, t);
     conflicts.push(titleOf(p));
   }
   for (const p of Object.keys(notes)) if (!(p in remote)) { const n = notes[p]; if (n.sha && !n.dirty) delete notes[p]; else if (n.sha) n.sha = null; }
@@ -411,6 +411,7 @@ function schedule(ms = 1500) { clearTimeout(timer); if (!ghReady()) return paint
 async function sync() {
   if (!ghReady()) return paint('local');
   if (busy) { again = true; return; }
+  let perdu = false; // photo en attente illisible sur cet appareil : on réessaie à la prochaine synchro, pas en boucle
   busy = true; paint('busy'); conflicts = [];
   try {
     const branch = encodeURIComponent(cfg.branch);
@@ -427,7 +428,7 @@ async function sync() {
       const ch = [];
       for (const [p, n] of Object.entries(notes)) if (n.dirty && isNotePath(p)) ch.push({ path: p, text: n.text, v: n.v });
       for (const p of Object.keys(meta.deleted)) if (p in remote) ch.push({ path: p, del: true });
-      for (const p of meta.media) { const blob = await idbGet('pending', p); if (!blob) continue; const r = await gh('/git/blobs', { method: 'POST', body: { content: await blobToB64(blob), encoding: 'base64' } }); ch.push({ path: p, sha: r.sha, media: true }); }
+      for (const p of meta.media) { const blob = await idbGet('pending', p); if (!blob) { perdu = true; continue; } const r = await gh('/git/blobs', { method: 'POST', body: { content: await blobToB64(blob), encoding: 'base64' } }); ch.push({ path: p, sha: r.sha, media: true }); }
       if (!ch.length) { meta.head = head; meta.tree = remote; meta.treeSha = treeSha; break; }
       const tree = await gh('/git/trees', { method: 'POST', body: { base_tree: treeSha, tree: ch.map(c => c.del ? { path: c.path, mode: '100644', type: 'blob', sha: null } : c.media ? { path: c.path, mode: '100644', type: 'blob', sha: c.sha } : { path: c.path, mode: '100644', type: 'blob', content: c.text }) } });
       const nc = await gh('/git/commits', { method: 'POST', body: { message: `Cerveau : ${plural(ch.filter(c => !c.media).length, 'note')}${ch.some(c => c.media) ? ` + ${plural(ch.filter(c => c.media).length, 'image')}` : ''} (${new Date().toLocaleString('fr-FR')})`, tree: tree.sha, parents: [head] } });
@@ -444,9 +445,9 @@ async function sync() {
     }
     meta.last = now(); persist(); freshLogin = false;
     paint(meta.dirty ? 'pending' : 'ok');
-    if (meta.dirty) again = true;
+    if (meta.dirty && (!perdu || Object.values(notes).some(n => n.dirty))) again = true;
     if (conflicts.length) toast(`« ${conflicts[0]} » a changé sur deux appareils : les deux versions sont gardées.`);
-    render();
+    render(); relire();
   } catch (e) {
     if (e.status === 401 && freshLogin) { freshLogin = false; cfg.token = ''; saveCfg(); paint('err', e.message); toast('Le jeton enregistré dans ton login a été supprimé sur GitHub : colle un nouveau jeton ici, Enregistrer, puis « Activer le login ».'); return settings(); }
     if (e.status === 401) return lockOut('Jeton GitHub refusé (supprimé ou expiré) : reconnecte-toi.'); console.error(e); persist(); const off = e instanceof TypeError; paint('err', off ? 'Hors ligne' : e.message); toast(off ? 'Hors ligne : tes notes sont gardées et partiront au retour du réseau.' : 'Synchro GitHub : ' + e.message); render(); }
@@ -605,7 +606,7 @@ function inline(s) {
     .replace(/\|\|([^|]+)\|\|/g, (m, c) => put(`<button type="button" class="spoil" data-s="${c}" aria-label="Masqué, toucher pour afficher">••••</button>`))
     .replace(/==([^=]+)==/g, '<mark class="mark">$1</mark>')
     .replace(/(^|\s)#([\p{L}\p{N}_/-]+)/gu, '$1<span class="tg">#$2</span>')
-    .replace(/📅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => `<span class="due ${d < today() ? 'late' : ''}">→ ${dueLabel(d)}</span>`)
+    .replace(/📅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => /✅/u.test(s) ? '' : `<span class="due ${d < today() ? 'late' : ''}">→ ${dueLabel(d)}</span>`) // tâche faite : plus de « retard »
     .replace(/✅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => `<span class="due">✓ ${frDate(d, { day: 'numeric', month: 'short' })}</span>`);
   const back = x => x.replace(/\u0000(\d+)\u0000/g, (m, i) => back(keep[i]));
   return back(t);
@@ -695,6 +696,15 @@ addEventListener('popstate', () => {
   const g = afterBack; afterBack = null; g?.();
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && ov && !ov.hidden) closeLayer(); });
+// La note ouverte vient de changer par la synchro : on la réaffiche sans perdre la position ni le texte en cours
+function relire() {
+  const c = cur, id = c?.raw && (/🆔\s*([\w-]+)/u.exec(c.raw) || [])[1], vu = c && ov && !ov.hidden && [c.path, id && threadPath(id)].some(p => recues.has(p));
+  recues.clear(); if (!vu || !notes[c.path]) return;
+  const b = $('.pb', ov), top = b.scrollTop, a = document.activeElement, foc = a?.matches('#thT, #qaT') && [a.selectionStart, a.selectionEnd], sec = $('#qaS', b)?.value;
+  c.raw == null ? openNote(c.path) : openThread(c.path, c.line, c.raw);
+  b.scrollTop = top; const q = $('#qaS', b); if (q && [...q.options].some(o => o.value === sec)) q.value = sec;
+  if (foc) { const t = $('#thT, #qaT', b); t?.focus({ preventScroll: true }); t?.setSelectionRange(...foc); }
+}
 let toastEl, toastT;
 function toast(msg) {
   if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
@@ -1152,7 +1162,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.49.0</p>
+      <p class="foot">Cerveau · v2.50.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1503,11 +1513,20 @@ function hits(q) {
   }).filter(r => r.t).sort((a, b) => b.t - a.t || b.x.stamp - a.x.stamp).map(r => r.x).slice(0, 40);
 }
 
+// Tâches longues : deux lignes, puis « Lire la suite » (seulement si ça dépasse vraiment)
+function plier() {
+  $$('#view .row.wrap .t').filter(t => t.scrollHeight > t.clientHeight + 2 && !t.nextElementSibling?.matches('.suite')).forEach(t => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'suite', textContent: 'Lire la suite' });
+    b.setAttribute('aria-expanded', 'false');
+    b.onclick = e => { e.stopPropagation(); const on = t.classList.toggle('ouvert'); b.textContent = on ? 'Replier' : 'Lire la suite'; b.setAttribute('aria-expanded', on); };
+    t.after(b);
+  });
+}
 function bindView() {
-  bindBento();
+  bindBento(); plier();
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
-  $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); });
-  $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); });
+  $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); plier(); });
+  $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); plier(); });
   $$('details.perso').forEach(d => d.ontoggle = () => { UI.perso = d.open; saveUI(); if (!d.isConnected) render(); }); // écran redessiné entre-temps : on le redessine avec le bon état
   const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; track(); render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
   const qT = $('#qT'); if (qT) {
@@ -2260,7 +2279,7 @@ function newProject() { editNote(null, { kind: 'projet', fm: { type: 'projet', s
 function editNote(path, preset = {}) {
   const isNew = !path || !notes[path];
   const x = isNew ? { path: null, title: preset.title || '', kind: preset.kind || 'ressource', fm: { cree: today(), ...(preset.fm || {}) }, order: [], body: preset.body || '' } : info(path);
-  let kind = x.kind, saved = false;
+  let kind = x.kind, saved = false; const avant = isNew ? '' : notes[path].text;
   const projFields = () => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fld"><label for="eSt">Statut</label><select id="eSt">${STATUTS.map(([k]) => `<option ${(x.fm.statut || 'actif') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="fld"><label for="eEch">Échéance</label><input type="date" id="eEch" value="${esc(isISO(x.fm.echeance) ? x.fm.echeance : '')}"></div></div>`;
   const pan = layer(isNew ? (kind === 'projet' ? 'Nouveau projet' : kind === 'domaine' ? 'Nouveau domaine' : 'Nouvelle note') : 'Modifier', `
     <textarea id="eT" class="ntitle" rows="1" placeholder="${kind === 'projet' ? 'Nom du projet' : 'Titre'}" style="width:100%;border:0;background:none;outline:none;padding:0;resize:none;overflow:hidden;color:inherit">${esc(x.title)}</textarea>
@@ -2286,9 +2305,13 @@ function editNote(path, preset = {}) {
     const text = build(fm, ta.value.replace(/\s+$/, '') + '\n', x.order);
     saved = true;
     if (isNew) return createNote(uniquePath(dirOf(kind) + (preset.sub ? '/' + preset.sub : ''), title), text);
-    let p = path;
-    if (title !== x.title) p = moveNote(path, uniquePath(folderOf(path), title, path));
-    return saveNote(p, text);
+    let p = path, fin = text; const la = notes[path]?.text;
+    if (la !== undefined && la !== avant) { // note changée ailleurs pendant l'édition : on fusionne, sinon on garde les deux
+      fin = merge3(avant, text, la) ?? text;
+      if (fin === text && la !== text) { garderCopie(path, la); setTimeout(() => toast('Note modifiée ailleurs entre-temps : les deux versions sont gardées.')); }
+    }
+    if (title !== x.title && notes[path]) p = moveNote(path, uniquePath(folderOf(path), title, path));
+    return saveNote(p, fin);
   }
   const linePre = pre => { const s = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1; ta.value = v.slice(0, ls) + pre + v.slice(ls); ta.selectionStart = ta.selectionEnd = s + pre.length; ta.focus(); };
   const wrap = (a, b) => { const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value; ta.value = v.slice(0, s) + a + v.slice(s, e) + b + v.slice(e); ta.selectionStart = s + a.length; ta.selectionEnd = e + a.length; ta.focus(); };

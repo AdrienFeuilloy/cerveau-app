@@ -756,3 +756,7 @@ body[data-ecran="today"] .list.card .row:last-child{border-bottom:0}
 .zs .tf{display:none}
 .liste .thb{display:none}.liste .task{min-height:44px;align-items:center;cursor:pointer}.liste .task .tx{flex:1}
 html[data-theme="light"] .rchip.hot{color:color-mix(in srgb,var(--acc) 82%,#000)}.seg3 button{color:var(--ink2)}
+#view .row.wrap .t:not(.ouvert){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.suite{display:block;font:600 12.5px var(--sans);color:var(--acc);padding:8px 12px 8px 0;margin:-2px 0 -4px;min-height:36px}
+@media(max-width:380px){.rchips{flex-wrap:wrap}}
+.pb-h{min-width:0}
