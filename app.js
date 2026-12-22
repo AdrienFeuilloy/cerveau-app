@@ -575,12 +575,12 @@ function appendTo(path, { text, task, due }) {
 
 // Ajout direct sous un titre (ou en fin de note), sans passer par l'édition. Case à cocher si la section en a déjà, ou si elle est vide dans une note de cases.
 function quickAdd(path, heading, entry) {
-  const n = notes[path], t = (entry || '').trim(); if (!n || !t) return;
+  const n = notes[path], t = (entry || '').trim().replace(/[ \t]+$/gm, ''); if (!n || !t) return;
   const L = n.text.split('\n'), re = heading && new RegExp('^#{1,6}\\s+' + escRe(heading) + '\\s*$', 'i');
   const h = re ? L.findIndex(l => re.test(l)) : -1;
   let e = h < 0 ? L.length : h + 1; while (h >= 0 && e < L.length && !/^#{1,6}\s/.test(L[e])) e++;
   const sec = L.slice(h < 0 ? 0 : h + 1, e).filter(l => l.trim()), box = sec.some(l => TASK.test(l)) || (!sec.some(l => /^\s*[-*+] /.test(l)) && L.some(l => TASK.test(l)));
-  const block = (box ? '- [ ] ' : '- ') + t.replace(/\s+/g, ' ');
+  const block = t.includes('\n') || /^!\[\[/.test(t) ? t : (box ? '- [ ] ' : '- ') + t; // plusieurs lignes ou fichier : texte tel quel
   if (h >= 0) return saveNote(path, insertUnder(n.text, heading, block));
   while (L.length && !L[L.length - 1].trim()) L.pop();
   L.push(block, ''); saveNote(path, L.join('\n'));
@@ -1115,7 +1115,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.43.0</p>
+      <p class="foot">Cerveau · v2.43.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1868,7 +1868,7 @@ const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de
 function qaHTML(x) {
   if (['fil', 'archive'].includes(x.kind)) return '';
   const hs = [...new Set(x.body.split('\n').map(l => /^#{2,3}\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean))];
-  return `<form class="qadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<input id="qaT" placeholder="Ajouter une ligne…" enterkeyhint="send" autocomplete="off"><button class="btn" aria-label="Ajouter">+</button></form>`;
+  return `<form class="qadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
 }
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
@@ -1907,7 +1907,12 @@ function openNote(path) {
     const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
   });
   const qa = $('#nQa', pan);
-  if (qa) qa.onsubmit = ev => { ev.preventDefault(); const t = $('#qaT', pan); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value); t.value = ''; t.focus(); vibrate(); redraw(); };
+  if (qa) {
+    const t = $('#qaT', pan), grow = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
+    const attach = async files => { const out = []; for (const f of files) { const r = await prep(f); if (r) out.push(`![[${await addMedia(r.blob, r.ext, out.length + 1, r.label)}]]`); } if (!out.length) return; t.value = (t.value.trim() ? t.value.trimEnd() + '\n' : '') + out.join('\n'); grow(); t.focus(); toast(`${out.length} fichier${out.length > 1 ? 's' : ''} prêt${out.length > 1 ? 's' : ''}, touche +`); };
+    t.oninput = grow; $('#qaF', pan).onclick = () => pickFiles(attach); dropZone(qa, attach);
+    qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
+  }
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
   on('#nEd', () => editNote(path));
   on('#nCl', () => classify(path, false));
