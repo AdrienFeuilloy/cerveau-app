@@ -530,8 +530,8 @@ function tasksOf(x) {
 function buildIndex() {
   const idx = Object.keys(notes).filter(isNotePath).map(info);
   return {
-    idx, // 🛫 date de début : la tâche reste cachée des listes jusqu'à ce jour-là
-    tasks: idx.filter(x => x.kind !== 'archive').flatMap(tasksOf).filter(t => !(t.start > today())),
+    idx, // type: liste (courses…) : des cases à cocher, pas des tâches · 🛫 date de début : la tâche reste cachée des listes jusqu'à ce jour-là
+    tasks: idx.filter(x => x.kind !== 'archive' && x.fm.type !== 'liste').flatMap(tasksOf).filter(t => !(t.start > today())),
     box: idx.filter(x => x.kind === 'boite').sort((a, b) => b.stamp - a.stamp),
     projs: idx.filter(x => x.kind === 'projet'), doms: idx.filter(x => x.kind === 'domaine'),
     asks: idx.filter(x => x.ask).sort((a, b) => (a.fm.demande || '').localeCompare(b.fm.demande || '')),
@@ -1152,7 +1152,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.47.0</p>
+      <p class="foot">Cerveau · v2.48.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1346,7 +1346,8 @@ const band = (attr, f, name) => `<button class="tv" ${attr} aria-label="${esc(na
 const timg = n => `<img class="att" data-att="${esc(n)}" alt="">`;
 const noteTile = (x, def) => {
   const f = UI.fmt?.[x.path] || def, im = f === 'l' ? '' : firstImg(x), host = (/https?:\/\/(?:www\.)?([^\s/)]+)/.exec(x.body) || [])[1], ex = excerpt(x);
-  const sub = (!ex || /^https?:|^!\[/.test(ex)) && host ? '🔗 ' + host : ex;
+  const doc = /^\W*$/.test(ex) && /!?\[\[([^\]|]+\.\w+)\]\]/.exec(x.body)?.[1];
+  const sub = doc ? '📎 ' + doc : (!ex || /^https?:|^!\[/.test(ex)) && host ? '🔗 ' + host : ex;
   return `<div class="tile nt z${f}${im ? ' im' : ''}" style="--c:${sc(x.dom)}" data-dn="${esc(x.path)}">${band(`data-nfmt="${esc(x.path)}" data-f="${f}"`, f, x.title)}<button class="tl" data-open="${esc(x.path)}">${im ? timg(im) : ''}<b>${x.ask ? '◆ ' : ''}${esc(x.title)}</b>${im ? '' : `<span class="tp">${esc(sub)}</span>`}</button></div>`;
 };
 function bento(keep) {
@@ -1782,10 +1783,12 @@ function dueGroup(root, id) {
 }
 
 /* ---------- Capturer ---------- */
+let capImgs = []; // photos d'une capture interrompue (le texte, lui, survit à la fermeture de l'appli)
 function capture(pre = {}) {
-  let task = !!pre.task;
+  let task = !!pre.task, sent = false;
+  const fresh = !pre.text && !pre.files?.length, draft = read('capture', '') || ''; // un partage n'est pas mélangé au brouillon en attente
   const pan = layer('Capturer', `
-    <div class="capw"><textarea class="big" id="capT" placeholder="Une idée, une tâche, un lien…">${esc(pre.text || '')}</textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
+    <div class="capw"><textarea class="big" id="capT" placeholder="Une idée, une tâche, un lien…">${esc(fresh ? draft : pre.text || '')}</textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
     <div class="thumbs" id="capI"></div>
     <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button></div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
     <label class="askchk"><input type="checkbox" id="capA" ${pre.ask ? 'checked' : ''}> ◆ Pour l’assistant <small>la note est la consigne</small></label>
@@ -1793,8 +1796,13 @@ function capture(pre = {}) {
     <span class="sub" style="margin-top:10px">Domaine</span>${domChips('capS', pre.dom ?? sphere)}
     <div class="fld" style="margin-top:12px"><label for="capQ">Ranger dans</label><div class="chips" style="margin-bottom:6px"><span class="chip on" id="capSel"></span></div><label class="search">${ico('search')}<input id="capQ" placeholder="Chercher un projet, un domaine, un groupe, une note…" autocomplete="off" enterkeyhint="search"></label><div class="list" id="capR"></div></div>
     <button class="btn block" id="capOk">Capturer</button>
-    <p class="hint" style="text-align:center;margin-top:12px">Depuis une autre appli du téléphone : <b>Partager → Cerveau</b>.</p>`);
-  const getS = chipGroup(pan, 'capS'), getDue = dueGroup(pan, 'capDue');
+    <p class="hint" style="text-align:center;margin-top:12px">Depuis une autre appli du téléphone : <b>Partager → Cerveau</b>.</p>`, { onClose: () => {
+      const t = cT.value.trim(), other = !fresh && draft ? draft + '\n' : '';
+      if (sent) { if (fresh) { write('capture', ''); capImgs = []; } return; }
+      write('capture', t ? other + t : other.trim()); capImgs = fresh ? imgs : [...capImgs, ...imgs];
+      if (t || imgs.length) toast('Brouillon gardé dans Capturer');
+    } });
+  const cT = $('#capT', pan), getS = chipGroup(pan, 'capS'), getDue = dueGroup(pan, 'capDue');
   const TG = captureTargets(); let dest = (pre.to && TG.find(t => t.path === pre.to)) || TG[0], shown = [];
   const drawDest = () => {
     $('#capSel', pan).textContent = dest.k === 'boite' ? 'Boîte de réception' : dest.label;
@@ -1806,13 +1814,13 @@ function capture(pre = {}) {
   $('#capR', pan).onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; dest = shown[+b.dataset.pk]; $('#capQ', pan).value = ''; drawDest(); };
   $('#capSel', pan).onclick = () => { dest = TG[0]; drawDest(); };
   drawDest();
-  const imgs = [];
+  const imgs = fresh ? [...capImgs] : [];
   const drawImgs = () => { $('#capI', pan).innerHTML = imgs.map(thumb).join(''); };
   const addFiles = async files => { for (const f of files) { const r = await prep(f); if (r) imgs.push(r); } drawImgs(); };
   dropZone(pan, addFiles);
   $('#capI', pan).onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { imgs.splice(+b.dataset.rm, 1); drawImgs(); } };
   $('#capP', pan).onclick = () => pickFiles(addFiles);
-  if (pre.files?.length) addFiles(pre.files);
+  if (pre.files?.length) addFiles(pre.files); else drawImgs();
   chipGroup(pan, 'capK', v => { task = v === 'tache'; $('#capD', pan).hidden = !task; });
   setTimeout(() => $('#capT', pan)?.focus(), 120);
   $('#capT', pan).onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#capOk', pan).click(); };
@@ -1830,7 +1838,7 @@ function capture(pre = {}) {
       createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
     }
-    vibrate(); closeLayer(() => render()); render();
+    sent = true; vibrate(); closeLayer(() => render()); render();
   };
 }
 
@@ -1969,7 +1977,7 @@ function openNote(path) {
     <div class="doc scan" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
-    <div class="btns" style="margin-top:26px">${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
+    <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
@@ -1984,6 +1992,7 @@ function openNote(path) {
     const i = +b.dataset.tl;
     if (toggleLine(path, i, notes[path].text.split('\n')[i])) ping(b);
     const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
+    if (y.fm.type === 'liste' && !!$('#nRaz', pan) !== tasksOf(y).some(t => t.done)) { const t = $('.pb', ov).scrollTop; openNote(path); $('.pb', ov).scrollTop = t; }
   });
   const qa = $('#nQa', pan);
   if (qa) {
@@ -1993,6 +2002,7 @@ function openNote(path) {
     qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
   }
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
+  on('#nRaz', () => { const old = notes[path].text; saveNote(path, old.replace(/^([ \t]*[-*+] )\[[xX]\](.*?)(?:[ \t]*✅[ \t]*\d{4}-\d{2}-\d{2})?[ \t]*$/gmu, '$1[ ]$2')); render(); openNote(path); undoToast('Liste remise à neuf', () => { saveNote(path, old); render(); if (same(cur, { path })) openNote(path); }); });
   on('#nEd', () => editNote(path));
   on('#nCl', () => classify(path, false));
   on('#nMv', () => moveSheet(path));

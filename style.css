@@ -751,3 +751,6 @@ html[data-theme="dark"]{--stars:url("data:image/svg+xml,%3Csvg xmlns='http://www
 body[data-ecran="today"] .list.card{border:1px solid var(--line);border-radius:16px;background:var(--sheet);padding:0 14px}
 body[data-ecran="today"] .list.card .row:last-child{border-bottom:0}
 .nadd{display:flex;gap:8px;margin:14px 0 0}.nadd textarea,.nadd select{min-width:0;font:inherit;padding:11px 12px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:inherit}.nadd textarea{flex:1;resize:none;line-height:1.35}.nadd{align-items:flex-end}.nadd{flex-wrap:wrap}.nadd select{flex:1 0 100%}.nadd .btn{flex:0 0 46px;padding:0;height:46px}
+.capw{position:relative}.fld label.search{display:flex;font:inherit;letter-spacing:0;text-transform:none;margin:6px 0 10px}
+.tile:not(.zl) .tp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere;flex:none}.tile.zb .tp{-webkit-line-clamp:9}
+.zs .tf{display:none}
