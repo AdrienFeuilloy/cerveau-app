@@ -187,6 +187,7 @@ function moveNote(from, to) {
   if (from === to || !notes[from]) return from;
   const text = notes[from].text;
   deleteNote(from); createNote(to, text);
+  [cur, ...pile].forEach(c => { if (c?.path === from) c.path = to; });
   if (UI.fmt?.[from]) { UI.fmt = remapObj(UI.fmt, from, to); saveUI(); }
   if (titleOf(from) !== titleOf(to)) relink(titleOf(from), titleOf(to));
   return to;
@@ -633,31 +634,66 @@ function md(src, offset = 0) {
 /* ==========================================================
    Calques (page de note / feuille de formulaire) et toast
    ========================================================== */
-let ov = null, ovClose = null, afterBack = null, opener = null;
-function layer(title, html, { page = false, onClose, actions = '' } = {}) {
+let ov = null, ovClose = null, afterBack = null, opener = null, closing = false;
+// Retour pas à pas : `cur` = note ou fil affiché ({ path, line, raw, txt }), `pile` = ceux ouverts dessous. Une entrée d'historique { ov: profondeur } par niveau.
+// Ne jamais ajouter d'entrée (pushState) pendant un retour : sans geste de l'utilisateur, Chrome la saute et l'appli se ferme.
+let cur = null; const pile = [], skip = [], drafts = new Map(), noop = () => { };
+const same = (a, b) => !!a && !!b && a.path === b.path && a.txt === b.txt, dkey = c => c.path + '\n' + (c.txt || '');
+const keepDraft = () => { const t = cur && $('#thT, #qaT', ov); if (t) t.value.trim() ? drafts.set(dkey(cur), t.value) : drafts.delete(dkey(cur)); };
+function layer(title, html, { page = false, onClose, actions = '', re = null } = {}) {
   if (!ov) {
     ov = document.createElement('div'); ov.className = 'ov'; ov.hidden = true;
     ov.innerHTML = `<div class="pan" role="dialog" aria-modal="true" aria-labelledby="ovT" tabindex="-1"><div class="ph"><button class="ib" data-close>${ico('x')}</button><h2 id="ovT"></h2><div class="pa" style="display:flex;gap:2px"></div></div><div class="pb"></div></div>`;
     document.body.appendChild(ov);
     ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-close]')) closeLayer(); });
-    addEventListener('popstate', () => { if (!ov.hidden) doClose(); const f = afterBack; afterBack = null; f?.(); });
   }
   const was = !ov.hidden;
-  if (was && ovClose) { const f = ovClose; ovClose = null; f(); }
+  if (was) {
+    keepDraft();
+    if (ovClose) { const f = ovClose; ovClose = null; f(); }
+    if (re && same(pile.at(-1), re)) { pile.pop(); skip.push(noop); history.back(); } // retour à la note du dessous (ex. après « Enregistrer »)
+    else if (cur && !same(cur, re)) { pile.push({ ...cur, top: $('.pb', ov).scrollTop }); history.pushState({ ov: pile.length + 1 }, ''); }
+  }
+  cur = re;
   ov.classList.toggle('page', page);
   $('[data-close]', ov).innerHTML = ico(page ? 'back' : 'x'); $('[data-close]', ov).setAttribute('aria-label', page ? 'Retour' : 'Fermer');
   $('h2', ov).textContent = title;
   $('.pa', ov).innerHTML = actions;
   const b = $('.pb', ov); b.innerHTML = html; b.scrollTop = 0; hydrate(b);
+  if (re && drafts.has(dkey(re))) { const t = $('#thT, #qaT', b); if (t) t.value = drafts.get(dkey(re)); }
   ovClose = onClose || null;
   if (!was) { opener = document.activeElement; ov.hidden = false; $('.app').inert = true; document.body.style.overflow = 'hidden'; history.pushState({ ov: 1 }, ''); $('.pan', ov).focus({ preventScroll: true }); }
   return $('.pan', ov);
 }
-function doClose() { ov.hidden = true; $('.app').inert = false; document.body.style.overflow = ''; $('.pb', ov).innerHTML = ''; const f = ovClose, o = opener; ovClose = null; opener = null; f?.(); if (o?.isConnected) o.focus({ preventScroll: true }); }
+function doClose() { keepDraft(); cur = null; ov.hidden = true; $('.app').inert = false; document.body.style.overflow = ''; $('.pb', ov).innerHTML = ''; const f = ovClose, o = opener; ovClose = null; opener = null; f?.(); if (o?.isConnected) o.focus({ preventScroll: true }); }
 function closeLayer(then) {
   if (!ov || ov.hidden) { then?.(); return; }
-  if (history.state?.ov) { afterBack = then || null; history.back(); } else { doClose(); then?.(); }
+  if (closing) return; // double appui : un seul retour
+  if (history.state?.ov) { closing = true; afterBack = then || null; history.back(); } else { doClose(); then?.(); }
 }
+// Ferme tous les calques d'un coup ; leur entrée d'historique est réutilisée par l'écran suivant (track)
+function leaveLayers(then) {
+  const n = pile.length, end = () => { doClose(); then(); };
+  pile.length = 0; if (n) { skip.push(end); history.go(-n); } else end();
+}
+addEventListener('popstate', () => {
+  if (skip.length) return skip.shift()();
+  closing = false;
+  const s = history.state || {}, d = s.ov || 0, depth = ov && !ov.hidden ? pile.length + 1 : 0;
+  if (d > depth || (s.net && !net)) { skip.push(noop); return history.go(s.net ? -1 : depth - d); } // bouton « Suivant » : ce calque n'existe plus
+  if (depth > d) {
+    let p; while (pile.length && pile.length + 1 > d) p = pile.pop();
+    keepDraft(); const f = ovClose; ovClose = null; f?.(); cur = null; // enregistre l'éditeur avant de relire la note
+    if (d) {
+      if (p && notes[p.path]) p.raw == null ? openNote(p.path) : openThread(p.path, p.line, p.raw);
+      if (!cur) return history.back(); // note supprimée entre-temps : un cran de plus
+      $('.pb', ov).scrollTop = p.top;
+    } else doClose();
+  }
+  if (net && !s.net && !d) net.close();
+  if (!d && !s.net) restore(s.nav);
+  const g = afterBack; afterBack = null; g?.();
+});
 addEventListener('keydown', e => { if (e.key === 'Escape' && ov && !ov.hidden) closeLayer(); });
 let toastEl, toastT;
 function toast(msg) {
@@ -918,7 +954,7 @@ function recapDay(force) {
   vibrate(); cptMount(pan);
   if (mo !== 'matin') archiveRecap();
   meteoDuJour().then(t => { const el = $('.rmeteo', pan); if (el && t) el.textContent = t; if (t && mo !== 'matin') archiveRecap(); });
-  $('[data-act=maintenant]', pan)?.addEventListener('click', () => closeLayer(() => maintenant()));
+  $('[data-act=maintenant]', pan)?.addEventListener('click', () => maintenant());
   pan.addEventListener('click', e => {
     const rm = e.target.closest('[data-rm]'); if (rm) return recapDay(rm.dataset.rm);
     const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
@@ -1116,7 +1152,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.46.0</p>
+      <p class="foot">Cerveau · v2.47.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1153,7 +1189,27 @@ function render() {
 // La phrase de Runa apparaît d'un coup, en fondu
 let typed = false;
 function typeLead() { typed = typingDone = true; $('.lead')?.classList.remove('wait'); }
-function go(v) { if (ALIAS[v]) { todoMode = ALIAS[v][1]; v = ALIAS[v][0]; } if (v !== view) boot = true; view = v; saveUI(); scrollTo({ top: 0 }); render(); }
+// Chemin parcouru dans l'appli, Aujourd'hui en premier : [écran, dossier, recherche en cours, défilement]. Copié dans l'historique { nav }.
+let trail = [['today', '', false]];
+const sameStep = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const step = () => view === 'notes' ? [view, ndir, !!nq.trim()] : [view, '', false];
+// À appeler après un changement d'écran ou de dossier : revient si on y est déjà passé, sinon avance d'un cran
+function track() {
+  const h = step(), over = history.state?.ov ? 1 : 0, i = trail.findLastIndex(t => sameStep(t, h));
+  if (i >= 0) { const n = trail.length - 1 - i + over; trail.length = i + 1; if (n) { skip.push(noop); history.go(-n); } return; }
+  const tabs = !over && trail.length > 1 && !trail.at(-1)[1] && !trail.at(-1)[2] && h[0] !== trail.at(-1)[0]; // d'un onglet à l'autre : on n'empile pas
+  if (tabs) trail.pop();
+  trail.push(h); history[over || tabs ? 'replaceState' : 'pushState']({ nav: trail }, '');
+}
+function restore(nav) {
+  const t = !nav ? [['today', '', false]] : nav.length <= trail.length ? trail.slice(0, nav.length) : nav, l = t.at(-1);
+  if (t.length === trail.length && sameStep(l, trail.at(-1))) return;
+  const y = trail[t.length - 1]?.[3] || 0;
+  trail = t.map(x => [...x]); if (l[0] !== view) boot = true; view = l[0]; if (view === 'notes') { ndir = l[1]; if (!l[2]) nq = ''; }
+  saveUI(); render(); scrollTo({ top: y });
+}
+const markScroll = () => { trail.at(-1)[3] = scrollY; };
+function go(v) { if (ALIAS[v]) { todoMode = ALIAS[v][1]; v = ALIAS[v][0]; } markScroll(); if (v !== view) boot = true; else if (v === 'notes') { ndir = ''; nq = ''; } view = v; saveUI(); track(); scrollTo({ top: 0 }); render(); }
 // Les lignes de l'écran arrivent en cascade, une à une
 let boot = true, splashing = false, lastHTML = '', typingDone = false;
 function bootFX(root) {
@@ -1309,7 +1365,7 @@ function bento(keep) {
     ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + `<div class="bento">${here.map(x => noteTile(x, def)).join('')}</div>` : ''}`;
 }
 function bindBento() {
-  $$('[data-ndir]').forEach(b => b.onclick = () => { ndir = b.dataset.ndir; scrollTo({ top: 0 }); render(); });
+  $$('[data-ndir]').forEach(b => b.onclick = () => { markScroll(); ndir = b.dataset.ndir; track(); scrollTo({ top: 0 }); render(); });
   const vu = $('[data-vue]'); if (vu) vu.onclick = () => { // tout le dossier d'un coup : les formats choisis note par note sont oubliés
     const X = hereOf(ndir), P = new Set(X.map(x => x.path)); (UI.fmtDir ||= {})[ndir || '/'] = fmtNext(fmtDir(ndir, X));
     UI.fmt = Object.fromEntries(Object.entries(UI.fmt || {}).filter(([p]) => !P.has(p))); saveUI(); render();
@@ -1330,7 +1386,7 @@ function moveDir(k, dest, name) {
   Object.keys(notes).filter(p => p.startsWith(A)).forEach(p => moveNote(p, B + p.slice(A.length)));
   UI.bento = remapObj(UI.bento, k, to); UI.fmtDir = remapObj(UI.fmtDir, k, to);
   UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([p, l]) => [p, l.map(v => remap(v, k, to))]));
-  UI.dirs = (UI.dirs || []).map(d => remap(d, k, to)); ndir = remap(ndir, k, to);
+  UI.dirs = (UI.dirs || []).map(d => remap(d, k, to)); ndir = remap(ndir, k, to); trail.forEach(t => { t[1] = remap(t[1], k, to); }); // le chemin de retour suit le dossier
   saveUI(); return to;
 }
 function moveNoteToDir(path, k) {
@@ -1347,7 +1403,7 @@ function dirPick(title, skip, onPick, newBtn = true) {
   const pan = layer(title, `<div class="list"><button class="row" data-p="-1"><span class="m"><span class="t">Tout en haut (Notes)</span></span></button>${D.map((d, i) => `<button class="row" data-p="${i}" style="padding-left:${d.split(SEP).length * 16 - 14}px"><span class="m"><span class="t">${esc(nom(d))}</span></span></button>`).join('')}</div>${newBtn ? '<div class="btns"><button class="btn line" id="pNew">＋ Nouveau dossier…</button></div>' : ''}`);
   pan.addEventListener('click', e => {
     const b = e.target.closest('[data-p]'); if (b) return closeLayer(() => onPick(+b.dataset.p < 0 ? '' : D[+b.dataset.p]));
-    if (e.target.closest('#pNew')) closeLayer(() => newDirSheet(ndir, onPick));
+    if (e.target.closest('#pNew')) newDirSheet(ndir, onPick);
   });
 }
 function newDirSheet(def = '', then) {
@@ -1363,7 +1419,7 @@ function newDirSheet(def = '', then) {
     const k = cle($('#dP', pan).value, n);
     if (dirKeys().some(s => dans(s, k))) return toast(`« ${n} » existe déjà`);
     (UI.dirs ||= []).push(k); (UI.bento ||= {})[k] = { s: gs(), c: +gc() }; saveUI();
-    closeLayer(() => { toast(`Dossier « ${n} » créé`); if (then) return then(k); ndir = parent(k); render(); });
+    closeLayer(() => { toast(`Dossier « ${n} » créé`); if (then) return then(k); ndir = parent(k); if (view === 'notes') { trail.at(-1)[1] = ndir; history.replaceState({ nav: trail }, ''); } render(); });
   };
   setTimeout(() => $('#dN', pan)?.focus(), 60);
 }
@@ -1379,7 +1435,7 @@ function folderSheet(k) {
     const n = nettoyer($('#fN', pan).value) || nom(k), kk = n === nom(k) ? k : moveDir(k, parent(k), n); if (kk === null) return;
     (UI.bento ||= {})[kk] = { s: gs(), c: +gc() }; saveUI(); closeLayer(render);
   };
-  $('#fMv', pan).onclick = () => closeLayer(() => dirPick(`Déplacer « ${nom(k)} » vers…`, k, d => { if (d !== parent(k) && moveDir(k, d, nom(k)) !== null) toast('Dossier déplacé'); render(); }));
+  $('#fMv', pan).onclick = () => dirPick(`Déplacer « ${nom(k)} » vers…`, k, d => { if (d !== parent(k) && moveDir(k, d, nom(k)) !== null) toast('Dossier déplacé'); render(); });
   const del = $('#fDel', pan); if (del) del.onclick = () => { UI.dirs = (UI.dirs || []).filter(d => d !== k); delete UI.bento?.[k]; saveUI(); closeLayer(render); };
 }
 /* Glisser-déposer : appui long (ou glisser à la souris) sur une note → dépôt sur un dossier ; en mode Organiser, sur une tuile → nouvelle place */
@@ -1445,7 +1501,7 @@ function bindView() {
   $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); });
   $$('details.perso').forEach(d => d.ontoggle = () => { UI.perso = d.open; saveUI(); if (!d.isConnected) render(); }); // écran redessiné entre-temps : on le redessine avec le bon état
-  const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
+  const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; track(); render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
   const qT = $('#qT'); if (qT) {
     const add = () => {
       const t = qT.value.trim(); if (!t) return;
@@ -1472,7 +1528,7 @@ function openNet() {
       <div class="net-btns"><button class="btn sm" data-cap>${ico('plus', 16)} Capturer</button><button class="btn sm line" data-netr>Rejouer</button><button class="btn sm line" data-netf>Recentrer</button></div></div>
     <div class="net-card" hidden></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
-  history.pushState({ net: 1 }, '');
+  history[history.state?.ov ? 'replaceState' : 'pushState']({ net: 1 }, '');
   const cv = $('canvas', el), ctx = cv.getContext('2d'), card = $('.net-card', el), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ANCH = { Perso: [-1, .55], Salarié: [1, .55], PhantStudio: [0, -1], '': [0, .15] };
   const DAY = 864e5;
@@ -1645,7 +1701,6 @@ function openNet() {
   requestAnimationFrame(frame);
   net = { refresh, close };
 }
-addEventListener('popstate', () => { if (net && !history.state?.net && (!ov || ov.hidden)) net.close(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && net && (!ov || ov.hidden)) history.state?.net ? history.back() : net.close(); });
 
 /* ---------- Clics communs ---------- */
@@ -1669,7 +1724,7 @@ document.addEventListener('click', e => {
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
   const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) { ping(tk); toast(phrase('victoire', String(Date.now()))); } render(); } return; }
   const sp = e.target.closest('[data-sph]'); if (sp) { sphere = sp.dataset.sph; saveUI(); return render(); }
-  const inOv = !!e.target.closest('.ov'), nav = f => inOv ? closeLayer(f) : f();
+  const inOv = !!e.target.closest('.ov'), nav = f => inOv ? leaveLayers(f) : f();
   const vw = e.target.closest('[data-view]'); if (vw) return nav(() => go(vw.dataset.view));
   if (e.target.closest('[data-cap]')) return capture();
   const ac = e.target.closest('[data-act]'); if (ac) { const f = ACTS[ac.dataset.act]; if (f) { e.preventDefault(); return f(); } }
@@ -1918,7 +1973,7 @@ function openNote(path) {
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
-    <p class="path">${esc(path)}</p>`, { page: true, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
+    <p class="path">${esc(path)}</p>`, { page: true, re: { path }, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
   const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
@@ -1998,7 +2053,7 @@ function openThread(path, line, raw) {
     <div class="composer"><div class="capw"><textarea class="big" id="thT" rows="3" placeholder="Écris dans le fil…" style="min-height:90px;font-size:17px"></textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
       <div class="thumbs" id="thI"></div><div class="chips" style="margin-top:6px"><button type="button" class="chip" id="thP">${ico('camera', 16)} Photo / fichier</button></div>
       <label class="askchk"><input type="checkbox" id="thA"> ◆ Demander à l’assistant <small>réponse ou questionnaire dans le fil</small></label>
-      <div class="btns">${cfg.aiKey ? '<button class="btn line askbtn" id="thAI">◆ Réponse de Runa</button>' : ''}<button class="btn" id="thOk">Envoyer</button></div></div>`, { page: true });
+      <div class="btns">${cfg.aiKey ? '<button class="btn line askbtn" id="thAI">◆ Réponse de Runa</button>' : ''}<button class="btn" id="thOk">Envoyer</button></div></div>`, { page: true, re: { path, line: i, raw: L0[i], txt: text } });
   hydrate($('#thM', pan));
   if (tp) bindQz($('#thM', pan), tp, () => openThread(path, i, notes[path].text.split('\n')[i]));
   $('#thCk', pan).onclick = e => { const L = notes[path].text.split('\n'); if (toggleLine(path, i, L[i])) ping(e.currentTarget); render(); openThread(path, i, notes[path].text.split('\n')[i]); };
@@ -2032,6 +2087,7 @@ function openThread(path, line, raw) {
       catch (e) { toast('✗ ' + e.message); }
     } else { vibrate(); toast(ask ? 'Envoyé à l’assistant ◆' : 'Ajouté au fil'); }
     render();
+    $('#thT', pan).value = ''; // envoyé : plus un brouillon
     const L2 = notes[path].text.split('\n'), j = L2.findIndex(l => l.includes(text) && TASK.test(l));
     openThread(path, j < 0 ? i : j, L2[j < 0 ? i : j]);
     requestAnimationFrame(() => { const pb = $('.ov .pb'); if (pb) pb.scrollTop = pb.scrollHeight; });
@@ -2231,7 +2287,7 @@ function editNote(path, preset = {}) {
     ta.value = v.slice(0, s) + '\n' + next + v.slice(s); ta.selectionStart = ta.selectionEnd = s + 1 + next.length;
   });
   ta.onkeydown = e => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#eOk', pan).click(); } };
-  $('#eOk', pan).onclick = () => { const p = commit(); render(); closeLayer(() => { render(); if (p) openNote(p); }); };
+  $('#eOk', pan).onclick = () => { const p = commit(); render(); openNote(p); };
   if (isNew) setTimeout(() => tIn.focus(), 120);
 }
 
@@ -2262,7 +2318,7 @@ function review() {
     <div class="btns"><button class="btn line" id="r5">＋ Capturer</button><button class="btn" id="rOk">Revue faite</button></div>`);
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
   on('#r1', () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); });
-  on('#r2', () => closeLayer(() => go('taches')));
+  on('#r2', () => leaveLayers(() => go('taches')));
   on('#r3', () => openNote(stuck[0].path));
   on('#r4', () => { if (!confirm(`Archiver ${plural(fin.length, 'projet')} ?`)) return; fin.forEach(p => { setFm(p.path, { statut: 'terminé', fini: p.fm.fini || today() }); moveNote(p.path, uniquePath(dirOf('archive'), p.title)); }); toast('Archivés'); render(); review(); });
   on('#r5', () => capture());
@@ -2274,7 +2330,7 @@ function review() {
 const GOTO = [
   ['Journal du jour', 'journal', () => journal()],
   ['Capturer', 'inbox', () => capture()],
-  ['Vue réseau', 'net', () => closeLayer(() => openNet())],
+  ['Vue réseau', 'net', () => leaveLayers(() => openNet())],
   ['Nouveau projet', 'proj', () => newProject()],
   ['Revue de la semaine', 'review', () => review()],
 ];
@@ -2515,7 +2571,7 @@ async function openLogin(blob) {
       Object.assign(cfg, { owner: d.o, repo: d.r, branch: d.b || 'main', root: d.d || '', token: d.k, ...(d.c ? { calKey: d.c } : {}), acces: blob }); saveCfg(); freshLogin = true;
       if (changed) { notes = {}; Object.assign(meta, { head: null, tree: null, treeSha: null, last: 0, deleted: {}, seeded: false }); persist(); }
       const g = read('gardees'); if (g) { Object.assign(notes, g); localStorage.removeItem(P + 'gardees'); persist(); }
-      if (location.hash) history.replaceState(null, '', location.pathname); vibrate(); toast('Connecté ✓');
+      if (location.hash) history.replaceState(history.state, '', location.pathname); vibrate(); toast('Connecté ✓');
       closeLayer(() => { render(); sync(); });
     } catch { m.textContent = '✗ Identifiant ou mot de passe incorrect'; btn.disabled = false; }
   };
@@ -2670,26 +2726,30 @@ function splash() {
 shell();
 const loginBlob = (/^#connexion=([\w-]+)$/.exec(location.hash) || [])[1];
 const coldSplash = !loginBlob && !['share', 'capture', 'act', 'text', 'url', 'title'].some(k => new URLSearchParams(location.search).has(k)) && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('sc.splash');
+// Page rechargée calque ouvert : on revient d'abord à l'écran dessous
+if (history.state?.ov || history.state?.net) { skip.push(function f() { if (history.state?.net) { skip.push(f); return history.back(); } trail = []; restore(history.state?.nav); }); history.go(-(history.state.ov || 1)); }
+else if (history.state?.nav) { trail = history.state.nav; [view, ndir] = trail.at(-1); }
+else { history.replaceState({ nav: trail }, ''); track(); }
 if (coldSplash) { try { sessionStorage.setItem('sc.splash', '1'); } catch { } splash(); }
 render();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => { });
 // Partage depuis une autre appli (Android : « Partager → Cerveau ») ou raccourci « Capturer »
 const sp = new URLSearchParams(location.search);
 if (sp.has('traiter')) { // bouton « Traiter » de la notification
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   let n = 0; const tryLaunch = () => ghReady() ? lancerClaude() : ++n < 20 && setTimeout(tryLaunch, 1500); setTimeout(tryLaunch, 1500);
 }
 if (sp.has('share')) {
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   idbGet('share', 'last').then(d => { idbDel('share', 'last'); if (!d) return; const text = [d.title && !(d.text || '').includes(d.title) ? d.title : '', d.text, d.url && !(d.text || '').includes(d.url) ? d.url : ''].filter(Boolean).join('\n'); capture({ text, files: d.files || [] }); });
 } else if (['capture', 'text', 'url', 'title'].some(k => sp.has(k))) {
   const url = sp.get('url') || '', txt = sp.get('text') || '', ttl = sp.get('title') || '';
   const text = [ttl && !txt.includes(ttl) ? ttl : '', txt, url && !txt.includes(url) ? url : ''].filter(Boolean).join('\n');
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   capture({ text });
 }
 if (sp.has('act')) { // raccourcis d'appui long (manifest) : ?act=maintenant|chat|recap
-  const a = sp.get('act'); history.replaceState(null, '', location.pathname);
+  const a = sp.get('act'); history.replaceState(history.state, '', location.pathname);
   if (['maintenant', 'chat', 'recap'].includes(a)) setTimeout(ACTS[a], 400);
 }
 if (loginBlob) openLogin(loginBlob);
