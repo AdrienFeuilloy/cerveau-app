@@ -1,7 +1,7 @@
 // Dossiers de l'écran Notes : calculs purs (sans écran ni réseau), testés dans tests/dossiers.test.mjs.
 // Un dossier = une clé « Parent / Enfant » (comme `sub` d'une note). La racine est ''.
 export const SEP = ' / ';
-export const TAILLES = { s: [1, 1, 'Petite'], w: [2, 1, 'Large'], t: [1, 2, 'Haute'], b: [2, 2, 'Grande'] };
+export const TAILLES = { l: [2, .5, 'Ligne'], s: [1, 1, 'Petite'], w: [2, 1, 'Large'], t: [1, 2, 'Haute'], b: [2, 2, 'Grande'] };
 export const COULEURS = ['--phant', '--salarie', '--perso', '--ember', '--acc', '--mut'];
 
 export const cle = (...p) => p.filter(Boolean).join(SEP);

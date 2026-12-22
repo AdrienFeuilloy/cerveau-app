@@ -187,6 +187,7 @@ function moveNote(from, to) {
   if (from === to || !notes[from]) return from;
   const text = notes[from].text;
   deleteNote(from); createNote(to, text);
+  if (UI.fmt?.[from]) { UI.fmt = remapObj(UI.fmt, from, to); saveUI(); }
   if (titleOf(from) !== titleOf(to)) relink(titleOf(from), titleOf(to));
   return to;
 }
@@ -1115,7 +1116,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.45.0</p>
+      <p class="foot">Cerveau · v2.46.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1278,32 +1279,43 @@ const kidsIn = (dir, cles = dirKeys()) => trier(enfants(cles, dir), UI.ord?.[dir
 // Galerie (dossier Inspiration ou dossier surtout fait d'images) : vignettes plutôt qu'une liste de titres
 const firstImg = x => { const re = /!\[\[([^\]|]+?)(?:\|[^\]]*)?\]\]/g; let m; while ((m = re.exec(x.body))) if (isImgName(m[1].trim())) return m[1].trim(); return ''; };
 const isGallery = (dir, X) => X.length > 0 && (/inspiration/i.test(nom(dir || '')) || X.filter(firstImg).length * 2 > X.length);
-const noteTile = x => { const im = firstImg(x), host = (/https?:\/\/([^\s/)]+)/.exec(x.body) || [])[1];
-  return `<button class="gt" data-open="${esc(x.path)}" data-dn="${esc(x.path)}">${im ? `<img class="att" data-att="${esc(im)}" alt="">` : `<span class="gx">${esc(host ? host.replace(/^www\./, '') : excerpt(x))}</span>`}<b>${esc(x.title)}</b></button>`; };
-const VUES = [['liste', '☰ Liste'], ['demi', '▦ Demi'], ['large', '▭ Image']];
-const vueOf = (dir, X) => (UI.vue || {})[dir || '/'] || (isGallery(dir, X) ? 'demi' : 'liste');
+// Format de chaque note ou dossier : ligne → demi-largeur → grande image. Le bandeau coloré passe au suivant.
+// UI.fmt = { chemin de note: format }, UI.fmtDir = { dossier: format par défaut de ses notes } ; dossiers : UI.bento[k].s
+const FMT = [['l', '☰', 'Ligne'], ['s', '▦', 'Demi'], ['b', '▣', 'Image']];
+const fmtNext = f => FMT[(FMT.findIndex(v => v[0] === f) + 1) % 3][0], fmtOf = f => FMT.find(v => v[0] === f) || FMT[1];
 const hereOf = dir => notesOf(buildIndex()).keep.filter(x => (x.sub || '') === dir);
-function cycleVue(dir) { const c = vueOf(dir, hereOf(dir)); (UI.vue ||= {})[dir || '/'] = VUES[(VUES.findIndex(v => v[0] === c) + 1) % 3][0]; saveUI(); render(); }
-const notesList = (dir, X) => { const v = vueOf(dir, X); return v === 'liste' ? `<div class="list">${X.map(noteRow).join('')}</div>` : `<div class="gal${v === 'large' ? ' l' : ''}">${X.map(noteTile).join('')}</div>`; };
+const fmtDir = (dir, X) => UI.fmtDir?.[dir || '/'] || (isGallery(dir, X) ? 's' : 'l');
+const sizeOf = (k, n) => lay(k).s || (n >= 12 ? 'w' : 's');
+const band = (attr, f, name) => `<button class="tv" ${attr} aria-label="${esc(name)} : affichage ${fmtOf(f)[2]}, toucher pour changer">${fmtOf(f)[1]}</button>`;
+const timg = n => `<img class="att" data-att="${esc(n)}" alt="">`;
+const noteTile = (x, def) => {
+  const f = UI.fmt?.[x.path] || def, im = f === 'l' ? '' : firstImg(x), host = (/https?:\/\/(?:www\.)?([^\s/)]+)/.exec(x.body) || [])[1], ex = excerpt(x);
+  const sub = (!ex || /^https?:|^!\[/.test(ex)) && host ? '🔗 ' + host : ex;
+  return `<div class="tile nt z${f}${im ? ' im' : ''}" style="--c:${sc(x.dom)}" data-dn="${esc(x.path)}">${band(`data-nfmt="${esc(x.path)}" data-f="${f}"`, f, x.title)}<button class="tl" data-open="${esc(x.path)}">${im ? timg(im) : ''}<b>${x.ask ? '◆ ' : ''}${esc(x.title)}</b>${im ? '' : `<span class="tp">${esc(sub)}</span>`}</button></div>`;
+};
 function bento(keep) {
-  const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles);
+  const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles), def = fmtDir(ndir, here);
   const tile = k => {
-    const under = keep.filter(x => x.sub && dans(x.sub, k)).length, subs = enfants(cles, k), L = lay(k);
-    const size = L.s || (under >= 12 ? 'w' : 's'), col = COULEURS[L.c] ?? couleurDe(k);
+    const U = keep.filter(x => x.sub && dans(x.sub, k)), under = U.length, subs = enfants(cles, k);
+    const size = sizeOf(k, under), col = COULEURS[lay(k).c] ?? couleurDe(k), ims = size === 'b' ? U.map(firstImg).filter(Boolean).slice(0, 4) : [];
     const pv = (subs.length ? subs.map(nom) : keep.filter(x => x.sub === k).map(x => x.title)).slice(0, size === 's' ? 2 : 5).join(' · ');
-    return `<div class="tile z${size}" style="--c:var(${col})" data-tdir="${esc(k)}"${nedit ? ` data-dt="${esc(k)}"` : ''}><button class="tv" data-vuek="${esc(k)}" aria-label="Changer l’affichage du dossier ${esc(nom(k))}">${VUES.find(v => v[0] === vueOf(k, keep.filter(x => x.sub === k)))[1]}</button><button class="tl" data-ndir="${esc(k)}"><b>${esc(nom(k))}</b><span class="tn">${under}</span><span class="tp">${esc(pv) || 'Vide'}</span>${subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${nedit ? `<button class="tx" data-fmenu="${esc(k)}" aria-label="Réglages du dossier ${esc(nom(k))}">⋯</button>` : ''}</div>`;
+    return `<div class="tile z${size}" style="--c:var(${col})" data-tdir="${esc(k)}"${nedit ? ` data-dt="${esc(k)}"` : ''}>${band(`data-dfmt="${esc(k)}"`, size, nom(k))}<button class="tl" data-ndir="${esc(k)}"><b>${esc(nom(k))}</b><span class="tn">${under}</span>${ims.length ? `<span class="tims n${ims.length}">${ims.map(timg).join('')}</span>` : `<span class="tp">${esc(pv) || 'Vide'}</span>`}${subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${nedit ? `<button class="tx" data-fmenu="${esc(k)}" aria-label="Réglages du dossier ${esc(nom(k))}">⋯</button>` : ''}</div>`;
   };
   const parts = ndir ? ndir.split(SEP) : [];
   const crumb = ndir ? `<nav class="crumb">${[['', 'Notes'], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
-  return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button>${here.length ? `<button class="chip" data-vue>${VUES.find(v => v[0] === vueOf(ndir, here))[1]}</button>` : ''}<button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
-    <p class="hint notes-hint">${nedit ? 'Maintiens une tuile pour la glisser à sa place. ⋯ : taille, couleur, nom, déplacer.' : 'Maintiens une note et glisse-la sur un dossier pour la ranger.'}</p>
+  return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button>${here.length ? `<button class="chip" data-vue>${fmtOf(def)[1]} Tout en ${fmtOf(def)[2].toLowerCase()}</button>` : ''}<button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
+    <p class="hint notes-hint">${nedit ? 'Maintiens une tuile pour la glisser à sa place. ⋯ : taille, couleur, nom, déplacer.' : 'Bandeau coloré : change le format (ligne, demi, image). Maintiens une note pour la glisser dans un dossier.'}</p>
     ${kids.length ? `<div class="bento${nedit ? ' ed' : ''}">${kids.map(tile).join('')}</div>` : ndir && !here.length ? '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>' : ''}
-    ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + notesList(ndir, here) : ''}`;
+    ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + `<div class="bento">${here.map(x => noteTile(x, def)).join('')}</div>` : ''}`;
 }
 function bindBento() {
   $$('[data-ndir]').forEach(b => b.onclick = () => { ndir = b.dataset.ndir; scrollTo({ top: 0 }); render(); });
-  const vu = $('[data-vue]'); if (vu) vu.onclick = () => cycleVue(ndir);
-  $$('[data-vuek]').forEach(b => b.onclick = e => { e.stopPropagation(); cycleVue(b.dataset.vuek); });
+  const vu = $('[data-vue]'); if (vu) vu.onclick = () => { // tout le dossier d'un coup : les formats choisis note par note sont oubliés
+    const X = hereOf(ndir), P = new Set(X.map(x => x.path)); (UI.fmtDir ||= {})[ndir || '/'] = fmtNext(fmtDir(ndir, X));
+    UI.fmt = Object.fromEntries(Object.entries(UI.fmt || {}).filter(([p]) => !P.has(p))); saveUI(); render();
+  };
+  $$('[data-nfmt]').forEach(b => b.onclick = () => { (UI.fmt ||= {})[b.dataset.nfmt] = fmtNext(b.dataset.f); saveUI(); render(); });
+  $$('[data-dfmt]').forEach(b => b.onclick = () => { const k = b.dataset.dfmt, n = notesOf(buildIndex()).keep.filter(x => x.sub && dans(x.sub, k)).length; (UI.bento ||= {})[k] = { ...lay(k), s: fmtNext(sizeOf(k, n)) }; saveUI(); render(); });
   const e = $('[data-nedit]'); if (e) e.onclick = () => { nedit = !nedit; render(); };
   const n = $('[data-nnew]'); if (n) n.onclick = () => newDirSheet(ndir);
   $$('[data-fmenu]').forEach(b => b.onclick = () => folderSheet(b.dataset.fmenu));
@@ -1316,7 +1328,7 @@ function moveDir(k, dest, name) {
   if (dirKeys().some(s => dans(s, to))) { toast(`« ${name} » existe déjà à cet endroit`); return null; }
   const A = groupDir(k) + '/', B = groupDir(to) + '/';
   Object.keys(notes).filter(p => p.startsWith(A)).forEach(p => moveNote(p, B + p.slice(A.length)));
-  UI.bento = remapObj(UI.bento, k, to);
+  UI.bento = remapObj(UI.bento, k, to); UI.fmtDir = remapObj(UI.fmtDir, k, to);
   UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([p, l]) => [p, l.map(v => remap(v, k, to))]));
   UI.dirs = (UI.dirs || []).map(d => remap(d, k, to)); ndir = remap(ndir, k, to);
   saveUI(); return to;
@@ -1880,7 +1892,7 @@ const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de
 function qaHTML(x) {
   if (['fil', 'archive'].includes(x.kind)) return '';
   const hs = [...new Set(x.body.split('\n').map(l => /^#{2,3}\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean))];
-  return `<form class="qadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
+  return `<form class="nadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
 }
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
