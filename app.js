@@ -1115,7 +1115,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.43.1</p>
+      <p class="foot">Cerveau · v2.44.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1275,6 +1275,12 @@ const lay = k => (UI.bento ||= {})[k] || {};
 const dirKeys = () => [...notesOf(buildIndex()).keep.filter(x => x.sub).map(x => x.sub), ...(UI.dirs || [])];
 const allDirs = () => { const S = new Set(); dirKeys().forEach(k => k.split(SEP).forEach((_, i, a) => S.add(a.slice(0, i + 1).join(SEP)))); return [...S].sort((a, b) => a.localeCompare(b, 'fr')); };
 const kidsIn = (dir, cles = dirKeys()) => trier(enfants(cles, dir), UI.ord?.[dir || '/']);
+// Galerie (dossier Inspiration ou dossier surtout fait d'images) : vignettes plutôt qu'une liste de titres
+const firstImg = x => { const re = /!\[\[([^\]|]+?)(?:\|[^\]]*)?\]\]/g; let m; while ((m = re.exec(x.body))) if (isImgName(m[1].trim())) return m[1].trim(); return ''; };
+const isGallery = (dir, X) => X.length > 0 && (/inspiration/i.test(nom(dir || '')) || X.filter(firstImg).length * 2 > X.length);
+const noteTile = x => { const im = firstImg(x), host = (/https?:\/\/([^\s/)]+)/.exec(x.body) || [])[1];
+  return `<button class="gt" data-open="${esc(x.path)}" data-dn="${esc(x.path)}">${im ? `<img class="att" data-att="${esc(im)}" alt="">` : `<span class="gx">${esc(host ? host.replace(/^www\./, '') : excerpt(x))}</span>`}<b>${esc(x.title)}</b></button>`; };
+const notesList = (dir, X) => isGallery(dir, X) ? `<div class="gal">${X.map(noteTile).join('')}</div>` : `<div class="list">${X.map(noteRow).join('')}</div>`;
 function bento(keep) {
   const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles);
   const tile = k => {
@@ -1288,7 +1294,7 @@ function bento(keep) {
   return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button><button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
     <p class="hint notes-hint">${nedit ? 'Maintiens une tuile pour la glisser à sa place. ⋯ : taille, couleur, nom, déplacer.' : 'Maintiens une note et glisse-la sur un dossier pour la ranger.'}</p>
     ${kids.length ? `<div class="bento${nedit ? ' ed' : ''}">${kids.map(tile).join('')}</div>` : ndir && !here.length ? '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>' : ''}
-    ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + `<div class="list">${here.map(noteRow).join('')}</div>` : ''}`;
+    ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + notesList(ndir, here) : ''}`;
 }
 function bindBento() {
   $$('[data-ndir]').forEach(b => b.onclick = () => { ndir = b.dataset.ndir; scrollTo({ top: 0 }); render(); });
