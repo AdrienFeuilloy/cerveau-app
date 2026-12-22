@@ -15,7 +15,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const P = 'sc.'; // préfixe du stockage local (même domaine que les autres applis GitHub Pages)
 const read = (k, d = null) => { try { const v = localStorage.getItem(P + k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { console.warn('stockage', e); } };
+const write = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { console.warn('stockage', e); if (k === 'notes') setTimeout(() => toast('Téléphone plein : garde l’appli ouverte jusqu’à la synchro')); } };
 const now = () => Date.now();
 const todayISO = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const today = () => todayISO();
@@ -1125,7 +1125,7 @@ const groupesRessources = () => { const have = [...new Set(buildIndex().idx.filt
 const groupChips = id => `<div class="chips" id="${id}">${['', ...groupesRessources()].map(g => `<button type="button" class="chip ${g ? '' : 'on'}" data-v="${esc(g)}">${esc(g || 'Sans groupe')}</button>`).join('')}</div>`;
 const groupDir = g => dirOf('ressource') + (g ? '/' + g.split(' / ').join('/') : '');
 const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' › ');
-const noteRow = x => `<button class="row" data-open="${esc(x.path)}" data-dn="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc([locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
+const noteRow = (x, _i, sub) => `<button class="row" data-open="${esc(x.path)}" data-dn="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(sub || [locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
 function shell() {
   document.body.innerHTML = `<div class="app">
@@ -1152,7 +1152,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.48.0</p>
+      <p class="foot">Cerveau · v2.49.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1313,7 +1313,7 @@ function notesOf(I) {
 function vNotes(I) {
   const { keep, T, J, A } = notesOf(I);
   let h = domsHTML() + rsay(parle('notes', keep.length, today())) + hudm(`Carnet : <b>${z3(keep.length)}</b> notes à garder`, meta.last ? `Màj ${new Date(meta.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Local') + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
-  if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map(noteRow).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
+  if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map((x, i) => noteRow(x, i, extrait(x, nq))).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
   const subs = enfants(dirKeys(), '');
   h += bento(keep);
   const free = GROUPES.filter(([g]) => !subs.some(s => norm(s) === norm(g)) && !(g === 'Astuces' && T.length));
@@ -1487,6 +1487,13 @@ let dragEnd = 0;
   document.addEventListener('click', e => { if (Date.now() - dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 
+// Passage de la note où se trouve la recherche, pour comprendre pourquoi elle sort ('' si le mot est dans le titre)
+function extrait(x, q) {
+  const W = norm(q).split(/\s+/).filter(Boolean); if (W.every(w => norm(x.title).includes(w))) return '';
+  const l = x.body.split('\n').find(l => W.some(w => norm(plain(l)).includes(w))); if (!l) return '';
+  const t = plain(l.replace(TASK, '$3').replace(/^\s*(?:[-*+>]|#+)\s+/, '')), i = Math.min(...W.map(w => norm(t).indexOf(w)).filter(n => n >= 0));
+  return (i > 20 ? '…' + t.slice(i - 14) : t).slice(0, 120) + ' · ' + locOf(x);
+}
 function hits(q) {
   const W = norm(q).split(/\s+/).filter(Boolean); if (!W.length) return [];
   return buildIndex().idx.map(x => {
@@ -1974,10 +1981,10 @@ function openNote(path) {
     <div class="ntitle">${esc(x.title)}</div>
     <div class="nmeta">${metaBits}</div>
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
-    <div class="doc scan" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
+    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
-    <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
+    <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
@@ -1987,8 +1994,8 @@ function openNote(path) {
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
   $('#nMd', pan).addEventListener('click', e => {
-    const tx = e.target.closest('[data-thr]'); if (tx && !e.target.closest('a')) { const i = +tx.dataset.thr; return openThread(path, i, notes[path].text.split('\n')[i]); }
-    const b = e.target.closest('[data-tl]'); if (!b) return;
+    const tx = e.target.closest('[data-thr]'), li = info(path).fm.type === 'liste'; if (tx && !li && !e.target.closest('a')) { const i = +tx.dataset.thr; return openThread(path, i, notes[path].text.split('\n')[i]); }
+    const b = li && !e.target.closest('a') ? e.target.closest('.task')?.querySelector('[data-tl]') : e.target.closest('[data-tl]'); if (!b) return; // liste : toucher le nom coche
     const i = +b.dataset.tl;
     if (toggleLine(path, i, notes[path].text.split('\n')[i])) ping(b);
     const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
@@ -2002,7 +2009,9 @@ function openNote(path) {
     qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
   }
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
-  on('#nRaz', () => { const old = notes[path].text; saveNote(path, old.replace(/^([ \t]*[-*+] )\[[xX]\](.*?)(?:[ \t]*✅[ \t]*\d{4}-\d{2}-\d{2})?[ \t]*$/gmu, '$1[ ]$2')); render(); openNote(path); undoToast('Liste remise à neuf', () => { saveNote(path, old); render(); if (same(cur, { path })) openNote(path); }); });
+  const refaire = (t, msg) => { const old = notes[path].text; saveNote(path, t); render(); openNote(path); undoToast(msg, () => { saveNote(path, old); render(); if (same(cur, { path })) openNote(path); }); };
+  on('#nRaz', () => refaire(notes[path].text.replace(/^([ \t]*[-*+] )\[[xX]\](.*?)(?:[ \t]*✅[ \t]*\d{4}-\d{2}-\d{2})?[ \t]*$/gmu, '$1[ ]$2'), 'Liste remise à neuf'));
+  on('#nOte', () => refaire(notes[path].text.split('\n').filter(l => !/^\s*[-*+] \[[xX]\]/.test(l)).join('\n'), 'Articles cochés retirés'));
   on('#nEd', () => editNote(path));
   on('#nCl', () => classify(path, false));
   on('#nMv', () => moveSheet(path));

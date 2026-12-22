@@ -5,7 +5,7 @@
 :root{
   --paper:#f1eee6; --sheet:#faf8f2; --ink:#1b2420; --ink2:#3d4a43; --mut:#5d6963; --line:#d8d4c6; --line2:#e6e2d6;
   --acc:#1c7a57; --acc-soft:rgba(28,122,87,.1); --mark:#f6d58a; --bad:#b8392b; --ok:#2f7d57;
-  --ember:#c9591f; --ember-soft:rgba(201,89,31,.1);
+  --ember:#be5119; --ember-soft:rgba(201,89,31,.1);
   --perso:#4f8a62; --salarie:#3f67a8; --phant:#c25b33;
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","Noto Serif",Georgia,serif;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -754,3 +754,5 @@ body[data-ecran="today"] .list.card .row:last-child{border-bottom:0}
 .capw{position:relative}.fld label.search{display:flex;font:inherit;letter-spacing:0;text-transform:none;margin:6px 0 10px}
 .tile:not(.zl) .tp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere;flex:none}.tile.zb .tp{-webkit-line-clamp:9}
 .zs .tf{display:none}
+.liste .thb{display:none}.liste .task{min-height:44px;align-items:center;cursor:pointer}.liste .task .tx{flex:1}
+html[data-theme="light"] .rchip.hot{color:color-mix(in srgb,var(--acc) 82%,#000)}.seg3 button{color:var(--ink2)}
