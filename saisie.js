@@ -1,0 +1,77 @@
+// Saisie rapide : comprend une ligne tapée ou dictée (« appeler Ludo demain 18h », « courses : lait, œufs »). Calculs purs, testés dans tests/saisie.test.mjs.
+export const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/gi, 'oe').toLowerCase().trim();
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+const MOMENTS = { matin: '09:00', midi: '12:00', 'apres-midi': '14:00', soir: '19:00' };
+const NB = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4 };
+const VERBES = new Set('acheter aller annuler appeler apporter arroser boucler changer chercher choisir commander commencer comparer completer confirmer contacter corriger creer deposer demander demonter dessiner donner ecrire emmener emporter envoyer essayer faire faxer fermer finir imprimer installer inscrire inviter jeter lancer laver lire mettre monter nettoyer noter organiser passer payer penser planifier poster prendre preparer prevenir prevoir programmer publier ranger racheter rappeler recuperer regler relancer relire remplacer remplir rendre renouveler renvoyer reparer repondre reserver retourner sauvegarder signer sortir supprimer telecharger telephoner terminer tester tondre trier trouver valider vendre verifier vider voir'.split(' '));
+const AV = '(?<![\\p{L}\\d/])', AP = '(?![\\p{L}\\d/])', PREP = "(?:(?:pour|avant|d['’]ici)\\s+)?";
+const J = JOURS.join('|'), M = 'janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre';
+const HEURE = '(\\d{1,2})\\s*(?:h|:(?=\\d{2}))\\s*(\\d{2})?(?![\\p{L}\\d])(?!\\s*(?:de|d[\'’]|par)(?!\\p{L}))';
+const re = s => new RegExp(AV + PREP + s + AP, 'iu');
+const p2 = n => String(n).padStart(2, '0');
+const plus = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function jourMois(j, m, a, auj) { // sans année : la prochaine fois que ce jour arrive ; date impossible = ''
+  let y = a ? (+a < 100 ? 2000 + +a : +a) : +auj.slice(0, 4), iso = `${y}-${p2(m)}-${p2(j)}`;
+  if (!a && iso < auj) iso = `${++y}-${p2(m)}-${p2(j)}`;
+  const d = new Date(iso + 'T12:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === iso ? iso : '';
+}
+const prochain = (j, auj) => plus(auj, (j - new Date(auj + 'T12:00:00Z').getUTCDay() + 7) % 7 || 7);
+const DATES = [
+  [re(`(?:le\\s+)?(?:(?:${J})\\s+)?(\\d{1,2})(?:er)?\\s+(${M})(?:\\s+(\\d{4}))?`), (m, a) => jourMois(m[1], MOIS.indexOf(norm(m[2])) + 1, m[3], a)],
+  [re('(?:le\\s+(\\d{1,2})/(\\d{1,2})|(\\d{1,2})/(\\d{2}))(?:/(\\d{4}|\\d{2}))?'), (m, a) => jourMois(m[1] || m[3], m[2] || m[4], m[5], a)],
+  [re('dans\\s+(\\d{1,3}|un|une|deux|trois|quatre)\\s+(jours?|semaines?)'), (m, a) => plus(a, (NB[norm(m[1])] || +m[1]) * (/^s/i.test(m[2]) ? 7 : 1))],
+  [re('apr[èe]s[- ]demain'), (m, a) => plus(a, 2)], [re('demain'), (m, a) => plus(a, 1)], [re("aujourd['’]hui"), (m, a) => a],
+  [re('ce(?:t(?:te)?)?\\s+(?=matin|midi|soir|apr[èe]s[- ]midi)').source, (m, a) => a],
+  [re('la\\s+semaine\\s+prochaine'), (m, a) => prochain(1, a)],
+  [new RegExp('(?<!(?:le|chaque)\\s+)' + AV + PREP + `(${J})(?:\\s+prochain)?` + AP, 'iu'), (m, a) => prochain(JOURS.indexOf(norm(m[1])), a)],
+].map(([r, f]) => [typeof r === 'string' ? new RegExp(r.slice(0, -AP.length), 'iu') : r, f]);
+
+// → { texte (sans la date), due, heure, tache }. Récit au passé ou long texte : laissé tel quel.
+export function comprendre(brut, auj, maintenant = '00:00') {
+  const t = String(brut).trim(), rien = { texte: t, due: '', heure: '', tache: false };
+  if (!t || t.includes('\n') || t.length > 160 || /https?:\/\//.test(t) || /(?<!\p{L})(?:j['’]ai|j['’]étais|c['’]était|on a|il a|elle a|hier)(?!\p{L})/iu.test(t)) return rien;
+  let texte = t, due = '', heure = '';
+  const prendre = (i, n) => { texte = texte.slice(0, i) + ' ' + texte.slice(i + n); };
+  const hh = (h, m) => +h < 24 && +(m || 0) < 60 ? `${p2(h)}:${m || '00'}` : '';
+  for (const [r, f] of DATES) {
+    const m = r.exec(texte); if (!m) continue;
+    const d = f(m, auj); if (!d) continue;
+    due = d; let n = m[0].length; const suite = texte.slice(m.index + n);
+    const mo = /^\s*(matin|midi|soir|apr[èe]s[- ]midi)(?!\p{L})/iu.exec(suite), h = new RegExp('^[\\s,]*(?:(?:à|a|vers)\\s+)?' + HEURE, 'iu').exec(suite.slice(mo ? mo[0].length : 0));
+    if (mo) { heure = MOMENTS[norm(mo[1]).replace(' ', '-')]; n += mo[0].length; }
+    if (h && hh(h[1], h[2])) { heure = hh(h[1], h[2]); n += h[0].length; }
+    prendre(m.index, n); break;
+  }
+  const h = new RegExp(AV + '(?:à|vers)\\s+' + HEURE, 'iu').exec(texte);
+  if (h && hh(h[1], h[2])) { heure = hh(h[1], h[2]); if (!due) due = heure > maintenant ? auj : plus(auj, 1); prendre(h.index, h[0].length); }
+  texte = texte.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '');
+  if (!/\p{L}/u.test(texte)) return rien;
+  texte = texte[0].toUpperCase() + texte.slice(1);
+  return { texte, due, heure, tache: !!due || VERBES.has(norm(t.split(/[\s,:]/)[0])) };
+}
+
+// « Courses : lait, œufs » → { titre, articles } si une liste porte ce nom
+export const articles = s => s.split(/\n|;|,(?!\d)/).map(x => x.replace(/^\s*[-*+]\s*(\[[ xX]\]\s*)?/, '').trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1));
+export function pourListe(texte, titres) {
+  const m = /^\s*([^:\n]{2,40}?)\s*(?::\s*|\n)([\s\S]+)$/.exec(texte); if (!m) return null;
+  const s = x => norm(x).replace(/s$/, ''), titre = titres.find(t => s(t) === s(m[1])), A = articles(m[2]);
+  return titre && A.length ? { titre, articles: A } : null;
+}
+
+// Rayon probable d'un article, parmi les titres que la liste contient déjà
+const RAYONS = {
+  bebe: 'couche lingette tetine tutut bavoir biberon petit pot liniment compote gourde',
+  viande: 'poulet boeuf porc jarret steak saucisse jambon lardon merguez dinde veau agneau poisson saumon viande knack',
+  alcool: 'whisky biere vin rhum vodka champagne gin pastis cidre',
+  vetements: 'culotte chaussette pantalon tshirt pull chaussure pyjama body manteau',
+  frais: 'lait oeuf beurre creme yaourt fromage salade tomate pomme banane carotte oignon citron fruit legume courgette avocat poireau champignon ail emmental mozzarella',
+  epicerie: 'pate riz farine sucre sel poivre huile cafe the chocolat pain cereale conserve sauce moutarde biscuit confiture miel chips eau jus sirop lentille epice',
+  maison: 'papier eponge lessive savon shampoing dentifrice poubelle pile ampoule liquide javel gel deodorant croquette litiere mouchoir',
+};
+export function rayon(article, titres) {
+  const mots = norm(article).split(/[^a-z0-9]+/).map(w => w.replace(/s$/, ''));
+  let mieux = null; // le premier mot reconnu l'emporte : « papier cuisson au beurre » = maison
+  for (const t of titres) { const L = RAYONS[norm(t)]?.split(' '); const i = L ? mots.findIndex(w => L.includes(w)) : -1; if (i >= 0 && (!mieux || i < mieux.i)) mieux = { t, i }; }
+  return mieux?.t || '';
+}

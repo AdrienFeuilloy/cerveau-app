@@ -7,6 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, placer, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
+import { comprendre, pourListe, articles, rayon } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -589,6 +590,36 @@ function quickAdd(path, heading, entry) {
   L.push(block, ''); saveNote(path, L.join('\n'));
 }
 
+/* ---------- Saisie rapide : une ligne, l'appli comprend la date, l'heure et la liste ---------- */
+const heureNow = () => new Date().toTimeString().slice(0, 5);
+const lu = t => comprendre(t, today(), heureNow());
+const quand = c => (c.due ? dueLabel(c.due) : '') + (c.heure ? ` à ${c.heure.replace(':', 'h').replace('h00', 'h')}` : '');
+const ligneTache = (l, due = '') => { if (TASK.test(l)) return l; const c = due ? { texte: l, due } : lu(l); return `- [ ] ${c.texte}${c.due ? ' 📅 ' + c.due : ''}${c.heure ? ` ⏰ ${c.due} ${c.heure}` : ''}`; };
+const listes = I => I.idx.filter(x => x.fm.type === 'liste' && x.kind !== 'archive');
+// Article déjà connu : décoché au lieu d'être ajouté en double. Sinon rangé dans son rayon, à défaut dans « Divers ».
+function ajouterListe(path, A) {
+  let t = notes[path]?.text; if (t == null) return;
+  for (const a of A) {
+    const L = t.split('\n'), i = L.findIndex(l => { const m = TASK.exec(l); return m && norm(plain(m[3])) === norm(a); });
+    if (i >= 0) { L[i] = L[i].replace(/\[[xX]\]/, '[ ]').replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, ''); t = L.join('\n'); continue; }
+    const H = L.map(l => /^#{1,6}\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean);
+    t = insertUnder(t, rayon(a, H) || 'Divers', '- [ ] ' + a);
+  }
+  saveNote(path, t); toast(`${plural(A.length, 'article')} dans « ${titleOf(path)} »`);
+}
+function versListe(texte) { const X = listes(buildIndex()), l = pourListe(texte, X.map(x => x.title)); return l && { x: X.find(x => x.title === l.titre), articles: l.articles }; }
+// Donne une date à une tâche sans rouvrir sa fiche
+function dater(t, due) {
+  const L = notes[t.path]?.text.split('\n') || [], i = L[t.line] === t.raw ? t.line : L.indexOf(t.raw); if (i < 0) return toast('La tâche a changé, réessaie');
+  L[i] = L[i].replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/u, '').trimEnd() + ' 📅 ' + due; saveNote(t.path, L.join('\n')); toast(`Prévu ${dueLabel(due)}`);
+}
+// Tâches sans date : la première de chaque note, la plus ancienne d'abord. « Plus tard » la laisse dormir deux semaines.
+const cleDort = t => t.path + '|' + t.text;
+function dormante(T) {
+  const vu = new Set(), D = UI.dort || {};
+  return T.filter(t => { if (vu.has(t.path)) return false; vu.add(t.path); return !t.due && !(t.start > today()) && !(D[cleDort(t)] > today()); }).sort((a, b) => a.note.stamp - b.note.stamp)[0];
+}
+
 /* ---------- Affichage Markdown ---------- */
 function inline(s) {
   // Images, liens et bouts de code sont mis de côté dès qu'ils sont fabriqués : les règles suivantes ne peuvent plus toucher leurs attributs.
@@ -1162,7 +1193,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.50.0</p>
+      <p class="foot">Cerveau · v2.51.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1187,7 +1218,11 @@ function render() {
   $('#sideDoms').innerHTML = [['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="nav ${sphere === k ? 'on' : ''}" data-sph="${esc(k)}">${k ? dot(k) : '<span class="dot" style="--c:var(--ink)"></span>'}${esc(l)}</button>`).join('');
   $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   const html = { today: vToday, agenda: vAgenda, afaire: vAFaire, notes: vNotes, boite: vBoite }[view](I, late), vw = $('#view');
-  if (html !== lastHTML) { vw.innerHTML = html; lastHTML = html; bindView(); hydrate(vw); }
+  if (html !== lastHTML) {
+    const q = $('#qT'), v = q?.value, f = q && document.activeElement === q && [q.selectionStart, q.selectionEnd]; // la synchro redessine : la saisie en cours reste
+    vw.innerHTML = html; lastHTML = html; bindView(); hydrate(vw);
+    const n = v && $('#qT'); if (n) { n.value = v; n.oninput(); if (f) { n.focus({ preventScroll: true }); n.setSelectionRange(...f); } }
+  }
   const clk = new Date().toLocaleTimeString('fr-FR'); $$('[data-clock]').forEach(c => c.textContent = clk);
   if (!splashing && boot && meta.last) { boot = false; bootFX($('#view')); }
   if (!splashing && view === 'today' && !typingDone && meta.last && !$('.lead')?.dataset.t) typeLead(); // relance si l'écran a été redessiné en pleine frappe
@@ -1248,13 +1283,15 @@ function vToday(I, lateAll) {
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours());
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
-    + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
+    + ajoutHTML() + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
   h += persoHTML() + todayPills(); // Violette et travail (repli), PhantStudio
   h += agendaHTML(); // rendez-vous du jour
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
     : `<div class="list"><p class="empty">Rien de prévu aujourd’hui.${next ? ` Prochaine : « ${esc(plain(next.text))} », ${dueLabel(next.due)}.` : ''}</p></div>`);
+  const nd = T.filter(t => !t.due).length, dt = nd && dormante(T);
+  if (dt) h += lbl(`Sans date · ${nd}`, 'Tout voir', 'taches') + `<div class="list card">${taskRow(dt)}</div><div class="btns dort">${[['Aujourd’hui', today()], ['Demain', addDays(today(), 1)], ['Lundi', nextMonday()], ['Plus tard', '']].map(([l, d]) => `<button class="btn line sm" data-dort="${TK.length - 1}" data-d="${d}">${l}</button>`).join('')}</div>`;
   if (nin.length) h += `<div class="lbl"><b>Presque finis</b><a class="more" href="#" data-act="presque">Tout voir</a></div><div class="list">${nin.slice(0, 2).map(ninRow).join('')}</div>`;
   if (I.box.length) h += `<button class="boxbar" data-view="boite"><span class="bb-n">${I.box.length}</span><span><b>${I.box.length > 1 ? 'éléments' : 'élément'} à trier dans la boîte</b><small>${esc(I.box.slice(0, 3).map(x => x.title).join(' · '))}</small></span><span class="bb-go">Trier ›</span></button>`;
   if (I.asks.length) h += lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>`;
@@ -1272,13 +1309,13 @@ function vBoite(I) {
 }
 
 /* ---------- À faire : uniquement des actions (par date ou par projet) ---------- */
+const ajoutHTML = () => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>`;
 function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
   const lt = op.filter(t => t.due && t.due < td).length, wk = op.filter(t => t.due && t.due <= addDays(td, 7)).length;
-  const tgt = sphere && I.doms.find(d => d.title === sphere);
   let h = domsHTML() + hudm(`<b>${z3(op.length)}</b> à faire · <b class="${lt ? 'warn' : ''}">${z3(lt)}</b> en retard`, `Charge 7 j <b>${z3(wk)}</b>`) + rsay(parle('afaire', op.length, today(), lt));
   h += `<div class="seg3">${[['date', 'Par date'], ['projet', 'Par projet'], ['faites', 'Faites']].map(([k, l]) => `<button class="${todoMode === k ? 'on' : ''}" data-tm="${k}">${l}</button>`).join('')}</div>`;
-  if (todoMode !== 'faites') h += `<div class="qadd"><span class="ck"></span><input id="qT" placeholder="Nouvelle tâche → ${esc(tgt ? tgt.title : 'boîte de réception')}" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div>`;
+  if (todoMode !== 'faites') h += ajoutHTML();
   if (todoMode === 'faites') {
     const D = all.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')).slice(0, 60);
     return h + `<div class="list">${D.length ? D.map(t => taskRow(t)).join('') : '<p class="empty">Aucune tâche faite pour l’instant.</p>'}</div>`;
@@ -1532,10 +1569,15 @@ function bindView() {
   const qT = $('#qT'); if (qT) {
     const add = () => {
       const t = qT.value.trim(); if (!t) return;
-      const tgt = sphere && buildIndex().doms.find(d => d.title === sphere);
-      if (tgt) appendTo(tgt.path, { text: t, task: true }); else createNote(uniquePath(dirOf('boite'), firstLine(t)), build({ cree: today(), domaine: sphere || undefined }, `- [ ] ${t}\n`));
-      render(); $('#qT')?.focus();
+      const li = versListe(t), c = lu(t), tgt = sphere && buildIndex().doms.find(d => d.title === sphere);
+      if (li) ajouterListe(li.x.path, li.articles);
+      else {
+        if (tgt) appendTo(tgt.path, { text: ligneTache(t), task: true }); else createNote(uniquePath(dirOf('boite'), firstLine(c.texte)), build({ cree: today(), domaine: sphere || undefined }, ligneTache(t) + '\n'));
+        toast(`Noté${c.due ? ' pour ' + quand(c) : ''} : ${c.texte}`);
+      }
+      qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus();
     };
+    qT.oninput = () => { const t = qT.value.trim(), li = versListe(t), c = lu(t), h = $('#qH'); h.textContent = li ? `→ ${li.x.title} : ${li.articles.join(', ')}` : c.due ? `→ ${c.texte}, ${quand(c)}` : ''; h.hidden = !h.textContent; };
     $('#qOk').onclick = add; qT.onkeydown = e => { if (e.key === 'Enter') add(); };
   }
 }
@@ -1747,6 +1789,7 @@ document.addEventListener('click', e => {
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }
   if (e.target.closest('a[target]')) return;
+  const dz = e.target.closest('[data-dort]'); if (dz) { const t = TK[+dz.dataset.dort]; if (t) { if (dz.dataset.d) dater(t, dz.dataset.d); else { (UI.dort ||= {})[cleDort(t)] = addDays(today(), 14); saveUI(); toast('Je te la ressors dans deux semaines'); } render(); } return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
   const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) { ping(tk); toast(phrase('victoire', String(Date.now()))); } render(); } return; }
@@ -1811,17 +1854,20 @@ function dueGroup(root, id) {
 /* ---------- Capturer ---------- */
 let capImgs = []; // photos d'une capture interrompue (le texte, lui, survit à la fermeture de l'appli)
 function capture(pre = {}) {
-  let task = !!pre.task, sent = false;
+  let task = !!pre.task, sent = false, libre = !pre.task, liste = ''; // libre : le type suit le texte tant qu'il n'est pas choisi à la main
+  const LI = listes(buildIndex()).slice(0, 3);
   const fresh = !pre.text && !pre.files?.length, draft = read('capture', '') || ''; // un partage n'est pas mélangé au brouillon en attente
   const pan = layer('Capturer', `
     <div class="capw"><textarea class="big" id="capT" placeholder="Une idée, une tâche, un lien…">${esc(fresh ? draft : pre.text || '')}</textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
     <div class="thumbs" id="capI"></div>
-    <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button></div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
+    <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button>${LI.map(x => `<button type="button" class="chip" data-v="${esc(x.path)}">${esc(x.title)}</button>`).join('')}</div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
+    <p class="hint lu" id="capH" aria-live="polite" hidden></p>
     <label class="askchk"><input type="checkbox" id="capA" ${pre.ask ? 'checked' : ''}> ◆ Pour l’assistant <small>la note est la consigne</small></label>
     <div id="capD" ${task ? '' : 'hidden'}><span class="sub" style="margin-top:8px">Échéance</span>${dueChips('capDue', pre.due || '')}</div>
+    <button class="btn block" id="capOk" style="margin-top:12px">Capturer</button>
+    <details class="para" id="capW"><summary><b>Ranger tout de suite</b><span class="c">facultatif</span></summary>
     <span class="sub" style="margin-top:10px">Domaine</span>${domChips('capS', pre.dom ?? sphere)}
-    <div class="fld" style="margin-top:12px"><label for="capQ">Ranger dans</label><div class="chips" style="margin-bottom:6px"><span class="chip on" id="capSel"></span></div><label class="search">${ico('search')}<input id="capQ" placeholder="Chercher un projet, un domaine, un groupe, une note…" autocomplete="off" enterkeyhint="search"></label><div class="list" id="capR"></div></div>
-    <button class="btn block" id="capOk">Capturer</button>
+    <div class="fld" style="margin-top:12px"><label for="capQ">Ranger dans</label><div class="chips" style="margin-bottom:6px"><span class="chip on" id="capSel"></span></div><label class="search">${ico('search')}<input id="capQ" placeholder="Chercher un projet, un domaine, un groupe, une note…" autocomplete="off" enterkeyhint="search"></label><div class="list" id="capR"></div></div></details>
     <p class="hint" style="text-align:center;margin-top:12px">Depuis une autre appli du téléphone : <b>Partager → Cerveau</b>.</p>`, { onClose: () => {
       const t = cT.value.trim(), other = !fresh && draft ? draft + '\n' : '';
       if (sent) { if (fresh) { write('capture', ''); capImgs = []; } return; }
@@ -1847,21 +1893,33 @@ function capture(pre = {}) {
   $('#capI', pan).onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { imgs.splice(+b.dataset.rm, 1); drawImgs(); } };
   $('#capP', pan).onclick = () => pickFiles(addFiles);
   if (pre.files?.length) addFiles(pre.files); else drawImgs();
-  chipGroup(pan, 'capK', v => { task = v === 'tache'; $('#capD', pan).hidden = !task; });
+  // Une ligne : elle est lue telle quelle. Plusieurs : tâches seulement si chacune en est une.
+  const auto = () => { const L = cT.value.split('\n').filter(l => l.trim()); return fresh && libre && L.length > 0 && L.length <= 12 && L.every(l => lu(l).tache); };
+  const lire = () => {
+    const li = fresh && libre && versListe(cT.value.trim()); if (libre) { liste = li ? li.x.path : ''; task = !li && auto(); }
+    const c = task && !cT.value.trim().includes('\n') ? lu(cT.value) : {};
+    $$('#capK [data-v]', pan).forEach(b => b.classList.toggle('on', b.dataset.v === (liste || (task ? 'tache' : 'note'))));
+    $('#capD', pan).hidden = !task || !!c.due; $('#capW', pan).hidden = !!liste;
+    const h = $('#capH', pan); h.textContent = li ? `→ ${li.articles.join(', ')}` : c.due ? `→ ${c.texte}, ${quand(c)}. Touche Note pour garder tel quel.` : ''; h.hidden = !h.textContent;
+  };
+  cT.addEventListener('input', lire);
+  chipGroup(pan, 'capK', v => { libre = false; liste = LI.some(x => x.path === v) ? v : ''; task = v === 'tache'; lire(); });
+  lire();
   setTimeout(() => $('#capT', pan)?.focus(), 120);
   $('#capT', pan).onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#capOk', pan).click(); };
   $('#capOk', pan).onclick = async () => {
     let text = $('#capT', pan).value.trim(); if (!text && !imgs.length) return toast('Écris quelque chose');
     const btn = $('#capOk', pan); btn.disabled = true;
+    if (liste && !imgs.length && !$('#capA', pan).checked) { ajouterListe(liste, (libre && versListe(text)?.articles) || articles(text)); sent = true; vibrate(); closeLayer(() => render()); return render(); }
     const embeds = []; for (let i = 0; i < imgs.length; i++) embeds.push(`![[${await addMedia(imgs[i].blob, imgs[i].ext, i + 1, imgs[i].label)}]]`);
     const plainText = text;
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
-    const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
-    if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text, task, due }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
+    const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
+    if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: task ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
-      let b = task ? text.split('\n').filter(l => l.trim()).map(l => TASK.test(l.trim()) ? l.trim() : `- [ ] ${l.trim()}${due ? ' 📅 ' + due : ''}`).join('\n') : text;
+      let b = task ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
-      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
+      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
     }
     sent = true; vibrate(); closeLayer(() => render()); render();
@@ -2698,7 +2756,7 @@ function settings(focus) {
     </details><details class="sdet"><summary>Session de travail</summary>
     ${f('sW', 'Lien ouvert par 🛠️ en bas de page (reste sur cet appareil)', cfg.work || '', 'type="url" autocapitalize="off" placeholder="https://…"')}
     </details><details class="sdet"><summary>Notifications</summary>
-    <p class="hint" style="margin-top:0">Résumé du matin vers 7 h 45, même appli fermée. L’automate passe 4 fois par jour : un rappel ⏰ n’arrive que s’il tombe près d’un passage.</p>
+    <p class="hint" style="margin-top:0">Résumé du matin vers 7 h 45, même appli fermée. L’automate passe 4 fois par jour : un rappel ⏰ arrive au passage qui précède son heure, ou au suivant si tu l’as noté trop tard.</p>
     <div class="btns" style="margin:-2px 0 6px"><button type="button" class="btn line" id="sKeys">1 · Créer la clé (une fois)</button><button type="button" class="btn line" id="sPush">${UI.push ? '✓ 2 · Activées · réactiver' : '2 · Activer sur cet appareil'}</button></div><div id="sKeyBox" style="margin-bottom:14px"></div>
     </details>
     <p class="hint" id="sMsg">Le jeton reste sur cet appareil. Tes notes sont de simples fichiers Markdown : tu peux aussi les ouvrir sur GitHub ou dans Obsidian.</p>

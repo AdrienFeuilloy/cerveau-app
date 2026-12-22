@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { comprendre, pourListe, articles, rayon } from '../saisie.js';
+const A = '2026-12-22'; // un mardi
+const c = (t, h) => { const r = comprendre(t, A, h); return [r.texte, r.due, r.heure, r.tache]; };
+
+test('dates courantes retirées du texte', () => {
+  for (const [t, ...r] of [
+    ['Appeler Ludo demain 18h', 'Appeler Ludo', '2026-12-23', '18:00', true],
+    ['demain à 9h30 dentiste', 'Dentiste', '2026-12-23', '09:30', true],
+    ['Poubelles ce soir', 'Poubelles', A, '19:00', true],
+    ['Appeler la crèche demain matin', 'Appeler la crèche', '2026-12-23', '09:00', true],
+    ['Payer la facture après-demain', 'Payer la facture', '2026-12-24', '', true],
+    ['Garage lundi', 'Garage', '2026-12-28', '', true],
+    ['Garage mardi', 'Garage', '2026-12-29', '', true],
+    ['Vaccin le 12 janvier à 14h', 'Vaccin', '2027-01-12', '14:00', true],
+    ['Vaccin mardi 1er février', 'Vaccin', '2027-02-01', '', true],
+    ['Devis pour le 15/01', 'Devis', '2027-01-15', '', true],
+    ['Relancer dans 3 jours', 'Relancer', '2026-12-25', '', true],
+    ['Relancer dans deux semaines', 'Relancer', '2027-01-05', '', true],
+    ['Tri la semaine prochaine', 'Tri', '2026-12-28', '', true],
+    ['Acheter du pain', 'Acheter du pain', '', '', true],
+  ]) assert.deepEqual(c(t), r, t);
+});
+test('heure seule : aujourd’hui, ou demain si elle est passée', () => {
+  assert.deepEqual(c('Colis à 18h', '16:00'), ['Colis', A, '18:00', true]);
+  assert.deepEqual(c('Colis à 9h', '16:00'), ['Colis', '2026-12-23', '09:00', true]);
+});
+test('ce qui n’est pas une tâche reste intact', () => {
+  for (const t of ['Une idée de logo', 'Mer calme', 'J’ai vu Paul lundi', '3 h par semaine', '1/2 oignon', 'Ouvert le lundi', 'Fermé chaque lundi', 'https://exemple.fr/demain', 'Lendemain de fête', 'Le 31 février', 'demain', 'ligne demain\nautre']) assert.deepEqual(c(t), [t, '', '', false], t);
+  assert.deepEqual(c('Dessin demain 3 h de travail').slice(0, 3), ['Dessin 3 h de travail', '2026-12-23', '']);
+});
+test('liste nommée, articles et rayons', () => {
+  assert.deepEqual(pourListe('courses : lait, 1,5 L de jus; œufs', ['Courses']), { titre: 'Courses', articles: ['Lait', '1,5 L de jus', 'Œufs'] });
+  assert.deepEqual(pourListe('Course: lait', ['Courses']).articles, ['Lait']);
+  assert.equal(pourListe('Idée : un logo', ['Courses']), null);
+  assert.equal(pourListe('Courses', ['Courses']), null);
+  assert.deepEqual(articles('- [ ] sel\npoivre'), ['Sel', 'Poivre']);
+  const R = ['Bébé', 'Frais', 'Épicerie', 'Maison'];
+  assert.equal(rayon('6 œufs', R), 'Frais'); assert.equal(rayon('Pâtes', R), 'Épicerie'); assert.equal(rayon('Papier cuisson au beurre', R), 'Maison'); assert.equal(rayon('Trombone', R), ''); assert.equal(rayon('Whisky', R), '');
+});
