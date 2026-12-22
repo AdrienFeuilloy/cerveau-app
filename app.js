@@ -1115,7 +1115,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.44.0</p>
+      <p class="foot">Cerveau · v2.44.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1280,7 +1280,9 @@ const firstImg = x => { const re = /!\[\[([^\]|]+?)(?:\|[^\]]*)?\]\]/g; let m; w
 const isGallery = (dir, X) => X.length > 0 && (/inspiration/i.test(nom(dir || '')) || X.filter(firstImg).length * 2 > X.length);
 const noteTile = x => { const im = firstImg(x), host = (/https?:\/\/([^\s/)]+)/.exec(x.body) || [])[1];
   return `<button class="gt" data-open="${esc(x.path)}" data-dn="${esc(x.path)}">${im ? `<img class="att" data-att="${esc(im)}" alt="">` : `<span class="gx">${esc(host ? host.replace(/^www\./, '') : excerpt(x))}</span>`}<b>${esc(x.title)}</b></button>`; };
-const notesList = (dir, X) => isGallery(dir, X) ? `<div class="gal">${X.map(noteTile).join('')}</div>` : `<div class="list">${X.map(noteRow).join('')}</div>`;
+const VUES = [['liste', '☰ Liste'], ['demi', '▦ Demi'], ['large', '▭ Image']];
+const vueOf = (dir, X) => (UI.vue || {})[dir || '/'] || (isGallery(dir, X) ? 'demi' : 'liste');
+const notesList = (dir, X) => { const v = vueOf(dir, X); return v === 'liste' ? `<div class="list">${X.map(noteRow).join('')}</div>` : `<div class="gal${v === 'large' ? ' l' : ''}">${X.map(noteTile).join('')}</div>`; };
 function bento(keep) {
   const cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), kids = kidsIn(ndir, cles);
   const tile = k => {
@@ -1291,13 +1293,14 @@ function bento(keep) {
   };
   const parts = ndir ? ndir.split(SEP) : [];
   const crumb = ndir ? `<nav class="crumb">${[['', 'Notes'], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
-  return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button><button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
+  return `${crumb}<div class="ntools"><button class="chip" data-nnew>＋ Dossier</button>${here.length ? `<button class="chip" data-vue>${VUES.find(v => v[0] === vueOf(ndir, here))[1]}</button>` : ''}<button class="chip ${nedit ? 'on' : ''}" data-nedit>✎ Organiser</button></div>
     <p class="hint notes-hint">${nedit ? 'Maintiens une tuile pour la glisser à sa place. ⋯ : taille, couleur, nom, déplacer.' : 'Maintiens une note et glisse-la sur un dossier pour la ranger.'}</p>
     ${kids.length ? `<div class="bento${nedit ? ' ed' : ''}">${kids.map(tile).join('')}</div>` : ndir && !here.length ? '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>' : ''}
     ${here.length ? lbl(ndir ? `Dans « ${nom(ndir)} »` : 'Sans dossier') + notesList(ndir, here) : ''}`;
 }
 function bindBento() {
   $$('[data-ndir]').forEach(b => b.onclick = () => { ndir = b.dataset.ndir; scrollTo({ top: 0 }); render(); });
+  const vu = $('[data-vue]'); if (vu) vu.onclick = () => { const k = ndir || '/', here = notesOf(buildIndex()).keep.filter(x => (x.sub || '') === ndir), c = vueOf(ndir, here); (UI.vue ||= {})[k] = VUES[(VUES.findIndex(v => v[0] === c) + 1) % 3][0]; saveUI(); render(); };
   const e = $('[data-nedit]'); if (e) e.onclick = () => { nedit = !nedit; render(); };
   const n = $('[data-nnew]'); if (n) n.onclick = () => newDirSheet(ndir);
   $$('[data-fmenu]').forEach(b => b.onclick = () => folderSheet(b.dataset.fmenu));
