@@ -67,8 +67,13 @@ test('chaque phrase demandée par l’appli existe, quels que soient le nombre e
 test('bonjour vocal : jamais deux fois la même, prénom facultatif, rien de coquin', () => {
   for (const h of [8, 14, 21]) for (let last = -1; last < 3; last++) for (const r of [0, .5, .99]) {
     const b = bonjour(h, '', last, () => r);
-    assert.notEqual(b.i, last); assert.ok(b.texte.length < 70 && !b.texte.includes('{p}'));
+    assert.notEqual(b.i, last); assert.ok(b.texte.length < 110 && !b.texte.includes('{p}'));
   }
   assert.match(bonjour(8, 'Léa', -1, () => 0).texte, /, Léa/);
   assert.ok(Object.values(BONJOURS).flat().every(t => !/cul|bite|baise|sexe|chaud(e)? comme/i.test(t)));
+});
+
+test('bonjour vocal : retour rapide et longue absence ont leurs phrases', () => {
+  assert.ok(BONJOURS.vite.includes(bonjour(14, '', -1, () => 0, 5).texte.replace('{p}', '')) || /Déjà de retour/.test(bonjour(14, '', -1, () => 0, 5).texte));
+  assert.match(bonjour(14, '', -1, () => 0, 4000).texte, /revenant/);
 });

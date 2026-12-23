@@ -1236,7 +1236,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.55.0</p>
+      <p class="foot">Cerveau · v2.55.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1327,7 +1327,7 @@ function vToday(I, lateAll) {
   const mo = moment(new Date().getHours());
   const tc = tacheChrono(I);
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small>'}</span></button>`
-    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button><button class="rchip" data-act="musique"><span aria-hidden="true">♪</span>Musique</button></div>` + vic;
+    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button>${/^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">♪</span>Musique</a>` : `<button class="rchip" data-act="musique"><span aria-hidden="true">♪</span>Musique</button>`}</div>` + vic;
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
@@ -1899,7 +1899,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), musique: () => { if (!/^https:\/\//i.test(cfg.musique || '')) { toast('Colle d’abord le lien de ta musique'); return settings('musique'); } open(cfg.musique, '_blank', 'noopener'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -2964,16 +2964,17 @@ function splash() {
 }
 
 /* Accueil vocal : le navigateur interdit de parler sans geste, donc la phrase part au premier toucher (une fois par ouverture) */
-function dire() {
+function dire(ev) {
   try {
-    if (cfg.voix === false || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    if (cfg.voix === false || ev?.target?.closest?.('.rchip[href]') || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
     const vs = speechSynthesis.getVoices(), fr = vs.filter(v => /^fr/i.test(v.lang));
     if (vs.length && !fr.length) return; // aucune voix française : on se tait plutôt que de parler avec un accent anglais
-    const last = +localStorage.getItem(P + 'bj'), b = bonjour(new Date().getHours(), cfg.prenom, Number.isNaN(last) ? -1 : last);
+    const last = +localStorage.getItem(P + 'bj'), t0 = +localStorage.getItem(P + 'bjt'), now = Date.now();
+    const b = bonjour(new Date().getHours(), cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null);
     const u = new SpeechSynthesisUtterance(b.texte); u.lang = 'fr-FR'; u.rate = 1;
     if (fr.length) u.voice = fr.find(v => v.localService) || fr[0];
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-    localStorage.setItem(P + 'bj', String(b.i));
+    speechSynthesis.speak(u);
+    localStorage.setItem(P + 'bj', String(b.i)); localStorage.setItem(P + 'bjt', String(now));
   } catch (e) { console.error(e); }
 }
 addEventListener('click', dire, { once: true });

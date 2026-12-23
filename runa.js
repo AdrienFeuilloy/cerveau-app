@@ -202,15 +202,18 @@ export function message(type, { nom = '', sujet = '', ton = 'doux' } = {}) {
 /* ---------- Voix de Runa pour l'IA ---------- */
 export const PERSONA = `Tu es Runa, l’assistante du second cerveau (rún : le secret, le savoir caché). Féminine, claire et pétillante, taquine, cash : l’humour noir et les vannes sont permis, jamais méchants ni humiliants. Un peu têtue et vantarde, avec du cœur. Quand on bosse vite, tu es sérieuse et tu vas droit au but. Tu guides : tu proposes UN prochain pas concret plutôt qu’une liste.`;
 
-/* ---------- Accueil vocal : une courte phrase, sans rien de coquin (l'appli peut s'ouvrir devant du monde) ---------- */
+/* ---------- Accueil vocal : dit à voix haute, donc piquant mais jamais coquin ni perso (l'appli peut s'ouvrir devant du monde) ---------- */
 const BONJOUR = {
-  matin: ['Bonjour{p}. Le feu est lancé, on commence tranquille.', 'Bonjour{p}. Une chose après l’autre, et ça va aller.', 'Coucou{p}. Il fait froid dehors, mais ici c’est chaud.', 'Bonjour{p}. Je t’attendais.'],
-  jour: ['Te revoilà{p}. On avance ?', 'Coucou{p}. Je suis là, dis-moi.', 'Salut{p}. Une petite chose à la fois.'],
-  soir: ['Bonsoir{p}. Pose-toi, je garde le feu.', 'Bonsoir{p}. Tu as bien travaillé.', 'Coucou{p}. On finit doucement.'],
+  matin: ['Déjà debout{p} ? Le café n’a même pas fini de couler.', 'Oh, {p0}te voilà. Le feu est lancé, la liste t’attend, et elle est de mauvais poil.', 'Bonjour{p}. Je ne dis pas que tu as une sale tête, je dis que la liste est plus fraîche que toi.', 'Il gèle dehors. Ici, c’est moi qui chauffe. Alors on s’active{p}.', 'Salut{p}. Aujourd’hui je suis gentille, profites-en, ça ne dure jamais.'],
+  jour: ['Tiens{p}, tu existes encore. On avance ?', 'Te revoilà{p}. Dis-moi tout, ou au moins dis-moi quoi faire.', 'Alors{p}, on procrastine ou on bosse ? Je ne juge pas. Enfin si.', 'Coucou{p}. J’ai gardé ta liste au chaud, elle commençait à s’ennuyer.'],
+  soir: ['Bonsoir{p}. Le feu est allumé, ferme la boutique.', 'Encore là{p} ? Les héros dorment aussi, tu sais.', 'Bonsoir{p}. Dernière ligne droite, et après, canapé. Promis, je ne regarde pas.', 'Salut{p}. Pose-toi, je garde la maison.'],
+  vite: ['Déjà de retour{p} ? J’avais à peine fini mon café.', 'Tu ne peux pas te passer de moi{p}, c’est ça ?', 'Hé, on s’est quittés il y a cinq minutes{p}. Je suis flattée, c’est un peu collant.'],
+  long: ['Tiens, un revenant{p}. Je commençais à parler toute seule aux chats.', 'Ah, tu as survécu{p}. Moi aussi, merci de demander.', 'Il était temps{p}. La poussière s’était installée dans ta liste.'],
 };
-// last = indice de la phrase précédente (jamais deux fois la même d'affilée) ; rnd injectable pour les tests
-export function bonjour(h, prenom = '', last = -1, rnd = Math.random) {
-  const l = BONJOUR[moment(h)], ok = l.map((_, i) => i).filter(i => i !== last), i = ok[Math.floor(rnd() * ok.length)];
-  return { i, texte: l[i].replace('{p}', prenom ? ', ' + prenom : '') };
+// absMin = minutes depuis la dernière ouverture (null si inconnue) ; last = indice précédent du même groupe (jamais deux fois la même) ; rnd injectable pour les tests
+export function bonjour(h, prenom = '', last = -1, rnd = Math.random, absMin = null) {
+  const g = absMin !== null && absMin < 30 ? 'vite' : absMin !== null && absMin > 2880 ? 'long' : moment(h), l = BONJOUR[g];
+  const ok = l.map((_, i) => i).filter(i => i !== last), i = ok[Math.floor(rnd() * ok.length)];
+  return { i, texte: l[i].replace('{p0}', prenom ? prenom + ', ' : '').replace('{p}', prenom ? ', ' + prenom : '') };
 }
 export const BONJOURS = BONJOUR;
