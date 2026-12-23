@@ -208,7 +208,7 @@ function setFm(p, patch) {
 /* ---------- API GitHub ---------- */
 const API = () => `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
 async function gh(path, opt = {}) {
-  const r = await fetch(API() + path, { method: opt.method || 'GET', body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store',
+  const r = await fetch(API() + path, { method: opt.method || 'GET', body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store', signal: AbortSignal.timeout(opt.body ? 12e4 : 6e4),
     headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } }).catch(e => { e.reseau = true; throw e; }); // distingue une coupure réseau d'une erreur de l'appli
   if (!r.ok) {
     let m = ''; try { m = (await r.json()).message || ''; } catch { }
@@ -454,7 +454,7 @@ async function sync() {
     if (e.status === 401 && freshLogin) { freshLogin = false; cfg.token = ''; saveCfg(); paint('err', e.message); toast('Le jeton enregistré dans ton login a été supprimé sur GitHub : colle un nouveau jeton ici, Enregistrer, puis « Activer le login ».'); return settings(); }
     if (e.status === 401) return lockOut('Jeton GitHub refusé (supprimé ou expiré) : reconnecte-toi.'); console.error(e); persist();
     // Réseau pas encore réveillé au retour dans l'appli : on réessaie seul (3 s, 10 s, 30 s, puis chaque minute) et on ne prévient qu'au troisième échec
-    if (e.reseau) { clearTimeout(timer); timer = setTimeout(() => document.visibilityState === 'visible' && sync(), [3e3, 1e4, 3e4][essais] || 6e4); essais++; paint(essais < 3 ? 'pending' : 'err', essais < 3 ? '' : 'Hors ligne'); if (essais === 3) toast('Hors ligne : tes notes sont gardées et partiront au retour du réseau.'); }
+    if (e.reseau || e.name === 'TimeoutError') { clearTimeout(timer); timer = setTimeout(() => document.visibilityState === 'visible' && sync(), [3e3, 1e4, 3e4][essais] || 6e4); essais++; paint(essais < 3 ? 'pending' : 'err', essais < 3 ? '' : 'Hors ligne'); if (essais === 3) toast('Hors ligne : tes notes sont gardées et partiront au retour du réseau.'); }
     else { paint('err', e.message); toast('Synchro : ' + e.message); }
     render(); }
   finally { busy = false; if (again) { again = false; schedule(400); } }
@@ -1236,7 +1236,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.6</p>
+      <p class="foot">Cerveau · v2.54.7</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2940,13 +2940,17 @@ function splash() {
   document.body.appendChild(el); document.body.classList.add('booting');
   let done = false;
   const finish = () => {
-    if (done) return; done = true; splashing = false; boot = true; render();
+    if (done) return; done = true; splashing = false; boot = true;
+    setTimeout(() => { el.remove(); document.body.classList.remove('booting'); }, 500); // quoi qu'il arrive ensuite, le logo s'en va
+    demarrer();
     $('.app').animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { el.remove(); document.body.classList.remove('booting'); };
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-out', fill: 'forwards' });
   };
   setTimeout(finish, 2200); el.addEventListener('pointerdown', finish);
 }
 
+// Premier affichage : une erreur s'affiche au lieu de bloquer l'appli, et la synchro démarre quand même
+function demarrer() { try { render(); } catch (e) { console.error(e); $('#view').innerHTML = `<p class="lead">L’écran n’a pas pu s’afficher. Tes notes sont gardées.</p><p class="empty">${esc(e.message)}</p>`; } }
 shell();
 const loginBlob = (/^#connexion=([\w-]+)$/.exec(location.hash) || [])[1];
 const coldSplash = !loginBlob && !['share', 'capture', 'act', 'text', 'url', 'title'].some(k => new URLSearchParams(location.search).has(k)) && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('sc.splash');
@@ -2955,8 +2959,17 @@ if (history.state?.ov || history.state?.net) { skip.push(function f() { if (hist
 else if (history.state?.nav) { trail = history.state.nav; [view, ndir] = trail.at(-1); }
 else { history.replaceState({ nav: trail }, ''); track(); }
 if (coldSplash) { try { sessionStorage.setItem('sc.splash', '1'); } catch { } splash(); }
-render();
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => { });
+demarrer();
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  // Nouvelle version installée en arrière-plan : on recharge, sauf si quelque chose est ouvert, en cours de saisie ou pas encore envoyé
+  const majPrete = () => {
+    if (busy || splashing) return setTimeout(majPrete, 500);
+    if (meta.dirty || net || (ov && !ov.hidden) || $('#qT')?.value || $('#nq')?.value) return toast('Nouvelle version prête : ferme l’appli et rouvre-la');
+    location.reload();
+  };
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', majPrete, { once: true });
+  navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => { });
+}
 // Partage depuis une autre appli (Android : « Partager → Cerveau ») ou raccourci « Capturer »
 const sp = new URLSearchParams(location.search);
 if (sp.has('traiter')) { // bouton « Traiter » de la notification

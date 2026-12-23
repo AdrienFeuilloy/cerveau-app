@@ -1,10 +1,20 @@
 // Service worker de Cerveau : l'appli s'ouvre même hors ligne.
-// Réseau d'abord (les mises à jour arrivent tout de suite), le cache sert de secours.
+// L'appli s'ouvre toujours depuis le téléphone, sans attendre le réseau. Une nouvelle version s'installe en entier
+// en arrière-plan, puis la page se recharge (voir `majPrete` dans app.js).
 // Les appels à l'API GitHub ne passent jamais par ici.
-const CACHE = "cerveau-v2.54.6";
+const VERSION = "2.54.7", CACHE = "cerveau-v" + VERSION;
 const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./runa.js", "./dossiers.js", "./saisie.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const COQUE = new Set(SHELL.map(u => new URL(u, self.registration.scope).href));
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await Promise.all(SHELL.map(async u => {
+      const res = await fetch(`${u}?v=${VERSION}`, { cache: "reload" }); // ?v= : jamais une vieille copie du serveur
+      if (!res.ok || (u === "./app.js" && !(await res.clone().text()).includes("v" + VERSION))) throw new Error("version incomplète : " + u); // tout ou rien, réessayé à la prochaine ouverture
+      await c.put(new URL(u, self.registration.scope).href, res);
+    }));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("cerveau-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -29,11 +39,10 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   const key = url.origin + url.pathname;
-  e.respondWith(
-    fetch(req, { cache: "no-cache" })
-      .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); } return res; })
-      .catch(() => caches.match(key).then(hit => hit || (req.mode === "navigate" ? caches.match(new URL("./", self.registration.scope).href) : Response.error())))
-  );
+  const reseau = () => fetch(req, { cache: "no-cache" })
+    .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); } return res; })
+    .catch(() => caches.match(key).then(hit => hit || (req.mode === "navigate" ? caches.match(new URL("./", self.registration.scope).href) : Response.error())));
+  e.respondWith(COQUE.has(key) ? caches.match(key, { cacheName: CACHE }).then(hit => hit || reseau()) : reseau());
 });
 
 // Notifications envoyées par l'automate GitHub (rappels, résumé du matin, rendez-vous)

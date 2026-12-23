@@ -9,7 +9,8 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - Les notes ne sont pas ici : ce sont des fichiers Markdown d'un dépôt privé (voir `README.md`).
 
 ## Publier une version
-- Changer le numéro dans le pied du menu (`Cerveau · vX`, dans `app.js`) **et** `CACHE` dans `sw.js`.
+- Changer le numéro dans le pied du menu (`Cerveau · vX`, dans `app.js`) **et** `VERSION` dans `sw.js` : si les deux diffèrent, la nouvelle version ne s'installe pas. Tout nouveau fichier de code va aussi dans `SHELL`.
+- Démarrage (v2.54.7) : l'appli s'ouvre depuis le cache sans attendre le réseau, la nouvelle version s'installe en arrière-plan puis la page se recharge (`majPrete`).
 - Tests : `node --test tests/*.test.mjs`.
 
 ## Repères dans `app.js` (à chercher avec grep)
