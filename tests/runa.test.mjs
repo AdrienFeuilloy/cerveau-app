@@ -1,7 +1,8 @@
 // Test de la voix et des calculs de Runa : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS } from '../runa.js';
+import { readFileSync } from 'node:fs';
+import { accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS } from '../runa.js';
 
 test('moment : matin, jour, soir', () => {
   assert.deepEqual([4, 5, 11, 12, 16, 17, 23].map(moment), ['soir', 'matin', 'matin', 'jour', 'jour', 'soir', 'soir']);
@@ -50,4 +51,15 @@ import { parle } from '../runa.js';
 test('Runa commente chaque écran, vide ou plein, sans texte vide', () => {
   for (const e of ['boite', 'afaire', 'notes', 'agenda']) for (const [n, n2] of [[0, 0], [2, 0], [9, 3]]) assert.ok(parle(e, n, '2026-12-18', n2).length > 10, e + n);
   assert.match(parle('boite', 9, 's'), /9/);
+});
+
+test('chaque phrase demandée par l’appli existe, quels que soient le nombre et le jour', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), cles = f => new Set([...src.matchAll(new RegExp(`\\b${f}\\('([^']+)'`, 'g'))].map(m => m[1]));
+  const ok = (v, k) => assert.ok(typeof v === 'string' && v.length > 5 && !/undefined|NaN/.test(v), k);
+  assert.ok(cles('accueil').has('calme') && cles('phrase').size > 3 && cles('parle').size > 1);
+  for (let j = 0; j < 30; j++) for (const n of [0, 1, 2, 6]) {
+    for (const k of cles('accueil')) ok(accueil(k, n, 'j' + j), k);
+    for (const k of [...cles('phrase'), 'matin', 'soir']) ok(phrase(k, 'j' + j), k);
+    for (const k of cles('parle')) for (const r of [0, 2]) ok(parle(k, n, 'j' + j, r), k);
+  }
 });

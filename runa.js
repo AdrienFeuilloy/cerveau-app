@@ -97,7 +97,7 @@ const L = {
     retard: n => [`${n > 1 ? n + ' tâches' : 'Une tâche'} en retard. Je ne juge pas, je constate. À voix haute.`, `Du retard : ${n}. Respire, on les range une par une.`, `${n} en retard. Ils ne vont pas se faire tout seuls, mais ils t’attendent calmement.`, `Compte rendu du front : ${n} tâche${n > 1 ? 's' : ''} sur la touche. On va les chercher.`],
     boite: n => [`${n} trucs dans la boîte. Deux minutes de tri et la tête est plus légère.`, `La boîte déborde un peu : ${n} éléments. Un petit tri, et on respire mieux.`, `${n} idées en attente. Elles font du bruit, tu les entends ?`],
     jour: n => [`${n > 1 ? n + ' choses' : 'Une chose'} au programme aujourd’hui. Faisable, je te le dis.`, `${n > 1 ? n + ' tâches' : 'Une tâche'} pour aujourd’hui. Par laquelle on commence ?`, `Au menu du jour : ${n}. Rien d’insurmontable, même pour toi.`, `${n > 1 ? n + ' trucs' : 'Un truc'} à faire aujourd’hui. Le reste peut attendre, il a l’habitude.`],
-    calme: ['Rien d’urgent. Une idée qui passe ? Capture-la, ta tête n’est pas faite pour stocker.', 'Ciel dégagé, aucune urgence. Un bon moment pour avancer sur ce qui compte vraiment.', 'Silence radio côté urgences. Je n’ai pas l’habitude, ça m’inquiète un peu.'],
+    calme: () => ['Rien d’urgent. Une idée qui passe ? Capture-la, ta tête n’est pas faite pour stocker.', 'Ciel dégagé, aucune urgence. Un bon moment pour avancer sur ce qui compte vraiment.', 'Silence radio côté urgences. Je n’ai pas l’habitude, ça m’inquiète un peu.'],
   },
 };
 
