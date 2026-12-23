@@ -83,7 +83,7 @@ function lockOut(why) {
   write('gardees', { ...read('gardees', {}), ...Object.fromEntries(Object.entries(notes).filter(([, n]) => n.dirty)) }); notes = {};
   Object.assign(meta, { head: null, tree: null, treeSha: null, files: {} }); persist();
   for (const k of ['token', 'calKey', 'aiKey', 'acces']) delete cfg[k]; saveCfg();
-  try { for (const k of ['chat', 'ext']) localStorage.removeItem(P + k); sessionStorage.clear(); sessionStorage.setItem(P + 'out', why); } catch { }
+  try { for (const k of ['chat', 'ext', 'chrono']) localStorage.removeItem(P + k); sessionStorage.clear(); sessionStorage.setItem(P + 'out', why); } catch { }
   idbDo('media', 'readwrite', o => o.clear()).catch(() => { }).finally(() => location.replace(location.pathname)); // photos en cache ; celles à envoyer restent dans « pending »
 }
 function applyTheme() {
@@ -1092,38 +1092,54 @@ function cptMount(pan, fixed, host) { // fixed = jour imposé (note du Journal),
   };
   chbGet(); draw(); cptLoad().then(() => { if (box.isConnected) draw(); });
 }
-let runaTimer = null;
+// Minuteur de « Et maintenant ? » : on garde l'heure de fin, il continue fenêtre (ou appli) fermée
+let chrono = read('chrono'); // { path, raw, mn, fin, dit } ou null
+const setChrono = c => { chrono = c; write('chrono', c); };
+const resteChrono = () => Math.max(0, Math.round((chrono.fin - Date.now()) / 1000));
+const texteChrono = s => s ? `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : 'Temps !';
+const FIN_CHRONO = 'Temps écoulé. Fini ? Sinon, dix minutes de plus se négocient.';
+// Tâche en cours ; oubliée si elle est cochée ou modifiée ailleurs, ou une heure après la fin
+function tacheChrono(I) {
+  if (!chrono) return null;
+  const t = I.tasks.find(t => !t.done && t.path === chrono.path && t.raw === chrono.raw);
+  if (!t || Date.now() > chrono.fin + 36e5) { setChrono(null); return null; }
+  return t;
+}
+function ticChrono() {
+  if (!chrono) return;
+  const s = resteChrono(), b = $('#mB');
+  $$('[data-chrono]').forEach(e => { e.textContent = texteChrono(s); e.classList.toggle('fin', !s); });
+  if (b) b.style.width = (100 - s / (chrono.mn * 60) * 100) + '%';
+  if (s || chrono.dit) return;
+  setChrono({ ...chrono, dit: true }); vibrate();
+  const say = $('#mSay'); if (say) say.textContent = FIN_CHRONO; else toast(FIN_CHRONO);
+}
+setInterval(ticChrono, 1000);
 function maintenant(ignore = []) {
   const I = buildIndex(), near = new Set(presque(ninetyItems(I), 70).map(p => p.path));
   const cand = I.tasks.filter(t => !t.done && inS2(t)).map(t => ({ key: t.path + '#' + t.raw, text: plain(t.text), due: t.due, near: near.has(t.path), t }));
-  const c = prochaine(cand, today(), ignore), stop = () => { clearInterval(runaTimer); runaTimer = null; };
+  const tc = tacheChrono(I), c = tc ? { text: plain(tc.text), due: tc.due, t: tc } : prochaine(cand, today(), ignore);
   if (!c) { layer('Et maintenant ?', `<p class="say-b">${esc(ignore.length ? 'Plus rien d’autre à te proposer. Tu as fait le tour : respire, ou capture une idée.' : phrase('rien', today()))}</p><div class="btns"><button class="btn" data-cap>＋ Capturer une idée</button></div>`); return; }
   const t = c.t, mn = minutes(c.text), seed = today() + ignore.length;
-  const pan = layer('Et maintenant ?', `<p class="say-b" id="mSay">${esc(defi(c, seed))}</p>
+  const pan = layer('Et maintenant ?', `<p class="say-b" id="mSay">${esc(tc && !resteChrono() ? FIN_CHRONO : defi(c, seed))}</p>
     <div class="defi"><h3>${inline(t.text)}</h3><div class="meta"><a href="#" data-open="${esc(t.path)}">${esc(t.note.title)}</a>${t.due ? ' · ' + dueLabel(t.due) : ''}</div></div>
-    <div class="timer" id="mT">${String(mn).padStart(2, '0')}:00</div><div class="bigbar"><i id="mB" style="width:0"></i></div>
-    <div class="btns"><button class="btn" id="mGo">Je m’y mets</button><button class="btn line" id="mOther">Une autre</button></div>
-    <div class="btns"><button class="btn line" id="mOpen">Ouvrir la tâche</button></div>`, { onClose: stop });
-  $('#mOther', pan).onclick = () => { stop(); maintenant([...ignore, c.key]); };
-  $('#mOpen', pan).onclick = () => { stop(); openThread(t.path, t.line, t.raw); };
+    <div class="timer"${tc ? ' data-chrono' : ''}>${texteChrono(tc ? resteChrono() : mn * 60)}</div><div class="bigbar"><i id="mB" style="width:0"></i></div>
+    <div class="btns"><button class="btn" id="mGo">${tc ? 'C’est fait ✓' : 'Je m’y mets'}</button><button class="btn line" id="mOther">${tc ? 'Arrêter' : 'Une autre'}</button></div>
+    <div class="btns"><button class="btn line" id="mOpen">Ouvrir la tâche</button></div>`);
+  if (tc) ticChrono();
+  $('#mOther', pan).onclick = () => { if (!tc) return maintenant([...ignore, c.key]); setChrono(null); render(); maintenant(); };
+  $('#mOpen', pan).onclick = () => openThread(t.path, t.line, t.raw);
   const finish = () => {
-    stop();
     if (!toggleLine(t.path, t.line, t.raw)) return;
+    setChrono(null);
     ping($('#mGo', pan) || pan); render();
     const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length;
     $('.pb', ov).innerHTML = `<p class="say-b">${esc(phrase('victoire', seed))}</p><div class="defi"><h3>${plural(n, 'victoire')} aujourd’hui</h3><div class="meta">« ${esc(c.text)} » est rayée.</div></div><div class="btns"><button class="btn" id="mAgain">Et maintenant ?</button><button class="btn line" data-close>Je souffle</button></div>`;
     $('#mAgain', ov).onclick = () => maintenant();
   };
   $('#mGo', pan).onclick = () => {
-    if (runaTimer) return finish();
-    const end = Date.now() + mn * 6e4; $('#mGo', pan).textContent = 'C’est fait ✓';
-    $('#mOther', pan).hidden = true;
-    const tick = () => {
-      const left = Math.max(0, Math.round((end - Date.now()) / 1000)), T = $('#mT', pan); if (!T) return stop();
-      T.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; $('#mB', pan).style.width = (100 - left / (mn * 60) * 100) + '%';
-      if (!left) { T.classList.add('fin'); T.textContent = 'Temps !'; $('#mSay', pan).textContent = 'Temps écoulé. Fini ? Sinon, dix minutes de plus se négocient.'; clearInterval(runaTimer); }
-    };
-    runaTimer = setInterval(tick, 1000); tick();
+    if (tc) return finish();
+    setChrono({ path: t.path, raw: t.raw, mn, fin: Date.now() + mn * 6e4 }); render(); maintenant();
   };
 }
 // Message délicat : brouillon sans IA ; avec une clé API, Runa peut le réécrire
@@ -1201,7 +1217,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.2</p>
+      <p class="foot">Cerveau · v2.54.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1290,7 +1306,8 @@ function vToday(I, lateAll) {
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours());
-  let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
+  const tc = tacheChrono(I);
+  let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small>'}</span></button>`
     + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
