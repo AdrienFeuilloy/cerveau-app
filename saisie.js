@@ -99,3 +99,26 @@ export function rayon(article, titres) {
   for (const t of titres) { const L = RAYONS[norm(t)]?.split(' '); const i = L ? mots.findIndex(w => L.includes(w)) : -1; if (i >= 0 && (!mieux || i < mieux.i)) mieux = { t, i }; }
   return mieux?.t || '';
 }
+
+// Mot du texte le plus proche d'un mot mal tapé (lettre oubliée, en trop, changée ou inversée), '' sinon.
+// Le début d'un mot suffit : « questionair » trouve « questionnaires ». texte = déjà passé par norm().
+export function motProche(mot, texte) {
+  const n = mot.length, max = n < 4 ? 0 : n < 7 ? 1 : 2, vus = new Map(); if (!max) return '';
+  for (const m of texte.match(/\p{L}{3,}/gu) || []) vus.set(m, (vus.get(m) || 0) + 1);
+  let mieux = '', note = Infinity;
+  for (const [m, nb] of vus) {
+    if (m.length < n - max) continue;
+    const L = Math.min(m.length, n + max); let p2 = [], p = Array.from({ length: n + 1 }, (_, i) => i), d = p[n];
+    for (let j = 1; j <= L; j++) {
+      const c = [j];
+      for (let i = 1; i <= n; i++) {
+        c[i] = Math.min(p[i] + 1, c[i - 1] + 1, p[i - 1] + (mot[i - 1] !== m[j - 1]));
+        if (i > 1 && j > 1 && mot[i - 1] === m[j - 2] && mot[i - 2] === m[j - 1]) c[i] = Math.min(c[i], p2[i - 2] + 1);
+      }
+      d = Math.min(d, c[n]); p2 = p; p = c;
+    }
+    const s = d + (p[n] > d ? .5 : 0) - Math.min(nb, 99) / 1000; // à distance égale : mot entier d'abord, puis le plus fréquent
+    if (d <= max && s < note) { mieux = m; note = s; }
+  }
+  return mieux;
+}

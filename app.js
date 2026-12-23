@@ -7,7 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
-import { comprendre, pourListe, articles, rayon, suiteLigne } from './saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, suiteLigne } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1217,7 +1217,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.3</p>
+      <p class="foot">Cerveau · v2.54.4</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1395,7 +1395,11 @@ function notesOf(I) {
 function vNotes(I) {
   const { T } = notesOf(I);
   let h = domsHTML() + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
-  if (nq.trim()) { const X = hits(nq).filter(x => x.kind !== 'fil'); return h + `<div class="list">${X.length ? X.map((x, i) => noteRow(x, i, extrait(x, nq))).join('') : '<p class="empty">Rien trouvé.</p>'}</div>`; }
+  if (nq.trim()) {
+    const vu = q => hits(q).filter(x => x.kind !== 'fil'), c = vu(nq).length ? '' : corrige(nq), X = vu(c || nq);
+    if (X.length) return h + (c ? `<p class="hint">Rien pour « ${esc(nq.trim())} ». Voici « ${esc(c)} » :</p>` : '') + `<div class="list">${X.map((x, i) => noteRow(x, i, extrait(x, c || nq))).join('')}</div>`;
+    return h + `<p class="empty">Rien trouvé.</p><div class="btns"><button class="btn line" id="nqNew">＋ Créer « ${esc(nq.trim())} »</button></div>`;
+  }
   if (ndir[0] !== '@') return h + bento(I) + `<div class="btns"><button class="btn line" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Nouvelle note</button></div>`;
   // Tuile « spéciale » ouverte : projets, astuces, journal, archives
   const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
@@ -1624,6 +1628,12 @@ function extrait(x, q) {
   const t = plain(l.replace(TASK, '$3').replace(/^\s*(?:[-*+>]|#+)\s+/, '')), i = Math.min(...W.map(w => norm(t).indexOf(w)).filter(n => n >= 0));
   return (i > 20 ? '…' + t.slice(i - 14) : t).slice(0, 120) + ' · ' + locOf(x);
 }
+// Rien trouvé : remplace les mots absents de toutes les notes par le mot connu le plus proche ('' si rien d'approchant)
+function corrige(q) {
+  const X = buildIndex().idx.filter(x => x.kind !== 'fil'), tout = X.map(x => norm([x.title, locOf(x), tagsOf(x).join(' '), notes[x.path].text].join(' '))).join(' ');
+  const W = norm(q).split(/\s+/).filter(Boolean), V = W.map(w => tout.includes(w) ? w : motProche(w, tout));
+  return V.every(Boolean) && V.join(' ') !== W.join(' ') ? V.join(' ') : '';
+}
 function hits(q) {
   const W = norm(q).split(/\s+/).filter(Boolean); if (!W.length) return [];
   return buildIndex().idx.map(x => {
@@ -1648,6 +1658,7 @@ function bindView() {
   $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); plier(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); plier(); });
   $$('details.perso').forEach(d => d.ontoggle = () => { UI.perso = d.open; saveUI(); if (!d.isConnected) render(); }); // écran redessiné entre-temps : on le redessine avec le bon état
+  $('#nqNew')?.addEventListener('click', () => editNote(null, { title: nq.trim() }));
   const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; track(); render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
   const qT = $('#qT'); if (qT) {
     const add = () => {
@@ -2422,9 +2433,9 @@ function newProject() { editNote(null, { kind: 'projet', fm: { type: 'projet', s
 function editNote(path, preset = {}) {
   const isNew = !path || !notes[path];
   const x = isNew ? { path: null, title: preset.title || '', kind: preset.kind || 'ressource', fm: { cree: today(), ...(preset.fm || {}) }, order: [], body: preset.body || '' } : info(path);
-  let kind = x.kind, saved = false; const avant = isNew ? '' : notes[path].text;
+  let kind = x.kind, saved = false; const avant = isNew ? (path ? build(x.fm, x.body, x.order) : '') : notes[path].text;
   const projFields = () => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fld"><label for="eSt">Statut</label><select id="eSt">${STATUTS.map(([k]) => `<option ${(x.fm.statut || 'actif') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="fld"><label for="eEch">Échéance</label><input type="date" id="eEch" value="${esc(isISO(x.fm.echeance) ? x.fm.echeance : '')}"></div></div>`;
-  const pan = layer(isNew ? (kind === 'projet' ? 'Nouveau projet' : kind === 'domaine' ? 'Nouveau domaine' : 'Nouvelle note') : 'Modifier', `
+  const pan = layer(isNew ? (kind === 'projet' ? 'Nouveau projet' : kind === 'domaine' ? 'Nouveau domaine' : path ? 'Journal du jour' : 'Nouvelle note') : 'Modifier', `
     <textarea id="eT" class="ntitle" rows="1" placeholder="${kind === 'projet' ? 'Nom du projet' : 'Titre'}" style="width:100%;border:0;background:none;outline:none;padding:0;resize:none;overflow:hidden;color:inherit">${esc(x.title)}</textarea>
     ${isNew && !preset.kind ? `<div class="chips" id="eK">${['ressource', 'projet', 'domaine', 'boite'].map(k => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-v="${k}">${KIND(k).short}</button>`).join('')}</div>` : ''}
     ${domChips('eS', x.fm.domaine || '')}
@@ -2447,7 +2458,8 @@ function editNote(path, preset = {}) {
     if (!isNew) fm.modifie = today();
     const text = build(fm, ta.value.replace(/\s+$/, '') + '\n', x.order);
     saved = true;
-    if (isNew) return createNote(uniquePath(dirOf(kind) + (preset.sub ? '/' + preset.sub : ''), title), text);
+    if (isNew && !path) return createNote(uniquePath(dirOf(kind) + (preset.sub ? '/' + preset.sub : ''), title), text);
+    if (isNew && !notes[path]) createNote(path, avant); // journal du jour ; sinon arrivé d'un autre appareil entre-temps : on fusionne
     let p = path, fin = text; const la = notes[path]?.text;
     if (la !== undefined && la !== avant) { // note changée ailleurs pendant l'édition : on fusionne, sinon on garde les deux
       fin = merge3(avant, text, la) ?? text;
@@ -2473,14 +2485,13 @@ function editNote(path, preset = {}) {
   });
   ta.onkeydown = e => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#eOk', pan).click(); } };
   $('#eOk', pan).onclick = () => { const p = commit(); render(); openNote(p); };
-  if (isNew) setTimeout(() => tIn.focus(), 120);
+  if (isNew && !path) setTimeout(() => tIn.focus(), 120);
 }
 
 /* ---------- Journal ---------- */
 function journal() {
   const p = `${JDIR()}/${today()}.md`;
-  if (!notes[p]) createNote(p, build({ cree: today() }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
-  render(); editNote(p);
+  editNote(p, { title: today(), kind: 'ressource', body: `## Notes du jour\n\n\n## Fait aujourd'hui\n` }); // créée seulement si on écrit dedans
 }
 
 /* ---------- Revue de la semaine ---------- */
@@ -2525,15 +2536,15 @@ function search() {
   let acts = [];
   const row = (i, icon, t, s) => `<button class="row" data-qa="${i}"><span class="gl">${ico(icon, 16)}</span><span class="m"><span class="t">${esc(t)}</span><span class="s">${s}</span></span></button>`;
   const draw = () => {
-    const ligne = x => noteRow(x, 0, extrait(x, q.value));
-    const v = q.value.trim().replace(/\s+/g, ' '), k = norm(v), L = k ? hits(v) : [];
-    const named = L.filter(x => norm(x.title).includes(k)), inText = L.filter(x => !named.includes(x));
+    const v = q.value.trim().replace(/\s+/g, ' '), k = norm(v), L0 = k ? hits(v) : [], cor = k && !L0.length ? corrige(v) : '', L = cor ? hits(cor) : L0;
+    const ligne = x => noteRow(x, 0, extrait(x, cor || v));
+    const named = cor ? [] : L.filter(x => norm(x.title).includes(k)), inText = L.filter(x => !named.includes(x));
     const cmds = GOTO.filter(c => norm(c[0]).includes(k));
     acts = cmds.map(c => c[2]);
     let h = named.map(ligne).join('') + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
     if (k && !named.some(x => norm(x.title) === k)) { acts.push(() => editNote(null, { title: v })); h += row(acts.length - 1, 'plus', `Créer « ${v} »`, 'Nouvelle note'); }
     // Entrée : 1re note au titre proche, sinon commande, sinon création
-    out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm('Aussi trouvé', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(ligne).join('')}</div>` : '');
+    out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm(cor ? `Proche : ${esc(cor)}` : 'Aussi trouvé', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(ligne).join('')}</div>` : '');
   };
   out.onclick = e => { const b = e.target.closest('[data-qa]'); if (b) { e.preventDefault(); e.stopPropagation(); acts[+b.dataset.qa]?.(); } };
   q.oninput = draw; draw(); setTimeout(() => q.focus(), 120);

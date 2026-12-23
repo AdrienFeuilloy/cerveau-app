@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comprendre, pourListe, articles, rayon } from '../saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon } from '../saisie.js';
 const A = '2026-12-22'; // un mardi
 const c = (t, h) => { const r = comprendre(t, A, h); return [r.texte, r.due, r.heure, r.tache]; };
 
@@ -48,4 +48,10 @@ test('tâche qui revient : comprise, puis recréée à la coche', async () => {
   assert.equal(suiteLigne('- [x] Loyer 📅 2026-01-31 🔁 mois ✅ 2026-12-23', a), '- [ ] Loyer 📅 2026-12-31 🔁 mois');
   assert.equal(suiteLigne('- [x] Arroser 📅 2026-12-10 🔁 jour ⏰ 2026-12-10 18:00 🆔 ab1', a), '- [ ] Arroser 📅 2026-12-24 🔁 jour ⏰ 2026-12-24 18:00');
   assert.equal(suiteLigne('- [x] Une fois ✅ 2026-12-23', a), '');
+});
+
+test('mot mal tapé : le mot connu le plus proche', () => {
+  const t = 'le questionnaire de sarah, la recette et la facture ; import du logo';
+  for (const [a, b] of [['questionaire', 'questionnaire'], ['questionair', 'questionnaire'], ['recete', 'recette'], ['sarha', 'sarah'], ['factrue', 'facture']]) assert.equal(motProche(a, t), b, a);
+  for (const a of ['xyzxyz', 'lgo', 'violette']) assert.equal(motProche(a, t), '', a);
 });
