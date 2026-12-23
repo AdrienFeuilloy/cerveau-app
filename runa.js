@@ -127,9 +127,11 @@ export function prochaine(tasks, today, ignore = []) {
   const days = d => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5);
   const score = t => {
     const n = t.due ? days(t.due) : null;
-    let s = n === null ? 5 : n < 0 ? 40 + Math.min(-n, 10) : n === 0 ? 35 : n <= 3 ? 20 : 8;
-    if (t.near) s += 15;
-    if (t.text.length <= 45) s += 5; // un petit morceau d'abord
+    // plus l'échéance est proche, plus elle compte ; la priorité et le reste départagent sans passer devant aujourd'hui
+    let s = n === null ? 4 : n < 0 ? 70 + Math.min(-n, 10) : n === 0 ? 55 : n <= 3 ? 26 - 2 * n : Math.max(6, 18 - (n - 4) * 0.4);
+    s += /🔺|⏫/u.test(t.text) ? 4 : /🔼/u.test(t.text) ? 2 : /🔽|⏬/u.test(t.text) ? -3 : 0;
+    if (t.near) s += 6;
+    if (t.text.length <= 45) s += 2; // un petit morceau d'abord
     return s;
   };
   return tasks.filter(t => !ignore.includes(t.key)).sort((a, b) => score(b) - score(a) || a.text.length - b.text.length)[0] || null;

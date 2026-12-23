@@ -20,6 +20,13 @@ test('« Et maintenant ? » : le retard passe avant, puis le petit morceau, et o
   assert.equal(prochaine(l, '2026-12-18', ['a', 'b', 'c', 'd']), null);
 });
 
+test('« Et maintenant ? » : échéance proche avant lointaine, priorité prise en compte, aujourd’hui toujours devant', () => {
+  const l = [T('loin', 'Visuels', '2027-01-25', true), T('lundi', 'Choisir douze œuvres pour la page d’accueil du site', '2026-12-28'), T('mi', 'Devis', '2027-01-11')];
+  assert.equal(prochaine(l, '2026-12-23').key, 'lundi');
+  assert.equal(prochaine([T('a', 'Trier', '2027-01-11'), T('b', 'Relire 🔽', '2027-01-11'), T('c', 'Payer ⏫', '2027-01-11')], '2026-12-23').key, 'c');
+  assert.equal(prochaine([T('d', 'Appeler ⏫', '2026-12-24', true), T('j', 'Ranger 🔽', '2026-12-23')], '2026-12-23').key, 'j');
+});
+
 test('défi : la durée suit la longueur de la tâche', () => {
   assert.deepEqual(['Appeler', 'x'.repeat(50), 'x'.repeat(90)].map(minutes), [10, 15, 25]);
   assert.match(defi(T('a', 'Appeler', ''), 's'), /Appeler/);

@@ -947,6 +947,13 @@ function archiveRecap() {
   else { let e = h + 1; while (e < T.length && !/^#{1,6}\s/.test(T[e])) e++; out = [...T.slice(0, h + 1), ...L, '', ...T.slice(e)].join('\n'); }
   if (out !== notes[p].text) saveNote(p, out);
 }
+// Réponse à « La première chose de demain ? » : devient une tâche datée (après minuit, « demain » = le jour qui commence)
+function prevoirDemain(v) {
+  if (/^(rien|aucune?|je (ne )?sais pas|on verra|bof)(?!\p{L})/iu.test(v)) return '';
+  const c = lu(v), due = c.due || addDays(today(), new Date().getHours() < 5 ? 0 : 1);
+  createNote(uniquePath(dirOf('boite'), firstLine(c.texte)), build({ cree: today() }, ligneTache(c.due ? v : c.texte, c.due ? '' : due) + '\n'));
+  return quand({ ...c, due });
+}
 // « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
 function recapDay(force) {
   const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5), mo = typeof force === 'string' ? force : moment(new Date().getHours());
@@ -1007,7 +1014,7 @@ function recapDay(force) {
   pan.addEventListener('click', e => {
     const rm = e.target.closest('[data-rm]'); if (rm) return recapDay(rm.dataset.rm);
     const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
-    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; return toast('Noté dans ton journal'); }
+    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; const p = f.dataset.k === 'Demain' && prevoirDemain(v); if (p) render(); return toast(p ? `Prévu pour ${p}, et noté dans ton journal` : 'Noté dans ton journal'); }
     const c = e.target.closest('.chip'); if (!c || c.disabled) return;
     const q = c.parentElement.dataset.q;
     if (q) { noteJournal(`${q} : ${c.dataset.v}`); $$('.chip', c.parentElement).forEach(x => { x.disabled = true; x.classList.toggle('on', x === c); }); toast('Noté dans ton journal'); }
@@ -1217,7 +1224,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.4</p>
+      <p class="foot">Cerveau · v2.54.5</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
