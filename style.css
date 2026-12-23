@@ -778,3 +778,4 @@ details.para[data-k][open] summary::before,.appsd[open] summary::before{transfor
 .appsd summary{list-style:none;cursor:pointer;display:inline-flex;gap:6px;align-items:center;min-height:44px;padding:0 12px;font:500 12.5px var(--mono);letter-spacing:.06em;color:var(--mut)}
 .appsd summary::-webkit-details-marker{display:none}
 .appsd .apps{margin-top:0}
+.accstop{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--acc);background:var(--sheet);color:var(--ink);font:600 13px var(--sans);box-shadow:0 6px 24px rgba(0,0,0,.28)}

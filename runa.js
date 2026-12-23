@@ -217,3 +217,30 @@ export function bonjour(h, prenom = '', last = -1, rnd = Math.random, absMin = n
   return { i, texte: l[i].replace('{p0}', prenom ? prenom + ', ' : '').replace('{p}', prenom ? ', ' + prenom : '') };
 }
 export const BONJOURS = BONJOUR;
+
+/* ---------- Accueil du matin et du soir : musique de fond + Runa dit le récap. Dit à voix haute : piquant, jamais coquin ni perso, chiffres seulement ---------- */
+const ACC = {
+  matin: ['Debout{p}. Le soleil n’est pas levé, mais ta liste, elle, a déjà ouvert les deux yeux.', 'Bonjour{p}. Pas de café, pas de pitié : voici ta journée.', 'Réveille-toi{p}. Le monde ne va pas se sauver tout seul, et ta liste non plus.', 'Salut{p}. Je ne suis pas du matin, mais ta liste si. Écoute-moi bien.', 'Allez{p}, ouvre un œil. L’autre, garde-le pour les retards.'],
+  soir: ['Bonsoir{p}. Le feu est allumé, voici le bulletin. Je ne triche pas, moi.', 'Ferme la boutique{p}. Je fais les comptes, et ils sont têtus.', 'Fin de journée{p}. Pose les armes, je lis le bilan, accroche-toi.', 'Bonsoir{p}. On fait le tri entre ce qui est fait et ce que tu repousses.', 'Bonsoir{p}. Je te dis ce que tu as vraiment fait, version sans filtre.'],
+};
+const FERME = { matin: ['Voilà. Maintenant tu fais, tu ne regardes pas.', 'C’est dit. Le reste, c’est toi.', 'Allez, au boulot, la liste ne se cochera pas par magie.'], jour: ['Voilà. Maintenant tu fais, tu ne regardes pas.', 'C’est dit. Le reste, c’est toi.'], soir: ['Maintenant, lâche ce téléphone.', 'Va dormir, demain je serai pire.', 'Bonne nuit, et sois un peu fier de toi.'] };
+const nb = (n, un, pl) => `${n} ${n > 1 ? pl : un}`;
+const heureDite = hm => { const [h, m] = hm.split(':').map(Number); return `${h} heure${h > 1 ? 's' : ''}${m ? ' ' + m : ''}`; };
+// c = { creneau: 'matin'|'jour'|'soir', reste, retard, fait, demain, rdv: 'HH:MM'|null } : le récap déjà calculé par l'appli
+export function accueilVocal(c, prenom = '', last = -1, rnd = Math.random) {
+  const intros = c.creneau === 'jour' ? BONJOUR.jour : ACC[c.creneau], ok = intros.map((_, i) => i).filter(i => i !== last), i = ok[Math.floor(rnd() * ok.length)];
+  const p = (t) => t.replace('{p0}', prenom ? prenom + ', ' : '').replace('{p}', prenom ? ', ' + prenom : '');
+  const out = [p(intros[i])];
+  if (c.creneau === 'soir') {
+    out.push(c.fait ? `Aujourd’hui, tu as bouclé ${nb(c.fait, 'tâche', 'tâches')}.` : 'Rien de coché aujourd’hui. Ça arrive.');
+    if (c.reste) out.push(`Il en reste ${c.reste}${c.retard ? `, dont ${c.retard} en retard` : ''}.`);
+    out.push(c.demain ? `Demain, ${nb(c.demain, 'chose', 'choses')} au programme.` : 'Demain est vide. Profites-en.');
+  } else {
+    out.push(c.reste ? `Au programme, ${nb(c.reste, 'tâche', 'tâches')}${c.retard ? `, dont ${c.retard} en retard. Elles te regardent de travers` : ''}.` : 'Rien d’urgent aujourd’hui. Avance sur ce qui compte.');
+    if (!c.retard && c.reste) out.push('Et rien en retard. C’est rare, savoure.');
+    out.push(c.rdv ? `Prochain rendez-vous à ${heureDite(c.rdv)}.` : 'Aucun rendez-vous : la journée est à toi.');
+  }
+  const f = FERME[c.creneau];
+  out.push(f[Math.floor(rnd() * f.length)]);
+  return { i, phrases: out };
+}

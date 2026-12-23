@@ -6,7 +6,7 @@
    ========================================================== */
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
-import { bonjour, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
+import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -966,11 +966,16 @@ function prevoirDemain(v) {
   createNote(uniquePath(dirOf('boite'), firstLine(c.texte)), build({ cree: today() }, ligneTache(c.due ? v : c.texte, c.due ? '' : due) + '\n'));
   return quand({ ...c, due });
 }
-// « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
-function recapDay(force) {
-  const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5), mo = typeof force === 'string' ? force : moment(new Date().getHours());
+// Données du récap (jour, rendez-vous, tâches du jour et en retard) : partagées par l'écran et par l'accueil vocal
+function recapBase() {
+  const I = buildIndex(), d = today(), d2 = addDays(d, 1), now = new Date().toTimeString().slice(0, 5);
   const evs = day => calEvents().filter(e => evOn(e, day)).sort(evSort);
   const E = evs(d), T = I.tasks.filter(t => !t.done && t.due && t.due <= d && inS2(t)).sort((a, b) => a.due.localeCompare(b.due)), late = T.filter(t => t.due < d);
+  return { I, d, d2, now, evs, E, T, late };
+}
+// « Récap du jour » : le matin un briefing pour partir fort, le soir un récap terre à terre
+function recapDay(force) {
+  const { I, d, d2, now, evs, E, T, late } = recapBase(), mo = typeof force === 'string' ? force : moment(new Date().getHours());
   const hm = s => s.slice(11, 16).replace(':', 'h'), ttl = e => calPlain[e.id] || '🔒 titre chiffré';
   const O = p => `data-open="${esc(p)}"`, G = v => `data-go="${v}"`;
   const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
@@ -1236,7 +1241,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.55.1</p>
+      <p class="foot">Cerveau · v2.56.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1327,7 +1332,7 @@ function vToday(I, lateAll) {
   const mo = moment(new Date().getHours());
   const tc = tacheChrono(I);
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small>'}</span></button>`
-    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button>${/^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">♪</span>Musique</a>` : `<button class="rchip" data-act="musique"><span aria-hidden="true">♪</span>Musique</button>`}</div>` + vic;
+    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button><button class="rchip" data-act="accueil"><span aria-hidden="true">♪</span>Mon accueil</button>${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">♪</span>Musique</a>` : ''}</div>` + vic;
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`
@@ -1899,7 +1904,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -2889,7 +2894,10 @@ function settings(focus) {
     </details><details class="sdet"><summary>Musique et voix de Runa</summary>
     ${f('sM', 'Lien ouvert par ♪ Musique (reste sur cet appareil)', cfg.musique || '', 'type="url" autocapitalize="off" placeholder="https://…"')}
     <p class="hint" style="margin:-6px 0 8px">Une playlist ou une recherche de ton appli de musique (Spotify, Deezer, YouTube Music…) : copie son lien de partage.</p>
-    <label class="hint" style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input type="checkbox" id="sV" ${cfg.voix !== false ? 'checked' : ''}> Runa dit bonjour à voix haute à l’ouverture</label>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input type="checkbox" id="sV" ${cfg.voix !== false ? 'checked' : ''}> Runa m’accueille à voix haute (musique en fond le matin et le soir)</label>
+    <div class="fld"><label for="sF">Ma musique d’accueil (un fichier de ce téléphone)</label><input type="file" id="sF" accept="audio/*,.m4a,.mp3,.ogg,.wav"></div>
+    <p class="hint" id="sFm" style="margin:-6px 0 8px">${localStorage.getItem(MUS) ? '✓ ' + esc(localStorage.getItem(MUS)) + ' · gardée sur cet appareil' : 'Aucun fichier. Il reste sur cet appareil, jamais envoyé nulle part.'}</p>
+    <button type="button" class="btn sm line" id="sFx" style="margin:0 0 14px">Retirer la musique</button>
     </details><details class="sdet"><summary>Session de travail</summary>
     ${f('sW', 'Lien ouvert par 🛠️ en bas de page (reste sur cet appareil)', cfg.work || '', 'type="url" autocapitalize="off" placeholder="https://…"')}
     </details><details class="sdet"><summary>Notifications</summary>
@@ -2901,6 +2909,8 @@ function settings(focus) {
     <details class="sdet"><summary>Avancé</summary>
     <div class="btns" style="margin-top:4px"><button class="btn line" id="sReload">Tout recharger depuis GitHub</button><button class="btn bad" id="sOut">Se déconnecter de cet appareil</button><button type="button" class="btn bad line" data-act="logoutall">Déconnecter tous les autres appareils</button></div></details>`);
   const getTh = chipGroup(pan, 'sTh');
+  $('#sF', pan).onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await choisirPiste(f); $('#sFm', pan).textContent = '✓ ' + f.name + ' · gardée sur cet appareil'; } catch (e) { $('#sFm', pan).textContent = '✗ Impossible de garder ce fichier : ' + e.message; } };
+  $('#sFx', pan).onclick = async () => { try { await retirerPiste(); $('#sFm', pan).textContent = 'Musique retirée.'; } catch (e) { toast('✗ ' + e.message); } };
   $('#sPush', pan).onclick = () => enablePush(t => { $('#sMsg', pan).textContent = t; toast(t); });
   $('#sKeys', pan).onclick = () => makePushKeys($('#sKeyBox', pan)).catch(e => toast('✗ ' + e.message));
   if (focus === 'work') setTimeout(() => { $('#sW', pan).closest('details').open = true; $('#sW', pan).scrollIntoView({ block: 'center' }); $('#sW', pan).focus(); }, 200);
@@ -2963,21 +2973,85 @@ function splash() {
   setTimeout(finish, 2200); el.addEventListener('pointerdown', finish);
 }
 
-/* Accueil vocal : le navigateur interdit de parler sans geste, donc la phrase part au premier toucher (une fois par ouverture) */
-function dire(ev) {
+/* Accueil de Runa : musique de l'utilisateur en fond + voix par-dessus. Le navigateur interdit son et voix sans geste :
+   tout part au premier toucher de l'ouverture ou depuis « Mon accueil ». La musique est un fichier choisi dans les réglages,
+   gardé dans IndexedDB sur l'appareil (jamais envoyé, jamais dans un dépôt). Tout est dans des try : un souci de son n'empêche jamais l'appli de s'ouvrir. */
+const MUS = P + 'piste'; // nom du fichier choisi (le fichier lui-même est dans IndexedDB)
+const musOp = (mode, fn) => new Promise((ok, ko) => {
+  const r = indexedDB.open('sc-musique', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('m');
+  r.onerror = () => ko(r.error);
+  r.onsuccess = () => { const db = r.result, tx = db.transaction('m', mode), q = fn(tx.objectStore('m')); tx.oncomplete = () => { db.close(); ok(q.result); }; tx.onerror = tx.onabort = () => ko(tx.error); };
+});
+let piste = null; // Blob de la musique, chargé au démarrage pour pouvoir jouer dans le geste de l'utilisateur
+try { if (localStorage.getItem(MUS)) musOp('readonly', s => s.get('piste')).then(b => { piste = b || null; }).catch(() => { }); } catch { }
+async function choisirPiste(f) { await musOp('readwrite', s => s.put(f, 'piste')); localStorage.setItem(MUS, f.name); piste = f; try { navigator.storage?.persist?.(); } catch { } }
+async function retirerPiste() { await musOp('readwrite', s => s.delete('piste')); localStorage.removeItem(MUS); piste = null; }
+
+let acc = null;
+function fondu(audio, vers, ms, fin) {
+  clearInterval(audio._f); const v0 = audio.volume, t0 = Date.now();
+  audio._f = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); try { audio.volume = v0 + (vers - v0) * k; } catch { } if (k === 1) { clearInterval(audio._f); fin?.(); } }, 60);
+}
+function arreter(doux) {
+  const a = acc; if (!a) return; acc = null;
+  clearTimeout(a.t); clearTimeout(a.sec); a.btn?.remove();
+  try { speechSynthesis.cancel(); } catch { }
+  const fin = () => { try { a.audio?.pause(); URL.revokeObjectURL(a.url); } catch { } };
+  if (doux && a.audio) fondu(a.audio, 0, 2500, fin); else { clearInterval(a.audio?._f); fin(); }
+}
+function jouerAccueil(phrases, musique) {
+  if (acc) return;
   try {
-    if (cfg.voix === false || ev?.target?.closest?.('.rchip[href]') || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
-    const vs = speechSynthesis.getVoices(), fr = vs.filter(v => /^fr/i.test(v.lang));
-    if (vs.length && !fr.length) return; // aucune voix française : on se tait plutôt que de parler avec un accent anglais
-    const last = +localStorage.getItem(P + 'bj'), t0 = +localStorage.getItem(P + 'bjt'), now = Date.now();
-    const b = bonjour(new Date().getHours(), cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null);
-    const u = new SpeechSynthesisUtterance(b.texte); u.lang = 'fr-FR'; u.rate = 1;
-    if (fr.length) u.voice = fr.find(v => v.localService) || fr[0];
-    speechSynthesis.speak(u);
-    localStorage.setItem(P + 'bj', String(b.i)); localStorage.setItem(P + 'bjt', String(now));
+    const a = { reprises: 0 };
+    if (musique && piste) {
+      a.url = URL.createObjectURL(piste); a.audio = new Audio(a.url); a.audio.loop = true; a.audio.volume = 0;
+      a.audio.play().then(() => fondu(a.audio, .5, 1500), () => { a.audio = null; });
+      // Si le système coupe la musique quand la voix prend le son, on la relance (3 fois au plus)
+      a.audio.addEventListener('pause', () => { if (acc === a && a.reprises++ < 3) setTimeout(() => acc === a && a.audio?.play().catch(() => { }), 400); });
+    }
+    const vs = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined' && cfg.voix !== false && phrases.length ? speechSynthesis.getVoices() : null, fr = vs ? vs.filter(v => /^fr/i.test(v.lang)) : [];
+    const parle = vs && !(vs.length && !fr.length); // aucune voix française : on se tait plutôt que de parler avec un accent anglais
+    if (!parle && !a.audio) return;
+    acc = a;
+    a.btn = document.createElement('button'); a.btn.className = 'accstop'; a.btn.textContent = '■ Couper'; a.btn.onclick = ev => { ev.stopPropagation(); arreter(); }; document.body.append(a.btn);
+    const fini = () => { if (acc !== a) return; clearTimeout(a.sec); if (a.audio) { fondu(a.audio, .5, 800); a.t = setTimeout(() => arreter(true), 4000); } else arreter(); };
+    if (!parle) { a.t = setTimeout(() => arreter(true), 30000); return; }
+    a.t = setTimeout(() => { try {
+      if (acc !== a) return;
+      if (a.audio) fondu(a.audio, .14, 700); // la musique baisse sous la voix
+      phrases.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); u.lang = 'fr-FR'; if (fr.length) u.voice = fr.find(v => v.localService) || fr[0]; if (i === phrases.length - 1) u.onend = u.onerror = fini; speechSynthesis.speak(u); });
+      a.sec = setTimeout(fini, phrases.join(' ').length * 100 + 8000); // filet : certains navigateurs n'envoient jamais « fin »
+    } catch (e) { console.error(e); arreter(); } }, a.audio ? 2500 : 0);
+  } catch (e) { console.error(e); arreter(); }
+}
+function accueilPoints(cr) {
+  try {
+    const c = recapBase(), r = c.E.find(e => !e.ad && e.s.slice(11, 16) >= c.now), k = P + 'ac' + cr, last = +localStorage.getItem(k);
+    const v = accueilVocal({ creneau: cr, reste: c.T.length, retard: c.late.length, rdv: r ? r.s.slice(11, 16) : null, fait: c.I.tasks.filter(t => t.done && t.doneAt === c.d && inS2(t)).length, demain: c.I.tasks.filter(t => !t.done && t.due === c.d2 && inS2(t)).length + c.evs(c.d2).length }, cfg.prenom, Number.isNaN(last) ? -1 : last);
+    localStorage.setItem(k, String(v.i));
+    jouerAccueil(v.phrases, true);
   } catch (e) { console.error(e); }
 }
-addEventListener('click', dire, { once: true });
+function accueilBouton() {
+  if (acc) return arreter(true);
+  if (!piste && cfg.voix === false) return toast('Choisis ta musique dans Réglages › Musique et voix de Runa');
+  const h = new Date().getHours(); accueilPoints(h < 12 ? 'matin' : h >= 17 ? 'soir' : 'jour');
+}
+/* Premier toucher de l'ouverture : accueil complet une fois par matin et par soir, sinon le bonjour court */
+function dire(ev) {
+  try {
+    if (cfg.voix === false || acc) return;
+    const h = new Date().getHours(), cr = h >= 5 && h < 12 ? 'matin' : h >= 18 ? 'soir' : null, cle = today() + cr;
+    if (cr && localStorage.getItem(P + 'acd') !== cle) { localStorage.setItem(P + 'acd', cle); return accueilPoints(cr); }
+    const last = +localStorage.getItem(P + 'bj'), t0 = +localStorage.getItem(P + 'bjt'), now = Date.now();
+    const b = bonjour(h, cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null);
+    localStorage.setItem(P + 'bj', String(b.i)); localStorage.setItem(P + 'bjt', String(now));
+    jouerAccueil([b.texte], false);
+  } catch (e) { console.error(e); }
+}
+let deja = false;
+addEventListener('click', ev => { if (deja || ev.target?.closest?.('.accstop,[data-act="accueil"],.rchip[href]')) return; deja = true; dire(ev); });
 
 // Premier affichage : une erreur s'affiche au lieu de bloquer l'appli, et la synchro démarre quand même
 function demarrer() { try { render(); } catch (e) { console.error(e); $('#view').innerHTML = `<p class="lead">L’écran n’a pas pu s’afficher. Tes notes sont gardées.</p><p class="empty">${esc(e.message)}</p>`; } }

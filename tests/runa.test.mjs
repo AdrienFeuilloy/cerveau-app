@@ -77,3 +77,17 @@ test('bonjour vocal : retour rapide et longue absence ont leurs phrases', () => 
   assert.ok(BONJOURS.vite.includes(bonjour(14, '', -1, () => 0, 5).texte.replace('{p}', '')) || /Déjà de retour/.test(bonjour(14, '', -1, () => 0, 5).texte));
   assert.match(bonjour(14, '', -1, () => 0, 4000).texte, /revenant/);
 });
+
+test('accueil vocal : matin et soir disent le récap en phrases courtes, sans rien de perso', async () => {
+  const { accueilVocal } = await import('../runa.js');
+  const m = accueilVocal({ creneau: 'matin', reste: 4, retard: 2, rdv: '10:30', fait: 0, demain: 0 }, 'Léa', -1, () => 0);
+  assert.match(m.phrases.join(' '), /4 tâches, dont 2 en retard/);
+  assert.match(m.phrases.join(' '), /10 heures 30/);
+  assert.match(m.phrases[0], /, Léa/);
+  const s = accueilVocal({ creneau: 'soir', reste: 1, retard: 0, rdv: null, fait: 3, demain: 0 }, '', m.i, () => 0.99);
+  assert.match(s.phrases.join(' '), /3 tâches/);
+  assert.match(s.phrases.join(' '), /Demain est vide/);
+  const v = accueilVocal({ creneau: 'matin', reste: 0, retard: 0, rdv: null }, '', 2, () => 0);
+  assert.notEqual(v.i, 2);
+  assert.match(v.phrases.join(' '), /Aucun rendez-vous/);
+});
