@@ -27,11 +27,33 @@ const DATES = [
   [new RegExp('(?<!(?:le|chaque)\\s+)' + AV + PREP + `(${J})(?:\\s+prochain)?` + AP, 'iu'), (m, a) => prochain(JOURS.indexOf(norm(m[1])), a)],
 ].map(([r, f]) => [typeof r === 'string' ? new RegExp(r.slice(0, -AP.length), 'iu') : r, f]);
 
+const REPETE = new RegExp(AV + `(?:chaque|tous\\s+les|toutes\\s+les)\\s+(jours?|semaines?|mois|(?:${J})s?)` + AP, 'iu');
+const ajouteMois = (iso, n) => { const [y, m, j] = iso.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1, 12)), fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate(); d.setUTCDate(Math.min(j, fin)); return d.toISOString().slice(0, 10); };
+// Prochaine échéance d'une tâche qui revient (rep = jour | semaine | mois | lundi…) : toujours après aujourd'hui, même si on la coche en retard.
+// Premier tour (incl) : aujourd'hui compte pour un jour, un jour de semaine reste le prochain à venir.
+export function suivante(rep, due, auj, premier = false) {
+  const wd = JOURS.indexOf(rep);
+  if (wd >= 0) return prochain(wd, due > auj ? due : auj);
+  let d = due || auj; if (premier) return rep === 'jour' ? auj : rep === 'semaine' ? plus(auj, 7) : ajouteMois(auj, 1);
+  const b = d; // le mois repart toujours de la date d'origine (31 janvier → 28 février → 31 mars)
+  for (let i = 1; i < 400 && d <= auj; i++) d = rep === 'jour' ? plus(b, i) : rep === 'semaine' ? plus(b, 7 * i) : ajouteMois(b, i);
+  return d;
+}
+// Ligne de la prochaine occurrence d'une tâche cochée avec 🔁, ou '' si elle ne revient pas
+export function suiteLigne(ligne, auj) {
+  const r = /🔁\s*(\S+)/u.exec(ligne); if (!r) return '';
+  const rep = norm(r[1]), due = (/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(ligne) || [])[1] || '', n = suivante(rep, due, auj);
+  let l = ligne.replace(/\[[xX]\]/, '[ ]').replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/gu, '').replace(/\s*🆔\s*[\w-]+/gu, '').replace(/(⏰\s*)\d{4}-\d{2}-\d{2}/u, '$1' + n);
+  return /📅/u.test(l) ? l.replace(/(📅\s*)\d{4}-\d{2}-\d{2}/u, '$1' + n) : l.replace(/\s*$/, ' 📅 ' + n);
+}
+
 // → { texte (sans la date), due, heure, tache }. Récit au passé ou long texte : laissé tel quel.
 export function comprendre(brut, auj, maintenant = '00:00') {
-  const t = String(brut).trim(), rien = { texte: t, due: '', heure: '', tache: false };
+  const t = String(brut).trim(), rien = { texte: t, due: '', heure: '', tache: false, repete: '' };
   if (!t || t.includes('\n') || t.length > 160 || /https?:\/\//.test(t) || /(?<!\p{L})(?:j['’]ai|j['’]étais|c['’]était|on a|il a|elle a|hier)(?!\p{L})/iu.test(t)) return rien;
-  let texte = t, due = '', heure = '';
+  let texte = t, due = '', heure = '', repete = '';
+  const rp = REPETE.exec(texte); // « chaque lundi », « tous les mois »
+  if (rp) { repete = norm(rp[1]).replace(/(?<!moi)s$/, ''); texte = texte.slice(0, rp.index) + ' ' + texte.slice(rp.index + rp[0].length); }
   const prendre = (i, n) => { texte = texte.slice(0, i) + ' ' + texte.slice(i + n); };
   const hh = (h, m) => +h < 24 && +(m || 0) < 60 ? `${p2(h)}:${m || '00'}` : '';
   for (const [r, f] of DATES) {
@@ -45,10 +67,12 @@ export function comprendre(brut, auj, maintenant = '00:00') {
   }
   const h = new RegExp(AV + '(?:à|vers)\\s+' + HEURE, 'iu').exec(texte);
   if (h && hh(h[1], h[2])) { heure = hh(h[1], h[2]); if (!due) due = heure > maintenant ? auj : plus(auj, 1); prendre(h.index, h[0].length); }
+  if (repete && !due && !VERBES.has(norm(t.split(/[\s,:]/)[0]))) return rien; // « Fermé chaque lundi » est un constat, pas une tâche
+  if (repete && !due) due = suivante(repete, '', auj, true);
   texte = texte.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '');
   if (!/\p{L}/u.test(texte)) return rien;
   texte = texte[0].toUpperCase() + texte.slice(1);
-  return { texte, due, heure, tache: !!due || VERBES.has(norm(t.split(/[\s,:]/)[0])) };
+  return { texte, due, heure, repete, tache: !!due || VERBES.has(norm(t.split(/[\s,:]/)[0])) };
 }
 
 // « Courses : lait, œufs » → { titre, articles } si une liste porte ce nom

@@ -7,7 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
-import { comprendre, pourListe, articles, rayon } from './saisie.js';
+import { comprendre, pourListe, articles, rayon, suiteLigne } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -529,8 +529,8 @@ function tasksOf(x) {
     const start = (/🛫\s*(\d{4}-\d{2}-\d{2})/u.exec(rest) || [])[1] || '';
     const rem = (/⏰\s*(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2})/u.exec(rest) || [])[1] || '';
     const text = rest.replace(/⏰\s*\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/gu, '').replace(/[📅✅⏳🛫]\s*\d{4}-\d{2}-\d{2}/gu, '').replace(/🆔\s*[\w-]+/gu, '').replace(/\s+/g, ' ').trim();
-    const id = (/🆔\s*([\w-]+)/u.exec(rest) || [])[1] || '';
-    if (text) out.push({ path: x.path, line: i, raw: l, done: m[2] !== ' ', text, due, doneAt, note: x, id, rem, start });
+    const id = (/🆔\s*([\w-]+)/u.exec(rest) || [])[1] || '', repete = (/🔁\s*(\S+)/u.exec(rest) || [])[1] || '';
+    if (text) out.push({ path: x.path, line: i, raw: l, done: m[2] !== ' ', text: text.replace(/🔁\s*\S+/gu, '').replace(/\s+/g, ' ').trim(), due, doneAt, note: x, id, rem, start, repete });
   });
   return out;
 }
@@ -558,6 +558,7 @@ function toggleLine(path, idx, raw) {
   const m = TASK.exec(L[i]); if (!m) return;
   const done = m[2] !== ' ';
   L[i] = done ? L[i].replace(/\[[xX]\]/, '[ ]').replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, '') : L[i].replace('[ ]', '[x]').replace(/\s*$/, '') + ' ✅ ' + today();
+  if (!done) { const nx = suiteLigne(L[i], today()); if (nx) { L.splice(i + 1, 0, nx); toast('Elle revient : ' + dueLabel((/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(nx) || [])[1])); } } // shortcut: décocher ne retire pas la suivante
   saveNote(path, L.join('\n'));
   if (!done) vibrate();
   return !done;
@@ -599,7 +600,7 @@ function quickAdd(path, heading, entry) {
 const heureNow = () => new Date().toTimeString().slice(0, 5);
 const lu = t => comprendre(t, today(), heureNow());
 const quand = c => (c.due ? dueLabel(c.due) : '') + (c.heure ? ` à ${c.heure.replace(':', 'h').replace('h00', 'h')}` : '');
-const ligneTache = (l, due = '') => { if (TASK.test(l)) return l; const c = due ? { texte: l, due } : lu(l); return `- [ ] ${c.texte}${c.due ? ' 📅 ' + c.due : ''}${c.heure ? ` ⏰ ${c.due} ${c.heure}` : ''}`; };
+const ligneTache = (l, due = '') => { if (TASK.test(l)) return l; const c = due ? { texte: l, due } : lu(l); return `- [ ] ${c.texte}${c.due ? ' 📅 ' + c.due : ''}${c.repete ? ' 🔁 ' + c.repete : ''}${c.heure ? ` ⏰ ${c.due} ${c.heure}` : ''}`; };
 const listes = I => I.idx.filter(x => x.fm.type === 'liste' && x.kind !== 'archive');
 // Article déjà connu : décoché au lieu d'être ajouté en double. Sinon rangé dans son rayon, à défaut dans « Divers ».
 function ajouterListe(path, A) {
@@ -616,7 +617,7 @@ function versListe(texte) { const X = listes(buildIndex()), l = pourListe(texte,
 // Donne une date à une tâche sans rouvrir sa fiche
 function dater(t, due) {
   const L = notes[t.path]?.text.split('\n') || [], i = L[t.line] === t.raw ? t.line : L.indexOf(t.raw); if (i < 0) return toast('La tâche a changé, réessaie');
-  L[i] = L[i].replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/u, '').trimEnd() + ' 📅 ' + due; saveNote(t.path, L.join('\n')); toast(`Prévu ${dueLabel(due)}`);
+  L[i] = L[i].replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/u, '').replace(/(⏰\s*)\d{4}-\d{2}-\d{2}/u, '$1' + due).trimEnd() + ' 📅 ' + due; saveNote(t.path, L.join('\n')); toast(`Prévu ${dueLabel(due)}`);
 }
 // Tâches sans date : la première de chaque note, la plus ancienne d'abord. « Plus tard » la laisse dormir deux semaines.
 const cleDort = t => t.path + '|' + t.text;
@@ -775,8 +776,8 @@ const lbl = (t, more = '', go = '', cls = '') => `<div class="lbl ${cls}"><b>${e
 const domsHTML = () => `<div class="doms" role="tablist">${[['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="${sphere === k ? 'on' : ''}" data-sph="${esc(k)}" style="--c:${k ? sc(k) : 'var(--ink)'}">${dot(k)}${esc(l)}</button>`).join('')}</div>`;
 function taskRow(t, ctx = true) {
   const i = TK.push(t) - 1, late = !t.done && t.due && t.due < today();
-  const bits = [t.due && !t.done ? `<span class="${late ? 'late' : ''} tdate" data-tmenu="${i}">${dueLabel(t.due)}</span>` : '', t.rem && !t.done ? `<span class="rem">⏰ ${t.rem.slice(11, 16).replace(':', 'h')}</span>` : '', t.done && t.doneAt ? `fait ${frDate(t.doneAt, { day: 'numeric', month: 'short' })}` : '', ctx ? esc(t.note.title) : ''].filter(Boolean);
-  return `<div class="row wrap ${t.done ? 'done' : ''}"><button class="ck" data-tk="${i}" aria-label="${t.done ? 'Rouvrir' : 'Cocher'}"></button><span class="m clk" data-th="${i}" style="cursor:pointer"><span class="t">${inline(t.text)}${t.id && threadCount(t.id) ? ` <span class="thb on">🧵 ${threadCount(t.id)}</span>` : ''}</span>${bits.length ? `<span class="s meta">${ctx && t.note.dom ? dot(t.note.dom) + ' ' : ''}${bits.join(' · ')}</span>` : ''}</span><button class="tmore" data-tmenu="${i}" aria-label="Modifier la tâche">${ico('edit', 15)}</button></div>`;
+  const bits = [t.due && !t.done ? `<span class="${late ? 'late' : ''} tdate" data-tmenu="${i}">${dueLabel(t.due)}</span>` : '', t.repete && !t.done ? `<span title="Revient : ${esc(t.repete)}">🔁 ${esc(t.repete)}</span>` : '', t.rem && !t.done ? `<span class="rem">⏰ ${t.rem.slice(11, 16).replace(':', 'h')}</span>` : '', t.done && t.doneAt ? `fait ${frDate(t.doneAt, { day: 'numeric', month: 'short' })}` : '', ctx ? esc(t.note.title) : ''].filter(Boolean);
+  return `<div class="row wrap ${t.done ? 'done' : ''}"><button class="ck" data-tk="${i}" aria-label="${t.done ? 'Rouvrir' : 'Cocher'}"></button><span class="m clk" data-th="${i}" style="cursor:pointer"><span class="t">${inline(t.text)}${t.id && threadCount(t.id) ? ` <span class="thb on">🧵 ${threadCount(t.id)}</span>` : ''}</span>${bits.length ? `<span class="s meta">${ctx && t.note.dom ? dot(t.note.dom) + ' ' : ''}${bits.join(' · ')}</span>` : ''}</span>${late ? `<button class="pp" data-pp="${i}" aria-label="Reporter à demain">Demain</button>` : ''}<button class="tmore" data-tmenu="${i}" aria-label="Modifier la tâche">${ico('edit', 15)}</button></div>`;
 }
 // Modifier une tâche : texte, échéance, ou la supprimer (avec son fil)
 function taskSheet(t) {
@@ -791,7 +792,7 @@ function taskSheet(t) {
   $('#tsOk', pan).onclick = () => {
     const [L, i] = locate(); if (i < 0) return;
     const m = TASK.exec(L[i]), rest = m[3], txt = $('#tsT', pan).value.replace(/\s+/g, ' ').trim() || t.text, due = getDue();
-    const hr = $('#tsR', pan).value, keep = [...rest.matchAll(/([✅⏳🛫]\s*\d{4}-\d{2}-\d{2}|🆔\s*[\w-]+)/gu)].map(x => x[0]);
+    const hr = $('#tsR', pan).value, keep = [...rest.matchAll(/([✅⏳🛫]\s*\d{4}-\d{2}-\d{2}|🆔\s*[\w-]+|🔁\s*\S+)/gu)].map(x => x[0]);
     if (hr) keep.unshift(`⏰ ${due || t.rem.slice(0, 10) || today()} ${hr}`);
     L[i] = `${m[1]}- [${m[2]}] ${txt}${due ? ' 📅 ' + due : ''}${keep.length ? ' ' + keep.join(' ') : ''}`;
     saveNote(t.path, L.join('\n')); vibrate(); toast('Tâche modifiée'); closeLayer(() => render()); render();
@@ -1198,7 +1199,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.53.1</p>
+      <p class="foot">Cerveau · v2.54.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1854,6 +1855,7 @@ document.addEventListener('click', e => {
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }
   if (e.target.closest('a[target]')) return;
   const dz = e.target.closest('[data-dort]'); if (dz) { const t = TK[+dz.dataset.dort]; if (t) { if (dz.dataset.d) dater(t, dz.dataset.d); else { (UI.dort ||= {})[cleDort(t)] = addDays(today(), 14); saveUI(); toast('Je te la ressors dans deux semaines'); } render(); } return; }
+  const pp = e.target.closest('[data-pp]'); if (pp) { const t = TK[+pp.dataset.pp]; if (t) { dater(t, addDays(today(), 1)); render(); } return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
   const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) { ping(tk); toast(phrase('victoire', String(Date.now()))); } render(); } return; }

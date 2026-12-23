@@ -768,3 +768,5 @@ html[data-theme="light"] .rchip.hot{color:color-mix(in srgb,var(--acc) 82%,#000)
 .tile.place{outline:3px solid var(--ember);outline-offset:1px}.tile.cache{opacity:.45}
 .ntools{flex-wrap:wrap}.bento.org .tl{padding-right:44px}.zl .tx{top:50%;bottom:auto;transform:translateY(-50%)}.bento.org .zl .tn{right:48px}.nt .tl b{min-width:0}
 details.para[data-k] .list{margin-left:0}
+
+.pp{border:1px solid var(--line,#8884);background:none;color:var(--acc);border-radius:999px;padding:0 12px;min-height:34px;align-self:center;font:inherit;font-size:13px;cursor:pointer;flex:none}

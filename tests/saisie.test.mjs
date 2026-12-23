@@ -39,3 +39,13 @@ test('liste nommée, articles et rayons', () => {
   const R = ['Bébé', 'Frais', 'Épicerie', 'Maison'];
   assert.equal(rayon('6 œufs', R), 'Frais'); assert.equal(rayon('Pâtes', R), 'Épicerie'); assert.equal(rayon('Papier cuisson au beurre', R), 'Maison'); assert.equal(rayon('Trombone', R), ''); assert.equal(rayon('Whisky', R), '');
 });
+
+test('tâche qui revient : comprise, puis recréée à la coche', async () => {
+  const { comprendre, suiteLigne } = await import('../saisie.js');
+  const a = '2026-12-23';
+  assert.deepEqual([comprendre('sortir les poubelles chaque lundi', a).repete, comprendre('sortir les poubelles chaque lundi', a).due], ['lundi', '2026-12-28']);
+  assert.equal(comprendre('payer le loyer tous les mois', a).repete, 'mois');
+  assert.equal(suiteLigne('- [x] Loyer 📅 2026-01-31 🔁 mois ✅ 2026-12-23', a), '- [ ] Loyer 📅 2026-12-31 🔁 mois');
+  assert.equal(suiteLigne('- [x] Arroser 📅 2026-12-10 🔁 jour ⏰ 2026-12-10 18:00 🆔 ab1', a), '- [ ] Arroser 📅 2026-12-24 🔁 jour ⏰ 2026-12-24 18:00');
+  assert.equal(suiteLigne('- [x] Une fois ✅ 2026-12-23', a), '');
+});
