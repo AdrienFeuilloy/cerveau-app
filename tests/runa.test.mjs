@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS } from '../runa.js';
+import { bonjour, BONJOURS, accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS } from '../runa.js';
 
 test('moment : matin, jour, soir', () => {
   assert.deepEqual([4, 5, 11, 12, 16, 17, 23].map(moment), ['soir', 'matin', 'matin', 'jour', 'jour', 'soir', 'soir']);
@@ -62,4 +62,13 @@ test('chaque phrase demandée par l’appli existe, quels que soient le nombre e
     for (const k of [...cles('phrase'), 'matin', 'soir']) ok(phrase(k, 'j' + j), k);
     for (const k of cles('parle')) for (const r of [0, 2]) ok(parle(k, n, 'j' + j, r), k);
   }
+});
+
+test('bonjour vocal : jamais deux fois la même, prénom facultatif, rien de coquin', () => {
+  for (const h of [8, 14, 21]) for (let last = -1; last < 3; last++) for (const r of [0, .5, .99]) {
+    const b = bonjour(h, '', last, () => r);
+    assert.notEqual(b.i, last); assert.ok(b.texte.length < 70 && !b.texte.includes('{p}'));
+  }
+  assert.match(bonjour(8, 'Léa', -1, () => 0).texte, /, Léa/);
+  assert.ok(Object.values(BONJOURS).flat().every(t => !/cul|bite|baise|sexe|chaud(e)? comme/i.test(t)));
 });

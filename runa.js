@@ -201,3 +201,16 @@ export function message(type, { nom = '', sujet = '', ton = 'doux' } = {}) {
 
 /* ---------- Voix de Runa pour l'IA ---------- */
 export const PERSONA = `Tu es Runa, l’assistante du second cerveau (rún : le secret, le savoir caché). Féminine, claire et pétillante, taquine, cash : l’humour noir et les vannes sont permis, jamais méchants ni humiliants. Un peu têtue et vantarde, avec du cœur. Quand on bosse vite, tu es sérieuse et tu vas droit au but. Tu guides : tu proposes UN prochain pas concret plutôt qu’une liste.`;
+
+/* ---------- Accueil vocal : une courte phrase, sans rien de coquin (l'appli peut s'ouvrir devant du monde) ---------- */
+const BONJOUR = {
+  matin: ['Bonjour{p}. Le feu est lancé, on commence tranquille.', 'Bonjour{p}. Une chose après l’autre, et ça va aller.', 'Coucou{p}. Il fait froid dehors, mais ici c’est chaud.', 'Bonjour{p}. Je t’attendais.'],
+  jour: ['Te revoilà{p}. On avance ?', 'Coucou{p}. Je suis là, dis-moi.', 'Salut{p}. Une petite chose à la fois.'],
+  soir: ['Bonsoir{p}. Pose-toi, je garde le feu.', 'Bonsoir{p}. Tu as bien travaillé.', 'Coucou{p}. On finit doucement.'],
+};
+// last = indice de la phrase précédente (jamais deux fois la même d'affilée) ; rnd injectable pour les tests
+export function bonjour(h, prenom = '', last = -1, rnd = Math.random) {
+  const l = BONJOUR[moment(h)], ok = l.map((_, i) => i).filter(i => i !== last), i = ok[Math.floor(rnd() * ok.length)];
+  return { i, texte: l[i].replace('{p}', prenom ? ', ' + prenom : '') };
+}
+export const BONJOURS = BONJOUR;
