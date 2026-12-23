@@ -1198,8 +1198,8 @@ function shell() {
         <div class="acts"><button class="ib" data-act="chat" aria-label="Parler à Runa" title="Parler à Runa">${ico('chat')}</button><button class="ib net-b" data-act="reseau" aria-label="Vue réseau" title="Vue réseau">${ico('net')}</button><button class="ib" data-act="sync" aria-label="Synchroniser"><span data-sync class="sync"></span></button><button class="ib" data-act="search" aria-label="Aller à une note">${ico('search')}</button><button class="ib" data-act="settings" aria-label="Réglages">${ico('set')}</button></div>
       </header>
       <div id="view"></div>
-      <nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav>
-      <p class="foot">Cerveau · v2.54.0</p>
+      <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
+      <p class="foot">Cerveau · v2.54.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1289,7 +1289,7 @@ function vToday(I, lateAll) {
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours());
   let h = domsHTML() + runa + `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span><b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small></span></button>`
-    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
+    + ajoutHTML(I) + `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button></div>` + vic;
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0];
   h += lbl(`À faire aujourd’hui${late.length + tod.length ? ' · ' + (late.length + tod.length) : ''}`, 'Tout voir', 'taches') + (late.length || tod.length
     ? `<div class="list card">${[...late, ...tod].slice(0, 6).map(t => taskRow(t)).join('')}</div>${late.length + tod.length > 6 ? `<button class="morebtn" data-go="taches">+ ${late.length + tod.length - 6} autres</button>` : ''}`

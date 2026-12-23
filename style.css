@@ -770,3 +770,10 @@ html[data-theme="light"] .rchip.hot{color:color-mix(in srgb,var(--acc) 82%,#000)
 details.para[data-k] .list{margin-left:0}
 
 .pp{border:1px solid var(--line,#8884);background:none;color:var(--acc);border-radius:999px;padding:0 12px;min-height:34px;align-self:center;font:inherit;font-size:13px;cursor:pointer;flex:none}
+
+details.para[data-k] summary::before,.appsd summary::before{content:'▸';color:var(--acc);font-size:13px;transition:transform .15s}
+details.para[data-k][open] summary::before,.appsd[open] summary::before{transform:rotate(90deg)}
+.appsd{margin-top:28px;text-align:center}
+.appsd summary{list-style:none;cursor:pointer;display:inline-flex;gap:6px;align-items:center;min-height:44px;padding:0 12px;font:500 12.5px var(--mono);letter-spacing:.06em;color:var(--mut)}
+.appsd summary::-webkit-details-marker{display:none}
+.appsd .apps{margin-top:0}
