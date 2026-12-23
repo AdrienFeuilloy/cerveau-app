@@ -123,7 +123,7 @@ Les réponses s'écrivent sur la ligne `=>` (retours à la ligne notés ` ⏎ `)
 - **Aujourd'hui** : bloc d'état, pastilles des autres applis (menu de Violette, projets PhantStudio), agenda du jour, ce qui est à faire aujourd'hui, boîte à trier, projets en cours.
 - **Agenda** : les 3 prochaines semaines jour par jour, rendez-vous Google et échéances de projets seulement. Bouton « Récap day » sur l'accueil : popup condensée (rendez-vous, à faire, retards, projets de la semaine).
 - **À faire** : uniquement des actions à cocher, **par date** ou **par projet** (et domaines), plus l'historique des tâches faites.
-- **Boîte** : ce qui a été capturé et attend d'être trié.
+- **Boîte** : ce qui a été capturé et attend d'être trié. Une tâche datée ou cochée n'y apparaît plus : elle vit dans « À faire ».
 - **Notes** : ce qu'on garde (idées, ressources, domaines, notes de projets, journal, archives).
 - **Aller à** (loupe, ou touche `/` sur ordinateur) : taper quelques lettres d'un titre, Entrée ouvre la note ; si aucun titre ne correspond, Entrée la crée. Commandes : Journal du jour, Capturer, Vue réseau, Nouveau projet, Revue de la semaine.
 

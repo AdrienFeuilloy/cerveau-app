@@ -534,12 +534,14 @@ function tasksOf(x) {
   });
   return out;
 }
+// Boîte : une note faite seulement de tâches datées ou cochées n'a plus besoin d'être triée (elle vit dans « À faire »)
+const aTrier = x => x.ask || x.fm.type === 'liste' || !x.body.trim() || x.body.split('\n').some(l => l.trim() && !TASK.test(l)) || tasksOf(x).some(t => !t.done && !t.due);
 function buildIndex() {
   const idx = Object.keys(notes).filter(isNotePath).map(info);
   return {
     idx, // type: liste (courses…) : des cases à cocher, pas des tâches · 🛫 date de début : la tâche reste cachée des listes jusqu'à ce jour-là
     tasks: idx.filter(x => x.kind !== 'archive' && x.fm.type !== 'liste').flatMap(tasksOf).filter(t => !(t.start > today())),
-    box: idx.filter(x => x.kind === 'boite').sort((a, b) => b.stamp - a.stamp),
+    box: idx.filter(x => x.kind === 'boite' && aTrier(x)).sort((a, b) => b.stamp - a.stamp),
     projs: idx.filter(x => x.kind === 'projet'), doms: idx.filter(x => x.kind === 'domaine'),
     asks: idx.filter(x => x.ask).sort((a, b) => (a.fm.demande || '').localeCompare(b.fm.demande || '')),
   };
@@ -745,7 +747,7 @@ function relire() {
 let toastEl, toastT;
 function toast(msg) {
   if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
-  toastEl.textContent = msg; toastEl.classList.add('show');
+  toastEl.textContent = msg; toastEl.classList.remove('undoable'); toastEl.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2800);
 }
 
@@ -1199,7 +1201,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.1</p>
+      <p class="foot">Cerveau · v2.54.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1320,8 +1322,8 @@ const datesHTML = (tard = '') => `<div class="btns dort">${[['Aujourd’hui', to
 let dernier = null;
 function ajoutee(I) {
   const t = dernier && I.tasks.find(t => !t.done && t.path === dernier.path && t.text === dernier.text); if (!t) return '';
-  const ou = t.note.kind === 'boite' ? '<button data-view="boite">Boîte de réception</button>' : `<button data-open="${esc(t.path)}">${esc(t.note.title)}</button>`;
-  return `<div class="ajoutee"><p class="hint">✓ Ajoutée. Rangée dans ${ou}, visible dans <button data-go="taches">À faire › ${t.due ? 'par date' : 'Sans date'}</button></p><div class="list card">${taskRow(t, false)}</div>${t.due ? '' : datesHTML()}</div>`;
+  const ou = t.note.kind !== 'boite' ? `Rangée dans <button data-open="${esc(t.path)}">${esc(t.note.title)}</button>, visible` : t.due ? 'Visible' : 'Rangée dans <button data-view="boite">Boîte de réception</button>, visible';
+  return `<div class="ajoutee"><p class="hint">✓ Ajoutée. ${ou} dans <button data-go="taches">À faire › ${t.due ? 'par date' : 'Sans date'}</button></p><div class="list card">${taskRow(t, false)}</div>${t.due ? '' : datesHTML()}</div>`;
 }
 const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>` + ajoutee(I);
 function vAFaire(I) {
@@ -1858,7 +1860,7 @@ document.addEventListener('click', e => {
   const pp = e.target.closest('[data-pp]'); if (pp) { const t = TK[+pp.dataset.pp]; if (t) { dater(t, addDays(today(), 1)); render(); } return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
-  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { if (toggleLine(t.path, t.line, t.raw)) { ping(tk); toast(phrase('victoire', String(Date.now()))); } render(); } return; }
+  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { const av = notes[t.path]?.text, fait = toggleLine(t.path, t.line, t.raw), ap = notes[t.path]?.text; if (fait) { ping(tk); undoToast(phrase('victoire', String(Date.now())), () => { if (notes[t.path]?.text !== ap) return toast('La note a changé depuis : décoche-la dans « Faites »'); saveNote(t.path, av); render(); }); } render(); } return; }
   const sp = e.target.closest('[data-sph]'); if (sp) { sphere = sp.dataset.sph; saveUI(); return render(); }
   const inOv = !!e.target.closest('.ov'), nav = f => inOv ? leaveLayers(f) : f();
   const vw = e.target.closest('[data-view]'); if (vw) return nav(() => go(vw.dataset.view));
@@ -2126,7 +2128,7 @@ function openNote(path) {
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
-    ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(noteRow).join('')}</div>` : ''}
+    ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
     <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
@@ -2506,14 +2508,15 @@ function search() {
   let acts = [];
   const row = (i, icon, t, s) => `<button class="row" data-qa="${i}"><span class="gl">${ico(icon, 16)}</span><span class="m"><span class="t">${esc(t)}</span><span class="s">${s}</span></span></button>`;
   const draw = () => {
+    const ligne = x => noteRow(x, 0, extrait(x, q.value));
     const v = q.value.trim().replace(/\s+/g, ' '), k = norm(v), L = k ? hits(v) : [];
     const named = L.filter(x => norm(x.title).includes(k)), inText = L.filter(x => !named.includes(x));
     const cmds = GOTO.filter(c => norm(c[0]).includes(k));
     acts = cmds.map(c => c[2]);
-    let h = named.map(noteRow).join('') + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
+    let h = named.map(ligne).join('') + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
     if (k && !named.some(x => norm(x.title) === k)) { acts.push(() => editNote(null, { title: v })); h += row(acts.length - 1, 'plus', `Créer « ${v} »`, 'Nouvelle note'); }
     // Entrée : 1re note au titre proche, sinon commande, sinon création
-    out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm('Aussi trouvé', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(noteRow).join('')}</div>` : '');
+    out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm('Aussi trouvé', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(ligne).join('')}</div>` : '');
   };
   out.onclick = e => { const b = e.target.closest('[data-qa]'); if (b) { e.preventDefault(); e.stopPropagation(); acts[+b.dataset.qa]?.(); } };
   q.oninput = draw; draw(); setTimeout(() => q.focus(), 120);
