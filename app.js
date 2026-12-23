@@ -7,7 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
-import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges } from './saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -637,7 +637,7 @@ function inline(s) {
     .replace(/\s*🆔\s*[\w-]+/gu, '')
     .replace(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, (m, a) => put(isImgName(unesc(a)) ? `<img class="att" data-att="${a.trim()}" alt="">` : `<a href="#" class="fchip" data-file="${a.trim()}">📎 ${a.trim()}</a>`))
     .replace(/!\[([^\]]*)\]\(([^)\s\u0000]+)\)/g, (m, alt, u) => { alt = plain(alt); return put(/^https?:/.test(unesc(u)) ? `<a href="#" class="ximg" data-ximg="${u}" data-alt="${alt}">🖼️ ${alt || 'Image web'} · toucher pour l’afficher</a>` : `<img class="att" data-att="${esc((() => { try { return decodeURIComponent(unesc(u)); } catch { return unesc(u); } })().split('/').pop())}" alt="${alt}">`); })
-    .replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (m, a, b) => put(`<a href="#" data-wl="${a.trim()}" class="${findByTitle(unesc(a.trim())) ? '' : 'miss'}">${b || a}</a>`))
+    .replace(/\[\[((?:&#\d+;|[^\]|#])+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (m, a, b) => put(`<a href="#" data-wl="${a.trim()}" class="${findByTitle(unesc(a.trim())) ? '' : 'miss'}">${b || a}</a>`))
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s\u0000]+)\)/g, (m, x, u) => put(`<a href="${u}" target="_blank" rel="noopener">${x}</a>`))
     .replace(/(^|[\s(])(https?:\/\/[^\s<)\u0000]+)/g, (m, p, u) => p + put(`<a href="${u}" target="_blank" rel="noopener">${u.length > 46 ? u.slice(0, 44) + '…' : u}</a>`))
     .replace(/⏰\s*(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/gu, (m, d, h, mi) => `<span class="due rem">⏰ ${d === today() ? '' : frDate(d, { day: 'numeric', month: 'short' }) + ' '}${h}h${mi}</span>`)
@@ -1236,7 +1236,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.8</p>
+      <p class="foot">Cerveau · v2.54.9</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1693,6 +1693,7 @@ function bindView() {
       qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus();
     };
     qT.oninput = () => { const t = qT.value.trim(), li = versListe(t), c = lu(t), cg = conges(t, today()), h = $('#qH'); h.textContent = cg ? `→ Congés ${dureeConges(cg)}` : li ? `→ ${li.x.title} : ${li.articles.join(', ')}` : c.due ? `→ ${c.texte}, ${quand(c)}` : ''; h.hidden = !h.textContent; };
+    qT.onpaste = e => { const t = e.clipboardData?.getData('text') || ''; if (courrier(t)) { e.preventDefault(); capture({ text: t.trim(), task: true }); } }; // un champ d'une ligne écraserait le mail
     $('#qOk').onclick = add; qT.onkeydown = e => { if (e.key === 'Enter') add(); };
   }
 }
@@ -1978,6 +1979,7 @@ function capture(pre = {}) {
     <div class="thumbs" id="capI"></div>
     <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button>${LI.map(x => `<button type="button" class="chip" data-v="${esc(x.path)}">${esc(x.title)}</button>`).join('')}</div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
     <p class="hint lu" id="capH" aria-live="polite" hidden></p>
+    <div class="fld" id="capN" hidden><label for="capNt">Nom de la tâche (le texte va dans sa note)</label><input id="capNt" autocomplete="off"></div>
     <label class="askchk"><input type="checkbox" id="capA" ${pre.ask ? 'checked' : ''}> ◆ Pour l’assistant <small>la note est la consigne</small></label>
     <div id="capD" ${task ? '' : 'hidden'}><span class="sub" style="margin-top:8px">Échéance</span>${dueChips('capDue', pre.due || '')}</div>
     <button class="btn block" id="capOk" style="margin-top:12px">Capturer</button>
@@ -2015,10 +2017,11 @@ function capture(pre = {}) {
     const li = fresh && libre && versListe(cT.value.trim()); if (libre) { liste = li ? li.x.path : ''; task = !li && auto(); }
     const c = task && !cT.value.trim().includes('\n') ? lu(cT.value) : {};
     $$('#capK [data-v]', pan).forEach(b => b.classList.toggle('on', b.dataset.v === (liste || (task ? 'tache' : 'note'))));
+    const nom = task && !$('#capA', pan).checked ? courrier(cT.value) : '', nt = $('#capNt', pan); $('#capN', pan).hidden = !nom; if (nt.value === (nt.dataset.auto || '')) nt.value = nt.dataset.auto = nom; // le nom corrigé à la main reste
     $('#capD', pan).hidden = !task || !!c.due; $('#capW', pan).hidden = !!liste;
     const h = $('#capH', pan); h.textContent = li ? `→ ${li.articles.join(', ')}` : c.due ? `→ ${c.texte}, ${quand(c)}. Touche Note pour garder tel quel.` : ''; h.hidden = !h.textContent;
   };
-  cT.addEventListener('input', lire);
+  cT.addEventListener('input', lire); $('#capA', pan).onchange = lire;
   chipGroup(pan, 'capK', v => { libre = false; liste = LI.some(x => x.path === v) ? v : ''; task = v === 'tache'; lire(); });
   lire();
   setTimeout(() => $('#capT', pan)?.focus(), 120);
@@ -2032,9 +2035,15 @@ function capture(pre = {}) {
     const plainText = text;
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
-    if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: task ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
+    if (task && !ask && courrier(plainText)) { // mail ou courrier : la note garde tout, la tâche y renvoie (titres différents : un lien se résout par titre)
+      const nom = $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText), dm = dom || (to && notes[to] && info(to).dom) || undefined, np = uniquePath(grp ? groupDir(grp) : dirOf('ressource'), nom.replace(/…$/, ''));
+      createNote(np, build({ type: 'ressource', domaine: dm, cree: today() }, [plainText, embeds.join('\n')].filter(Boolean).join('\n\n') + '\n'));
+      const l = `- [ ] ${titleOf(np) === nom.replace(/…$/, '') ? '' : nom + ' — '}[[${titleOf(np)}]]${due ? ' 📅 ' + due : ''}`;
+      if (to && notes[to]) appendTo(to, { text: l, task: true }); else createNote(uniquePath(dirOf('boite'), 'Tâche - ' + nom.replace(/…$/, '')), build({ cree: today(), domaine: dm }, l + '\n'));
+      toast('Une tâche, et le texte complet dans sa note');
+    } else if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: task ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
-      let b = task ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text;
+      let b = task && !(ask && courrier(text)) ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
       createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));

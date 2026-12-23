@@ -141,3 +141,14 @@ export function conges(brut, auj) {
   if (deb && fin && deb > fin) deb = plus(deb, -365).slice(0, 4) + deb.slice(4); // congés déjà commencés
   return deb && fin && deb <= fin && plus(deb, 120) > fin ? [deb, fin] : null; // au-delà de 4 mois : dates mal lues
 }
+
+// Texte collé d'un seul tenant (mail, courrier) → titre proposé pour LA tâche ; '' si c'est une liste, une ligne = une tâche
+const SALUT = /^(?:bonjour|bonsoir|salut|hello|coucou|madame|monsieur|cher|chère|chers)(?:[\s,]+[\p{L}.'’-]+){0,4}\s*[,!.]?$/iu, FIN = /^(?:bien\s+)?(?:cordialement|sincèrement|bien à vous|à bientôt|merci d['’]avance|(?:veuillez|je vous prie).+)/iu;
+export function courrier(texte) {
+  const L = String(texte).split('\n').map(l => l.trim()).filter(Boolean); if (L.length < 2) return '';
+  const salut = L.findIndex(l => SALUT.test(l)), liste = L.every(l => /^(?:[-*+•]|\d+[.)])\s/.test(l) || VERBES.has(norm(l.split(/[\s,:]/)[0])));
+  if (salut < 0 && (liste || !(L.some(l => FIN.test(l)) || L.some(l => l.length > 140) || L.filter(l => l.length > 60 && /[.!?…]$/.test(l)).length > 1))) return '';
+  const objet = L.map(l => /^(?:objet|sujet|subject)\s*:\s*(.+)$/i.exec(l)?.[1]).find(Boolean);
+  const t = (objet || L.slice(salut + 1).find(l => l.length > 12) || L[0]).replace(/^(?:[-*+•#>]\s*)+/, '').replace(/[[\]]/g, '');
+  return t.length > 70 ? t.slice(0, 70).replace(/\s+\S*$/, '') + '…' : t;
+}

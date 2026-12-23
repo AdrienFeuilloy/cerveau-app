@@ -38,3 +38,8 @@ test('tâche faite : la date de fin remplace l’échéance, sans « retard »',
   assert.ok(!/late/.test(inline('x 📅 2026-11-01 ✅ 2026-11-02')));
   assert.match(inline('x 📅 2026-11-01'), /late/);
 });
+
+test('lien vers une note dont le titre contient une apostrophe', () => {
+  assert.match(inline("[[Bilan de l'année]]"), />Bilan de l&#39;année<\/a>/);
+  assert.match(inline('[[Note#Partie]]'), /data-wl="Note"/);
+});

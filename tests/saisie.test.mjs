@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motProche, comprendre, pourListe, articles, rayon, ferie, conges } from '../saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, ferie, conges, courrier } from '../saisie.js';
 const A = '2026-12-22'; // un mardi
 const c = (t, h) => { const r = comprendre(t, A, h); return [r.texte, r.due, r.heure, r.tache]; };
 
@@ -69,4 +69,13 @@ test('congés : une période ou un jour, rien d’autre', () => {
     ['vacances du 28 décembre au 3 janvier', '2026-12-28', '2027-01-03'],
   ]) assert.deepEqual(conges(t, A), r, t);
   for (const t of ['poser mes congés demain', 'vacances de Violette', 'congés', 'congés à valider avec le chef', 'vacances chez Ludo vendredi', 'congés du 5 janvier au 3 janvier']) assert.equal(conges(t, A), null, t);
+});
+
+test('mail collé : une seule tâche ; liste : une par ligne', () => {
+  const mail = 'Références\n\nN° Compte : 123\n\nBonjour,\n\nVous devez déclarer votre chiffre d’affaires du trimestre, même s’il est égal à zéro.\n\n+ Rapide : en quelques clics.\n\n+ Sûr : évitez tout retard.';
+  assert.match(courrier(mail), /^Vous devez déclarer .+…$/);
+  assert.equal(courrier('Objet : Relance facture\nBonjour Léa,\nMerci de payer.'), 'Relance facture');
+  assert.ok(courrier('Le fichier est prêt pour demain\nCordialement\nLéa'));
+  for (const t of ['lait\nœufs\npain', '- appeler Ludo\n- payer la crèche', 'Appeler Ludo demain\nEnvoyer le logo à Marie avant vendredi', 'Appeler Ludo', 'bonjour', '1. Trier\n2. Ranger'])
+    assert.equal(courrier(t), '', t);
 });
