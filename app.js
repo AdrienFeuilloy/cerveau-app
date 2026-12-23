@@ -7,7 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
-import { motProche, comprendre, pourListe, articles, rayon, suiteLigne } from './saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -820,7 +820,7 @@ function persoHTML() {
   const v = ext['JSON_VIOLETTE.json']?.d, t = today(), LB = { breakfast: 'Matin', lunch: 'Midi', snack: 'Goûter', dinner: 'Soir', fresh: 'Frais' };
   const p = v?.plans[['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()]] || {};
   const meals = Object.keys(LB).filter(k => (p[k] || []).length).map(k => `<span class="vm"><i>${LB[k]}</i>${esc(p[k].map(x => x.name).join(', '))}</span>`).join('');
-  const hr = d => { const w = travailDuJour(d); return w ? (w.off ? 'jour off' : `${w[0]} → pause midi ${w[1]}`) : ''; };
+  const hr = d => { const w = travail(d); return w ? (w.off ? (w.nom ? `repos (${w.nom})` : 'jour off') : `${w[0]} → pause midi ${w[1]}`) : ''; };
   let n = 0; while (n < 7 && !hr(addDays(t, n))) n++;
   const work = n === 0 ? hr(t) : n < 7 ? `pas aujourd’hui · ${frDate(addDays(t, n), { weekday: 'long' })} ${hr(addDays(t, n))}` : '';
   if (!meals && !v && !work) return '';
@@ -901,6 +901,18 @@ function travailDuJour(iso) {
   if (mod(Math.floor(dayDiff(iso, SEM2) / 7), 2) === 0) return wd === 3 ? { off: true } : [wd <= 2 ? '8h45' : '9h', '12h15'];
   return [ '9h', wd <= 3 ? '12h15' : '12h'];
 }
+// Congés : lignes « - Congés : AAAA-MM-JJ → AAAA-MM-JJ » dans une note de domaine ou de la Boîte (synchronisées comme le reste)
+const CONGES = /^\s*[-*+]\s+Congés\s*:\s*(\d{4}-\d{2}-\d{2})(?:\s*→\s*(\d{4}-\d{2}-\d{2}))?/gmu;
+const enConges = iso => Object.keys(notes).some(p => ['domaine', 'boite'].includes(kindOf(p)) && [...notes[p].text.matchAll(CONGES)].some(m => iso >= m[1] && iso <= (m[2] || m[1])));
+// Horaires du jour, en tenant compte des jours fériés et des congés ({ off, nom })
+function travail(iso) { const t = travailDuJour(iso), nom = t && (ferie(iso) || (enConges(iso) ? 'congés' : '')); return nom ? { off: true, nom } : t; }
+const dureeConges = ([a, b]) => a === b ? `le ${frDate(a, { day: 'numeric', month: 'long' })}` : `du ${frDate(a, { day: 'numeric', month: 'long' })} au ${frDate(b, { day: 'numeric', month: 'long' })}`;
+function noterConges(texte) {
+  const c = conges(texte, today()); if (!c) return false;
+  const l = `- Congés : ${c[0]}${c[1] === c[0] ? '' : ' → ' + c[1]}`, p = buildIndex().doms.find(d => d.title === 'Perso')?.path;
+  if (p) appendTo(p, { text: l }); else createNote(uniquePath(dirOf('boite'), 'Congés'), build({ cree: today() }, l + '\n'));
+  toast(`Congés notés ${dureeConges(c)}`); return true;
+}
 const joursAvantBain = iso => mod(-dayDiff(iso, BAIN0), 3);
 // Veille du matin (écrite par l'automate dans 3-Ressources/Veille) : blocs { t: thème, items: [{ t, u, s }] }
 function veilleBlocs(txt) {
@@ -963,7 +975,7 @@ function recapDay(force) {
   const O = p => `data-open="${esc(p)}"`, G = v => `data-go="${v}"`;
   const li = (a, b, cls = '', at = '') => `<li class="${cls}${at ? ' lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><i>${a}</i><span>${esc(b)}</span></li>`, ul = x => x ? `<ul>${x}</ul>` : '';
   const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
-  const rhythm = day => { const tw = travailDuJour(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? 'Jour off' : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
+  const rhythm = day => { const tw = travail(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? (tw.nom ? `Repos : ${tw.nom}` : 'Jour off') : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
   const jn = notes[`${JDIR()}/${d}.md`], jraw = jSec(jn?.text, 'Notes du jour'), jfait = jSec(jn?.text, "Fait aujourd'hui"), jl = jraw.map(l => plain(l)).filter(Boolean);
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
@@ -1224,7 +1236,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.54.5</p>
+      <p class="foot">Cerveau · v2.54.6</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1670,6 +1682,7 @@ function bindView() {
   const qT = $('#qT'); if (qT) {
     const add = () => {
       const t = qT.value.trim(); if (!t) return;
+      if (noterConges(t)) { qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus(); return; }
       const li = versListe(t), c = lu(t), tgt = sphere && buildIndex().doms.find(d => d.title === sphere);
       if (li) ajouterListe(li.x.path, li.articles);
       else {
@@ -1679,7 +1692,7 @@ function bindView() {
       }
       qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus();
     };
-    qT.oninput = () => { const t = qT.value.trim(), li = versListe(t), c = lu(t), h = $('#qH'); h.textContent = li ? `→ ${li.x.title} : ${li.articles.join(', ')}` : c.due ? `→ ${c.texte}, ${quand(c)}` : ''; h.hidden = !h.textContent; };
+    qT.oninput = () => { const t = qT.value.trim(), li = versListe(t), c = lu(t), cg = conges(t, today()), h = $('#qH'); h.textContent = cg ? `→ Congés ${dureeConges(cg)}` : li ? `→ ${li.x.title} : ${li.articles.join(', ')}` : c.due ? `→ ${c.texte}, ${quand(c)}` : ''; h.hidden = !h.textContent; };
     $('#qOk').onclick = add; qT.onkeydown = e => { if (e.key === 'Enter') add(); };
   }
 }
@@ -2013,6 +2026,7 @@ function capture(pre = {}) {
   $('#capOk', pan).onclick = async () => {
     let text = $('#capT', pan).value.trim(); if (!text && !imgs.length) return toast('Écris quelque chose');
     const btn = $('#capOk', pan); btn.disabled = true;
+    if (fresh && libre && !imgs.length && !$('#capA', pan).checked && noterConges(text)) { sent = true; vibrate(); closeLayer(() => render()); return render(); }
     if (liste && !imgs.length && !$('#capA', pan).checked) { ajouterListe(liste, (libre && versListe(text)?.articles) || articles(text)); sent = true; vibrate(); closeLayer(() => render()); return render(); }
     const embeds = []; for (let i = 0; i < imgs.length; i++) embeds.push(`![[${await addMedia(imgs[i].blob, imgs[i].ext, i + 1, imgs[i].label)}]]`);
     const plainText = text;
@@ -2138,6 +2152,12 @@ function toTaskSheet(path) {
 }
 
 /* ---------- Lire une note ---------- */
+// Texte d'une note. Projet : si l'introduction est longue, la section des tâches passe devant (affichage seulement, la note ne change pas)
+function docHTML(x) {
+  const h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.kind !== 'projet') return h;
+  const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), i = S.findIndex(s => s.includes('<div class="task ')), avant = S.slice(0, i).join('');
+  return i > 0 && avant.replace(/<[^>]+>/g, '').length > 400 ? S[i] + avant + S.slice(i + 1).join('') : h;
+}
 const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de compteurs du journal : plus affichées (les chiffres sont dans JSON_COMPTEURS.json)
 function qaHTML(x) {
   if (['fil', 'archive'].includes(x.kind)) return '';
@@ -2147,7 +2167,7 @@ function qaHTML(x) {
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
-  const x = info(path), offset = notes[path].text.split('\n').length - x.body.split('\n').length;
+  const x = info(path);
   const ts = tasksOf(x), back = backlinks(x), isProj = x.kind === 'projet';
   const metaBits = [`<span>${esc(KIND(x.kind)?.label || 'Note')}${x.sub ? ' / ' + esc(x.sub) : ''}</span>`,
     x.dom ? `<span>${dot(x.dom)}${esc(x.dom)}</span>` : '',
@@ -2161,7 +2181,7 @@ function openNote(path) {
     <div class="ntitle">${esc(x.title)}</div>
     <div class="nmeta">${metaBits}</div>
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
-    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${md(noCpt(x.body), offset) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
+    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
     <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
@@ -2171,14 +2191,14 @@ function openNote(path) {
     <p class="path">${esc(path)}</p>`, { page: true, re: { path }, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
   const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
-  const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render(); };
+  const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
   $('#nMd', pan).addEventListener('click', e => {
     const tx = e.target.closest('[data-thr]'), li = info(path).fm.type === 'liste'; if (tx && !li && !e.target.closest('a')) { const i = +tx.dataset.thr; return openThread(path, i, notes[path].text.split('\n')[i]); }
     const b = li && !e.target.closest('a') ? e.target.closest('.task')?.querySelector('[data-tl]') : e.target.closest('[data-tl]'); if (!b) return; // liste : toucher le nom coche
     const i = +b.dataset.tl;
     if (toggleLine(path, i, notes[path].text.split('\n')[i])) ping(b);
-    const y = info(path); $('#nMd', pan).innerHTML = md(noCpt(y.body), notes[path].text.split('\n').length - y.body.split('\n').length); hydrate($('#nMd', pan)); render();
+    const y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); render();
     if (y.fm.type === 'liste' && !!$('#nRaz', pan) !== tasksOf(y).some(t => t.done)) { const t = $('.pb', ov).scrollTop; openNote(path); $('.pb', ov).scrollTop = t; }
   });
   const qa = $('#nQa', pan);

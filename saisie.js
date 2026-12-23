@@ -122,3 +122,22 @@ export function motProche(mot, texte) {
   }
   return mieux;
 }
+
+// Jour férié (France) : son nom, ou ''
+export function ferie(iso) {
+  const y = +iso.slice(0, 4), a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  const paques = `${y}-${p2(Math.floor(n / 31))}-${p2(n % 31 + 1)}`;
+  return { '01-01': 'jour de l’An', '05-01': 'fête du Travail', '05-08': '8 mai', '07-14': '14 juillet', '08-15': 'Assomption', '11-01': 'Toussaint', '11-11': '11 novembre', '12-25': 'Noël' }[iso.slice(5)]
+    || { [plus(paques, 1)]: 'lundi de Pâques', [plus(paques, 39)]: 'Ascension', [plus(paques, 50)]: 'lundi de Pentecôte' }[iso] || '';
+}
+
+// « congés du 24 au 31 décembre », « en congé vendredi » → [premier jour, dernier jour], ou null si la phrase dit autre chose
+export function conges(brut, auj) {
+  const m = /^(?:je suis\s+|en\s+)*(?:cong[ée]s?|vacances)\s*:?\s+(?:du\s+|de\s+)?(.+?)(?:\s+(?:jusqu['’]au|au|à)\s+(.+?))?\s*\.?$/iu.exec(String(brut).trim()); if (!m) return null;
+  const date = s => { for (const t of [s, 'le ' + s]) for (const [r, f] of DATES) { const x = r.exec(t); if (x && !t.replace(x[0], '').trim()) { const d = f(x, auj); if (d) return d; } } return ''; };
+  const [, a, b] = m; if (!b) { const d = date(a); return d ? [d, d] : null; }
+  const fin = date(b); let deb = date(/^\d{1,2}(?:er)?$/.test(a) ? a + b.replace(/^(?:le\s+)?\d{1,2}(?:er)?/iu, '') : a);
+  if (deb && fin && deb > fin) deb = plus(deb, -365).slice(0, 4) + deb.slice(4); // congés déjà commencés
+  return deb && fin && deb <= fin && plus(deb, 120) > fin ? [deb, fin] : null; // au-delà de 4 mois : dates mal lues
+}

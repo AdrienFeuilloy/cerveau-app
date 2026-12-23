@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motProche, comprendre, pourListe, articles, rayon } from '../saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, ferie, conges } from '../saisie.js';
 const A = '2026-12-22'; // un mardi
 const c = (t, h) => { const r = comprendre(t, A, h); return [r.texte, r.due, r.heure, r.tache]; };
 
@@ -54,4 +54,19 @@ test('mot mal tapé : le mot connu le plus proche', () => {
   const t = 'le questionnaire de sarah, la recette et la facture ; import du logo';
   for (const [a, b] of [['questionaire', 'questionnaire'], ['questionair', 'questionnaire'], ['recete', 'recette'], ['sarha', 'sarah'], ['factrue', 'facture']]) assert.equal(motProche(a, t), b, a);
   for (const a of ['xyzxyz', 'lgo', 'violette']) assert.equal(motProche(a, t), '', a);
+});
+
+test('jours fériés, fixes et mobiles', () => {
+  assert.deepEqual(['2026-12-25', '2027-03-29', '2027-05-06', '2027-05-17', '2026-12-24'].map(ferie), ['Noël', 'lundi de Pâques', 'Ascension', 'lundi de Pentecôte', '']);
+});
+
+test('congés : une période ou un jour, rien d’autre', () => {
+  for (const [t, ...r] of [
+    ['congés du 24 au 31 décembre', '2026-12-24', '2026-12-31'],
+    ['Congés du 24/12 au 3/1', '2026-12-24', '2027-01-03'],
+    ['congés du 21 au 31 décembre', '2026-12-21', '2026-12-31'], // déjà commencés
+    ['en congé demain', '2026-12-23', '2026-12-23'],
+    ['vacances du 28 décembre au 3 janvier', '2026-12-28', '2027-01-03'],
+  ]) assert.deepEqual(conges(t, A), r, t);
+  for (const t of ['poser mes congés demain', 'vacances de Violette', 'congés', 'congés à valider avec le chef', 'vacances chez Ludo vendredi', 'congés du 5 janvier au 3 janvier']) assert.equal(conges(t, A), null, t);
 });
