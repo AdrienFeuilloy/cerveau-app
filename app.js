@@ -1241,7 +1241,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.56.1</p>
+      <p class="foot">Cerveau · v2.56.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2990,12 +2990,13 @@ async function retirerPiste() { await musOp('readwrite', s => s.delete('piste'))
 
 let acc = null;
 function fondu(audio, vers, ms, fin) {
+  if (audio._mort) return fin?.(); // coupée par le plafond de 25 s : plus de remontée de volume
   clearInterval(audio._f); const v0 = audio.volume, t0 = Date.now();
   audio._f = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); try { audio.volume = v0 + (vers - v0) * k; } catch { } if (k === 1) { clearInterval(audio._f); fin?.(); } }, 60);
 }
 function arreter(doux) {
   const a = acc; if (!a) return; acc = null;
-  clearTimeout(a.t); clearTimeout(a.sec); a.btn?.remove();
+  clearTimeout(a.t); clearTimeout(a.sec); clearTimeout(a.cap); a.btn?.remove();
   try { speechSynthesis.cancel(); } catch { }
   const fin = () => { try { a.audio?.pause(); URL.revokeObjectURL(a.url); } catch { } };
   if (doux && a.audio) fondu(a.audio, 0, 2500, fin); else { clearInterval(a.audio?._f); fin(); }
@@ -3007,8 +3008,10 @@ function jouerAccueil(phrases, musique) {
     if (musique && piste) {
       a.url = URL.createObjectURL(piste); a.audio = new Audio(a.url); a.audio.loop = true; a.audio.volume = 0;
       a.audio.play().then(() => fondu(a.audio, .5, 1500), () => { a.audio = null; });
+      // Musique plafonnée à 25 s : fondu de 3 s qui commence à 22 s
+      a.cap = setTimeout(() => { const au = a.audio; if (!au) return; fondu(au, 0, 3000, () => { try { au.pause(); } catch { } }); au._mort = true; }, 22000);
       // Si le système coupe la musique quand la voix prend le son, on la relance (3 fois au plus)
-      a.audio.addEventListener('pause', () => { if (acc === a && a.reprises++ < 3) setTimeout(() => acc === a && a.audio?.play().catch(() => { }), 400); });
+      a.audio.addEventListener('pause', () => { if (acc === a && !a.audio?._mort && a.reprises++ < 3) setTimeout(() => acc === a && a.audio?.play().catch(() => { }), 400); });
     }
     const vs = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined' && cfg.voix !== false && phrases.length ? speechSynthesis.getVoices() : null, fr = vs ? vs.filter(v => /^fr/i.test(v.lang)) : [];
     const parle = vs && !(vs.length && !fr.length); // aucune voix française : on se tait plutôt que de parler avec un accent anglais
