@@ -1241,7 +1241,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.56.0</p>
+      <p class="foot">Cerveau · v2.56.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2497,7 +2497,7 @@ function editNote(path, preset = {}) {
     if (kind === 'projet') Object.assign(fm, { type: 'projet', statut: st() || 'actif', echeance: ech() || undefined });
     if (kind === 'domaine') fm.type = 'domaine';
     if (!isNew) fm.modifie = today();
-    const text = build(fm, ta.value.replace(/\s+$/, '') + '\n', x.order);
+    const corps = ta.value.replace(/\s+$/, '') + '\n', text = build(fm, x.fm.type === 'liste' ? corps.replace(/^(\s*)[-*+] (?!\[[ xX]\])(?=\S)/gm, '$1- [ ] ') : corps, x.order); // liste (courses…) : toute puce devient une case
     saved = true;
     if (isNew && !path) return createNote(uniquePath(dirOf(kind) + (preset.sub ? '/' + preset.sub : ''), title), text);
     if (isNew && !notes[path]) createNote(path, avant); // journal du jour ; sinon arrivé d'un autre appareil entre-temps : on fusionne
@@ -2511,7 +2511,7 @@ function editNote(path, preset = {}) {
   }
   const linePre = pre => { const s = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1; ta.value = v.slice(0, ls) + pre + v.slice(ls); ta.selectionStart = ta.selectionEnd = s + pre.length; ta.focus(); };
   const wrap = (a, b) => { const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value; ta.value = v.slice(0, s) + a + v.slice(s, e) + b + v.slice(e); ta.selectionStart = s + a.length; ta.selectionEnd = e + a.length; ta.focus(); };
-  $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre('- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, ''), file: () => pickFiles(attach) })[b.dataset.t]());
+  $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre(x.fm.type === 'liste' ? '- [ ] ' : '- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, ''), file: () => pickFiles(attach) })[b.dataset.t]());
   async function attach(files) { const out = []; for (const f of files) { const r = await prep(f); if (r) out.push(`![[${await addMedia(r.blob, r.ext, out.length + 1, r.label)}]]`); } if (!out.length) return; const s = ta.selectionStart, v = ta.value; ta.value = v.slice(0, s) + (s && v[s - 1] !== '\n' ? '\n' : '') + out.join('\n') + '\n' + v.slice(s); ta.focus(); toast(`${out.length} fichier${out.length > 1 ? 's' : ''} ajouté${out.length > 1 ? 's' : ''}`); }
   dropZone(pan, attach);
   // Entrée dans une liste : la ligne suivante reprend la puce ou la case
@@ -2521,7 +2521,7 @@ function editNote(path, preset = {}) {
     const m = /^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)\. )(.*)$/.exec(line); if (!m) return;
     e.preventDefault();
     if (!m[4].trim()) { ta.value = v.slice(0, ls) + v.slice(s); ta.selectionStart = ta.selectionEnd = ls; return; }
-    const next = m[1] + (m[3] ? `${+m[3] + 1}. ` : m[2].replace(/\[[xX]\]/, '[ ]'));
+    const next = m[1] + (m[3] ? `${+m[3] + 1}. ` : x.fm.type === 'liste' ? '- [ ] ' : m[2].replace(/\[[xX]\]/, '[ ]'));
     ta.value = v.slice(0, s) + '\n' + next + v.slice(s); ta.selectionStart = ta.selectionEnd = s + 1 + next.length;
   });
   ta.onkeydown = e => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#eOk', pan).click(); } };
