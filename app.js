@@ -1242,7 +1242,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.57.1</p>
+      <p class="foot">Cerveau · v2.57.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2184,8 +2184,7 @@ function docHTML(x) {
 const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de compteurs du journal : plus affichées (les chiffres sont dans JSON_COMPTEURS.json)
 function qaHTML(x) {
   if (['fil', 'archive'].includes(x.kind)) return '';
-  const hs = [...new Set(x.body.split('\n').map(l => /^#{2,3}\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean))];
-  return `<form class="nadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<select id="qaK" aria-label="Type de ligne"><option value="">Type : auto</option><option value="case">☐ Case à cocher</option><option value="puce">• Puce</option><option value="texte">Texte</option><option value="citation">❝ Citation</option></select><textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
+  return `<form class="nadd" id="nQa"><select id="qaK" aria-label="Type de ligne"><option value="">Type : auto</option><option value="case">☐ Case à cocher</option><option value="puce">• Puce</option><option value="texte">Texte</option><option value="citation">❝ Citation</option></select><textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
 }
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
@@ -2236,7 +2235,7 @@ function openNote(path) {
     const t = $('#qaT', pan), grow = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
     const attach = async files => { const out = []; for (const f of files) { const r = await prep(f); if (r) out.push(`![[${await addMedia(r.blob, r.ext, out.length + 1, r.label)}]]`); } if (!out.length) return; t.value = (t.value.trim() ? t.value.trimEnd() + '\n' : '') + out.join('\n'); grow(); t.focus(); toast(`${out.length} fichier${out.length > 1 ? 's' : ''} prêt${out.length > 1 ? 's' : ''}, touche +`); };
     t.oninput = grow; $('#qaF', pan).onclick = () => pickFiles(attach); dropZone(qa, attach);
-    qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value, $('#qaK', pan).value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
+    qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, '', t.value, $('#qaK', pan).value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
   }
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
   const refaire = (t, msg) => { const old = notes[path].text; saveNote(path, t); render(); openNote(path); undoToast(msg, () => { saveNote(path, old); render(); if (same(cur, { path })) openNote(path); }); };
