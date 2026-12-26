@@ -651,6 +651,17 @@ function inline(s) {
   const back = x => x.replace(/\u0000(\d+)\u0000/g, (m, i) => back(keep[i]));
   return back(t);
 }
+// Lien web dans une puce : bouton « ＋ tâche » (un geste), la tâche garde le titre et le lien cliquable
+const lienTache = (t, u) => t && u ? `<button type="button" class="l2t" data-l2t="${esc(t)}" data-u="${esc(u)}" aria-label="En faire une tâche">＋ tâche</button>` : '';
+const premierLien = s => { const m = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/.exec(s); return m ? lienTache(m[1], m[2]) : ''; };
+function lienEnTache(t, u) {
+  t = t.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim();
+  const dej = Object.keys(notes).find(p => notes[p].text.includes(`](${u})`) && new RegExp('^\\s*[-*+] \\[ \\] .*\\]\\(' + escRe(u) + '\\)', 'm').test(notes[p].text));
+  if (dej) return toast(`Déjà en tâche dans « ${titleOf(dej)} »`);
+  const nom = t.length > 70 ? t.slice(0, 69) + '…' : t, p = uniquePath(dirOf('boite'), 'Tâche - ' + nom);
+  createNote(p, build({ cree: today() }, `- [ ] [${t}](${u})\n`));
+  vibrate(); undoToast('Tâche ajoutée à la Boîte', () => { deleteNote(p); render(); }); render();
+}
 function md(src, offset = 0) {
   const L = src.split('\n'); let h = '', para = [], list = null, inQ = false, p0 = 0, p1 = 0;
   const fP = () => { if (para.length) { h += `<p data-ln="${p0}-${p1}">${para.map(inline).join('<br>')}</p>`; para = []; } };
@@ -662,8 +673,8 @@ function md(src, offset = 0) {
     if ((m = QQ.exec(l))) { fP(); fL(); const a = ANS.exec(L[i + 1] || ''); h += qzHTML(m, a ? a[1] : null, offset + i); inQ = true; if (a) i++; if (!QQ.test(L[i + 1] || '')) { h += qzEnd(); inQ = false; } continue; }
     if ((m = TASK.exec(l))) { fP(); fL(); const done = m[2] !== ' ', ind = Math.min(4, Math.floor(m[1].replace(/\t/g, '  ').length / 2)), id = (/🆔\s*([\w-]+)/u.exec(m[3]) || [])[1], n = id ? threadCount(id) : 0; h += `<div class="task ${done ? 'done' : ''}" style="margin-left:${ind * 22}px"><button class="ck" data-tl="${offset + i}" aria-label="${done ? 'Rouvrir' : 'Cocher'}"></button><span class="tx" data-thr="${offset + i}">${inline(m[3]) || '&nbsp;'}${m[3].trim() ? `<span class="thb${n ? ' on' : ''}">${n ? `🧵 ${n}` : '🧵'}</span>` : ''}</span></div>`; continue; }
     if ((m = /^(#{1,6})\s+(.*)$/.exec(l))) { fP(); fL(); const n = Math.min(5, m[1].length + 2); h += `<h${n} data-ln="${i}-${i}" data-lv="${m[1].length}">${inline(m[2])}</h${n}>`; continue; }
-    if ((m = /^\s*[-*+]\s+(.*)$/.exec(l))) { fP(); oL('ul'); h += `<li data-ln="${i}-${i}">${inline(m[1])}</li>`; continue; }
-    if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) { fP(); oL('ol'); h += `<li data-ln="${i}-${i}">${inline(m[1])}</li>`; continue; }
+    if ((m = /^\s*[-*+]\s+(.*)$/.exec(l))) { fP(); oL('ul'); h += `<li data-ln="${i}-${i}">${inline(m[1])}${premierLien(m[1])}</li>`; continue; }
+    if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) { fP(); oL('ol'); h += `<li data-ln="${i}-${i}">${inline(m[1])}${premierLien(m[1])}</li>`; continue; }
     if ((m = /^>\s?(.*)$/.exec(l))) { fP(); fL(); h += `<blockquote data-ln="${i}-${i}">${inline(m[1])}</blockquote>`; continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { fP(); fL(); h += '<hr>'; continue; }
     if (!l.trim()) { fP(); fL(); continue; }
@@ -985,7 +996,7 @@ function recapDay(force) {
   const jn = notes[`${JDIR()}/${d}.md`], jraw = jSec(jn?.text, 'Notes du jour'), jfait = jSec(jn?.text, "Fait aujourd'hui"), jl = jraw.map(l => plain(l)).filter(Boolean);
   const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
-  const veilleH = vb.length ? `<div class="veille" hidden><h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span></li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div></div>` : '';
+  const veilleH = vb.length ? `<div class="veille" hidden><h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span>${lienTache(i.t, i.u)}</li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div></div>` : '';
   const ans = k => jraw.find(l => l.startsWith(k + ' : '))?.slice(k.length + 3);
   const chips = (q, titre, opts) => { const a = ans(q); return `<p class="vt">${esc(titre)}</p><div class="chips" data-q="${q}">${opts.map(o => `<button class="chip${a === o ? ' on' : ''}" data-v="${esc(o)}"${a ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</div>`; };
   const wq = (k, titre) => { const a = ans(k); return a ? `<p class="vt">${esc(titre)}</p><p class="ans">✓ ${esc(a)}</p>` : `<div class="qa" data-k="${esc(k)}"><p class="vt">${esc(titre)}</p><textarea rows="2" aria-label="${esc(titre)}" placeholder="Ta réponse…"></textarea><button class="btn sm line qsend">Noter</button></div>`; };
@@ -1242,7 +1253,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.57.3</p>
+      <p class="foot">Cerveau · v2.58.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1912,6 +1923,7 @@ document.addEventListener('click', e => {
   const wl = e.target.closest('[data-wl]'); if (wl) { e.preventDefault(); return openWiki(wl.dataset.wl); }
   if (e.target.closest('a[target]')) return;
   const dz = e.target.closest('[data-dort]'); if (dz) { const t = TK[+dz.dataset.dort]; if (t) { if (dz.dataset.d) dater(t, dz.dataset.d); else { (UI.dort ||= {})[cleDort(t)] = addDays(today(), 14); saveUI(); toast('Je te la ressors dans deux semaines'); } render(); } return; }
+  const l2 = e.target.closest('[data-l2t]'); if (l2) { e.preventDefault(); return lienEnTache(l2.dataset.l2t, l2.dataset.u); }
   const pp = e.target.closest('[data-pp]'); if (pp) { const t = TK[+pp.dataset.pp]; if (t) { dater(t, addDays(today(), 1)); render(); } return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
