@@ -1242,7 +1242,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.57.2</p>
+      <p class="foot">Cerveau · v2.57.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2170,7 +2170,7 @@ function toTaskSheet(path) {
 // Texte d'une note. Projet : si l'introduction est longue, la section des tâches passe devant (affichage seulement, la note ne change pas)
 // Liste (courses…) : un champ d'ajout au bout de chaque rayon, la case va directement dans le bon
 function rayonsHTML(h, x) {
-  const L = notes[x.path].text.split('\n');
+  const L = noCpt(x.body).split('\n'); // data-ln du bloc = ligne dans le corps, sans l'en-tête
   return h.split(/(?=<h\d data-ln=)/).map(s => {
     const m = /^<h\d data-ln="(\d+)-\d+" data-lv="([2-6])"/.exec(s), t = m && /^#{1,6}\s+(.*?)\s*$/.exec(L[+m[1]])?.[1];
     return t ? s + `<form class="rayf" data-ray="${esc(t)}"><input aria-label="Ajouter dans ${esc(t)}" placeholder="+ Ajouter dans ${esc(t)}" autocomplete="off" enterkeyhint="done"></form>` : s;
