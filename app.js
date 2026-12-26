@@ -586,13 +586,14 @@ function appendTo(path, { text, task, due }) {
 }
 
 // Ajout direct sous un titre (ou en fin de note), sans passer par l'édition. Case à cocher si la section en a déjà, ou si elle est vide dans une note de cases.
-function quickAdd(path, heading, entry) {
+function quickAdd(path, heading, entry, genre = '') {
   const n = notes[path], t = (entry || '').trim().replace(/[ \t]+$/gm, ''); if (!n || !t) return;
   const L = n.text.split('\n'), re = heading && new RegExp('^#{1,6}\\s+' + escRe(heading) + '\\s*$', 'i');
   const h = re ? L.findIndex(l => re.test(l)) : -1;
   let e = h < 0 ? L.length : h + 1; while (h >= 0 && e < L.length && !/^#{1,6}\s/.test(L[e])) e++;
-  const sec = L.slice(h < 0 ? 0 : h + 1, e).filter(l => l.trim()), box = sec.some(l => TASK.test(l)) || (!sec.some(l => /^\s*[-*+] /.test(l)) && L.some(l => TASK.test(l)));
-  const block = t.includes('\n') || /^!\[\[/.test(t) ? t : (box ? '- [ ] ' : '- ') + t; // plusieurs lignes ou fichier : texte tel quel
+  const sec = L.slice(h < 0 ? 0 : h + 1, e).filter(l => l.trim()), box = /\ntype:\s*liste\b/.test(n.text.split('\n---')[0]) || sec.some(l => TASK.test(l)) || (!sec.some(l => /^\s*[-*+] /.test(l)) && L.some(l => TASK.test(l))); // liste (courses…) : toujours des cases
+  const pre = { case: '- [ ] ', puce: '- ', texte: '', citation: '> ' }[genre] ?? (box ? '- [ ] ' : '- '); // genre choisi, sinon deviné
+  const block = t.includes('\n') || /^!\[\[/.test(t) ? t : pre + t; // plusieurs lignes ou fichier : texte tel quel
   if (h >= 0) return saveNote(path, insertUnder(n.text, heading, block));
   while (L.length && !L[L.length - 1].trim()) L.pop();
   L.push(block, ''); saveNote(path, L.join('\n'));
@@ -1241,7 +1242,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.56.2</p>
+      <p class="foot">Cerveau · v2.57.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2167,8 +2168,16 @@ function toTaskSheet(path) {
 
 /* ---------- Lire une note ---------- */
 // Texte d'une note. Projet : si l'introduction est longue, la section des tâches passe devant (affichage seulement, la note ne change pas)
+// Liste (courses…) : un champ d'ajout au bout de chaque rayon, la case va directement dans le bon
+function rayonsHTML(h, x) {
+  const L = notes[x.path].text.split('\n');
+  return h.split(/(?=<h\d data-ln=)/).map(s => {
+    const m = /^<h\d data-ln="(\d+)-\d+" data-lv="([2-6])"/.exec(s), t = m && /^#{1,6}\s+(.*?)\s*$/.exec(L[+m[1]])?.[1];
+    return t ? s + `<form class="rayf" data-ray="${esc(t)}"><input aria-label="Ajouter dans ${esc(t)}" placeholder="+ Ajouter dans ${esc(t)}" autocomplete="off" enterkeyhint="done"></form>` : s;
+  }).join('');
+}
 function docHTML(x) {
-  const h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.kind !== 'projet') return h;
+  let h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
   const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), i = S.findIndex(s => s.includes('<div class="task ')), avant = S.slice(0, i).join('');
   return i > 0 && avant.replace(/<[^>]+>/g, '').length > 400 ? S[i] + avant + S.slice(i + 1).join('') : h;
 }
@@ -2176,7 +2185,7 @@ const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de
 function qaHTML(x) {
   if (['fil', 'archive'].includes(x.kind)) return '';
   const hs = [...new Set(x.body.split('\n').map(l => /^#{2,3}\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean))];
-  return `<form class="nadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
+  return `<form class="nadd" id="nQa">${hs.length ? `<select id="qaS" aria-label="Où ajouter">${hs.map(h => `<option>${esc(h)}</option>`).join('')}<option value="">Fin de la note</option></select>` : ''}<select id="qaK" aria-label="Type de ligne"><option value="">Type : auto</option><option value="case">☐ Case à cocher</option><option value="puce">• Puce</option><option value="texte">Texte</option><option value="citation">❝ Citation</option></select><textarea id="qaT" rows="1" placeholder="Ajouter : texte, lien, photo…" autocomplete="off"></textarea><button type="button" class="btn line" id="qaF" aria-label="Joindre une photo ou un fichier">📎</button><button class="btn" aria-label="Ajouter">+</button></form>`;
 }
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
@@ -2215,12 +2224,18 @@ function openNote(path) {
     const y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); render();
     if (y.fm.type === 'liste' && !!$('#nRaz', pan) !== tasksOf(y).some(t => t.done)) { const t = $('.pb', ov).scrollTop; openNote(path); $('.pb', ov).scrollTop = t; }
   });
+  $('#nMd', pan).addEventListener('submit', ev => {
+    const f = ev.target.closest('.rayf'); if (!f) return; ev.preventDefault();
+    const v = f.firstElementChild.value.trim(), r = f.dataset.ray; if (!v) return;
+    quickAdd(path, r, v, 'case'); vibrate(); redraw();
+    [...pan.querySelectorAll('.rayf')].find(g => g.dataset.ray === r)?.firstElementChild.focus();
+  });
   const qa = $('#nQa', pan);
   if (qa) {
     const t = $('#qaT', pan), grow = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
     const attach = async files => { const out = []; for (const f of files) { const r = await prep(f); if (r) out.push(`![[${await addMedia(r.blob, r.ext, out.length + 1, r.label)}]]`); } if (!out.length) return; t.value = (t.value.trim() ? t.value.trimEnd() + '\n' : '') + out.join('\n'); grow(); t.focus(); toast(`${out.length} fichier${out.length > 1 ? 's' : ''} prêt${out.length > 1 ? 's' : ''}, touche +`); };
     t.oninput = grow; $('#qaF', pan).onclick = () => pickFiles(attach); dropZone(qa, attach);
-    qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
+    qa.onsubmit = ev => { ev.preventDefault(); if (!t.value.trim()) return; quickAdd(path, $('#qaS', pan)?.value, t.value, $('#qaK', pan).value); t.value = ''; grow(); t.focus(); vibrate(); redraw(); };
   }
   const on = (s, f) => { const el = $(s, pan); if (el) el.onclick = f; };
   const refaire = (t, msg) => { const old = notes[path].text; saveNote(path, t); render(); openNote(path); undoToast(msg, () => { saveNote(path, old); render(); if (same(cur, { path })) openNote(path); }); };
