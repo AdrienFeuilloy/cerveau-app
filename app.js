@@ -1242,7 +1242,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.57.0</p>
+      <p class="foot">Cerveau · v2.57.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2190,7 +2190,8 @@ function qaHTML(x) {
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
-  const x = info(path);
+  let x = info(path);
+  if (x.fm.type === 'liste' && /^\s*[-*+] (?!\[[ xX]\])\S/m.test(x.body)) { saveNote(path, notes[path].text.replace(/^(\s*)[-*+] (?!\[[ xX]\])(?=\S)/gm, '$1- [ ] ')); x = info(path); } // liste : les puces déjà là deviennent des cases
   const ts = tasksOf(x), back = backlinks(x), isProj = x.kind === 'projet';
   const metaBits = [`<span>${esc(KIND(x.kind)?.label || 'Note')}${x.sub ? ' / ' + esc(x.sub) : ''}</span>`,
     x.dom ? `<span>${dot(x.dom)}${esc(x.dom)}</span>` : '',
