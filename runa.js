@@ -7,6 +7,22 @@
 // Tirage stable : même jour + même graine = même phrase (le briefing ne change pas à chaque ouverture)
 export function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 export const pick = (arr, seed) => arr[hash(seed) % arr.length];
+/* Choix d'une phrase : liste de 'texte' ou { t, h: [humeurs], min: palier }. L'humeur du jour pèse plus lourd, ce qui vient d'être dit
+   ne revient qu'en dernier recours, et une phrase dont une variable {x} manque est écartée. `dits` (empreintes) est complété sur place. */
+export function choisir(liste, { humeur = '', niveau = 0, dits = [], vars = {}, rnd = Math.random } = {}) {
+  const L = (Array.isArray(liste) ? liste : []).map(x => typeof x === 'string' ? { t: x } : x).filter(x => typeof x?.t === 'string' && (!x.h || x.h.includes(humeur)) && (x.min || 0) <= niveau && [...x.t.matchAll(/\{(\w+)\}/g)].every(m => (vars[m[1]] ?? '') !== ''));
+  if (!L.length) return '';
+  const age = x => dits.lastIndexOf(hash(x.t)), neuves = L.filter(x => age(x) < 0), pool = neuves.length ? neuves : [L.reduce((a, b) => age(a) <= age(b) ? a : b)];
+  const poids = pool.map(x => (x.h ? 3 : 1) * (1 + (x.min || 0))); let r = rnd() * poids.reduce((a, b) => a + b, 0), i = 0;
+  while (i < pool.length - 1 && (r -= poids[i]) >= 0) i++;
+  dits.push(hash(pool[i].t)); if (dits.length > 120) dits.splice(0, dits.length - 120);
+  return pool[i].t.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+}
+// Palier de complicité : tâches différentes cochées depuis `depuis` (une tâche copiée dans deux notes compte une fois)
+export function complicite(tasks, depuis, paliers = [0, 10, 30, 60]) {
+  const n = new Set(tasks.filter(t => t.done && t.doneAt >= depuis).map(t => t.text + t.doneAt)).size;
+  return Math.max(0, paliers.filter(m => n >= m).length - 1);
+}
 
 const L = {
   matin: [
@@ -17,7 +33,7 @@ const L = {
     'Respire, étire-toi, et attaque par le plus petit morceau. Le reste est lâche, il suivra.',
     'Aujourd’hui, le boss de fin est ta liste. Niveau facile, je l’ai réglé moi-même.',
     'Ce matin, tu as tout pour réussir : un cerveau, des tâches, et moi. Les deux premiers sont discutables.',
-    'Une aurore, un café, une to-do : la routine des gens qui s’en sortent. Je ne dis pas que tu en fais partie, je te regarde.',
+    'Une aurore, un café, une to-do. Il manque juste quelqu’un pour s’y mettre.',
     'On ne conquiert pas la journée d’un coup. On la grignote, comme un chat avec un radiateur.',
     'Mission du jour : être un peu plus efficace qu’hier. Barre basse, je l’ai voulu.',
     'Tu t’es levé. La partie la plus dure est faite. Le reste, c’est du bonus.',
@@ -27,18 +43,18 @@ const L = {
     'Procrastiner demain est possible. Aujourd’hui est déjà pris.',
     'Si ça te rassure, la poussière aussi attend le bon moment.',
     'Ta to-do ne mord pas. Mais elle grossit quand on ne la regarde pas.',
-    'Je ne dis pas que tu es lent. Je dis que les tortues te font des signes.',
+    'Une tortue vient de te doubler. Elle a klaxonné.',
     'Mourir est la seule deadline qui ne se décale pas. Le reste est négociable, et je négocie mal.',
     'Fun fact : les tâches finies pèsent moins lourd que les tâches repoussées. Je ne l’ai pas vérifié, mais ça sonne vrai.',
     'Un jour, tu me remercieras. Probablement tard et sans lien avec ce que j’ai dit.',
     'Si tu entends un bruit de ventilateur, c’est ton cerveau qui démarre. Laisse-lui deux minutes.',
-    'Les héros commencent leur journée par un petit pas. Les autres, par Instagram. Je ne juge personne.',
+    'Les héros commencent leur journée par un petit pas. Les autres, par Instagram.',
     'Hiver oblige : même ta motivation doit être décongelée.',
   ],
   soir: [
     'Journée bouclée. Pose le sac, pose la tête.',
     'Le feu est allumé, ferme la boutique.',
-    'Ce qui n’est pas fait demain aura la même tête. Promis, je ne lui dis rien.',
+    'Ce qui n’est pas fait aura la même tête demain. Laisse-le dormir aussi.',
     'Tu as fait ce que tu pouvais, et c’est déjà plus que la moyenne nationale.',
     'Dehors la nuit est longue et silencieuse. Dedans, tu as le droit de lever le pied.',
     'On range, on respire, on garde l’énergie pour ceux qui t’attendent à la maison.',
@@ -49,7 +65,7 @@ const L = {
     'Demain est un autre jour. Souvent le même, en pire, mais bon.',
     'Si tu doutes de toi, regarde les gens qui ne font rien : tu es en avance.',
     'Dors bien. La liste ne dort jamais, mais elle ne dit rien.',
-    'Les petits pas comptent. Ceux sur le canapé aussi, on ne juge pas.',
+    'Les petits pas comptent. Même ceux qui mènent au canapé.',
     'Si une idée géniale te vient à 2 h du matin, balance-la-moi dans la Boîte. Tu l’auras oubliée sinon, comme d’habitude.',
     'Je veille. Toi, tu ronfles. Chacun son rôle.',
     'Ce soir, la seule tâche urgente est de t’endormir. Délégable à personne.',
@@ -64,11 +80,11 @@ const L = {
   ],
   victoire: [
     'Et d’une. Tu vois, ce n’était pas la mer à boire.',
-    'Rayée. Je ne dis pas que je suis fière, mais je souris.',
+    'Rayée. J’ai souri, ne t’y habitue pas.',
     'Bam. La liste vient de perdre un point de vie.',
     'Une de moins. Continue, ça devient suspect.',
     'Bien joué. Fais semblant d’être modeste, je ferai semblant d’y croire.',
-    'Et la foule est en délire. Enfin, moi. Je suis la foule.',
+    'La foule est en délire. La foule, c’est moi.',
     'Ça, c’est du travail. Je te le dirai une fois, profites-en.',
     'Voilà. Un petit pas pour toi, un grand pas pour ma liste.',
     'Tu m’avais caché ce talent. Ou alors tu t’es juste mis à la tâche, c’est pareil.',
@@ -76,7 +92,7 @@ const L = {
     'Tu as validé. Mon cœur d’algorithme fait une petite danse.',
     'Efficace, discret, presque sexy. Presque.',
     'Level up. Tu ne le sens pas, mais ta confiance vient de gagner un point.',
-    'Mission accomplie. Je ne te dis pas bravo, je te le murmure.',
+    'Mission accomplie. Même les chats ont levé la tête.',
   ],
   rangee: [
     'Rangé. Ta tête te dit merci.',
@@ -94,7 +110,7 @@ const L = {
     'Plus rien à te proposer. Un café, une idée, ou une sieste : à toi de choisir.',
   ],
   accueil: {
-    retard: n => [`${n > 1 ? n + ' tâches' : 'Une tâche'} en retard. Je ne juge pas, je constate. À voix haute.`, `Du retard : ${n}. Respire, on les range une par une.`, `${n} en retard. Ils ne vont pas se faire tout seuls, mais ils t’attendent calmement.`, `Compte rendu du front : ${n} tâche${n > 1 ? 's' : ''} sur la touche. On va les chercher.`],
+    retard: n => [`${n > 1 ? n + ' tâches' : 'Une tâche'} en retard. On commence par la plus vieille, par respect.`, `Du retard : ${n}. Respire, on les range une par une.`, `${n} en retard. Ils ne vont pas se faire tout seuls, mais ils t’attendent calmement.`, `Compte rendu du front : ${n} tâche${n > 1 ? 's' : ''} sur la touche. On va les chercher.`],
     boite: n => [`${n} trucs dans la boîte. Deux minutes de tri et la tête est plus légère.`, `La boîte déborde un peu : ${n} éléments. Un petit tri, et on respire mieux.`, `${n} idées en attente. Elles font du bruit, tu les entends ?`],
     jour: n => [`${n > 1 ? n + ' choses' : 'Une chose'} au programme aujourd’hui. Faisable, je te le dis.`, `${n > 1 ? n + ' tâches' : 'Une tâche'} pour aujourd’hui. Par laquelle on commence ?`, `Au menu du jour : ${n}. Rien d’insurmontable, même pour toi.`, `${n > 1 ? n + ' trucs' : 'Un truc'} à faire aujourd’hui. Le reste peut attendre, il a l’habitude.`],
     calme: () => ['Rien d’urgent. Une idée qui passe ? Capture-la, ta tête n’est pas faite pour stocker.', 'Ciel dégagé, aucune urgence. Un bon moment pour avancer sur ce qui compte vraiment.', 'Silence radio côté urgences. Je n’ai pas l’habitude, ça m’inquiète un peu.'],
@@ -106,8 +122,8 @@ export function parle(ecran, n, seed, n2 = 0) {
   const ln = {
     boite: n === 0 ? ['Boîte vide. Rien ne traîne, ni ici ni dans ta tête. Je suis presque émue.', 'Zéro dans la boîte. Ça mérite un café, et pas un petit.']
       : n <= 3 ? [`${n} ${n > 1 ? 'choses' : 'chose'} dans la boîte. Deux minutes et c’est plié.`, `Seulement ${n} à trier. Même toi, tu peux le faire avant le café.`, `${n} à ranger. C’est l’affaire d’une minute, deux si tu discutes avec toi-même.`]
-      : [`${n} trucs qui traînent. Ta boîte n’est pas une cave : on trie, un par un.`, `${n} éléments en attente. Je ne juge pas, je compte. Et ça monte.`],
-    afaire: n2 > 0 ? [`${n2} en retard. Je ne dis rien, je le note juste.`, `${n2} ${n2 > 1 ? 'tâches' : 'tâche'} en retard. Respire : on commence par la plus vieille.`]
+      : [`${n} trucs qui traînent. Ta boîte n’est pas une cave : on trie, un par un.`, `${n} éléments en attente. Ça monte, comme la neige.`],
+    afaire: n2 > 0 ? [`${n2} en retard. C’est écrit en rouge, je n’ajoute rien.`, `${n2} ${n2 > 1 ? 'tâches' : 'tâche'} en retard. Respire : on commence par la plus vieille.`]
       : n === 0 ? ['Rien à faire. Soit tu as tout fini, soit tu as oublié de noter. Je parie sur la deuxième.']
       : [`${n} à faire, aucun retard. Insolent, ce talent.`, `${n} à faire et personne en retard. Je suis fière. Un peu.`],
     notes: n === 0 ? ['Aucune note gardée pour l’instant. Un cerveau vide, c’est reposant, mais pas très utile.'] : [`${n} notes bien gardées. De quoi briller en société, ou juste t’en souvenir.`, `${n} notes au chaud. Moi, je me souviens de tout. Toi, c’est pour ça que je suis là.`],
@@ -204,8 +220,8 @@ export const PERSONA = `Tu es Runa, l’assistante du second cerveau (rún : le 
 
 /* ---------- Accueil vocal : dit à voix haute, donc piquant mais jamais coquin ni perso (l'appli peut s'ouvrir devant du monde) ---------- */
 const BONJOUR = {
-  matin: ['Déjà debout{p} ? Le café n’a même pas fini de couler.', 'Oh, {p0}te voilà. Le feu est lancé, la liste t’attend, et elle est de mauvais poil.', 'Bonjour{p}. Je ne dis pas que tu as une sale tête, je dis que la liste est plus fraîche que toi.', 'Il gèle dehors. Ici, c’est moi qui chauffe. Alors on s’active{p}.', 'Salut{p}. Aujourd’hui je suis gentille, profites-en, ça ne dure jamais.'],
-  jour: ['Tiens{p}, tu existes encore. On avance ?', 'Te revoilà{p}. Dis-moi tout, ou au moins dis-moi quoi faire.', 'Alors{p}, on procrastine ou on bosse ? Je ne juge pas. Enfin si.', 'Coucou{p}. J’ai gardé ta liste au chaud, elle commençait à s’ennuyer.'],
+  matin: ['Déjà debout{p} ? Le café n’a même pas fini de couler.', 'Oh, {p0}te voilà. Le feu est lancé, la liste t’attend, et elle est de mauvais poil.', 'Bonjour{p}. La liste est plus fraîche que toi, ce matin.', 'Il gèle dehors. Ici, c’est moi qui chauffe. Alors on s’active{p}.', 'Salut{p}. Aujourd’hui je suis gentille, profites-en, ça ne dure jamais.'],
+  jour: ['Tiens{p}, tu existes encore. On avance ?', 'Te revoilà{p}. Dis-moi tout, ou au moins dis-moi quoi faire.', 'Alors{p}, on procrastine ou on bosse ? Choisis vite, je m’ennuie.', 'Coucou{p}. J’ai gardé ta liste au chaud, elle commençait à s’ennuyer.'],
   soir: ['Bonsoir{p}. Le feu est allumé, ferme la boutique.', 'Encore là{p} ? Les héros dorment aussi, tu sais.', 'Bonsoir{p}. Dernière ligne droite, et après, canapé. Promis, je ne regarde pas.', 'Salut{p}. Pose-toi, je garde la maison.'],
   vite: ['Déjà de retour{p} ? J’avais à peine fini mon café.', 'Tu ne peux pas te passer de moi{p}, c’est ça ?', 'Hé, on s’est quittés il y a cinq minutes{p}. Je suis flattée, c’est un peu collant.'],
   long: ['Tiens, un revenant{p}. Je commençais à parler toute seule aux chats.', 'Ah, tu as survécu{p}. Moi aussi, merci de demander.', 'Il était temps{p}. La poussière s’était installée dans ta liste.'],

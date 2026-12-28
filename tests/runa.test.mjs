@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bonjour, BONJOURS, accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS } from '../runa.js';
+import { bonjour, BONJOURS, accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS, choisir, complicite } from '../runa.js';
 
 test('moment : matin, jour, soir', () => {
   assert.deepEqual([4, 5, 11, 12, 16, 17, 23].map(moment), ['soir', 'matin', 'matin', 'jour', 'jour', 'soir', 'soir']);
@@ -56,9 +56,10 @@ test('Runa commente chaque écran, vide ou plein, sans texte vide', () => {
 test('chaque phrase demandée par l’appli existe, quels que soient le nombre et le jour', () => {
   const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), cles = f => new Set([...src.matchAll(new RegExp(`\\b${f}\\('([^']+)'`, 'g'))].map(m => m[1]));
   const ok = (v, k) => assert.ok(typeof v === 'string' && v.length > 5 && !/undefined|NaN/.test(v), k);
-  assert.ok(cles('accueil').has('calme') && cles('phrase').size > 3 && cles('parle').size > 1);
+  const cA = [...src.matchAll(/\bditA\('([^']+)'/g)].map(m => m[1]);
+  assert.ok(cA.includes('calme') && cles('phrase').size > 3 && cles('parle').size > 1);
   for (let j = 0; j < 30; j++) for (const n of [0, 1, 2, 6]) {
-    for (const k of cles('accueil')) ok(accueil(k, n, 'j' + j), k);
+    for (const k of cA) ok(accueil(k, n, 'j' + j), k);
     for (const k of [...cles('phrase'), 'matin', 'soir']) ok(phrase(k, 'j' + j), k);
     for (const k of cles('parle')) for (const r of [0, 2]) ok(parle(k, n, 'j' + j, r), k);
   }
@@ -90,4 +91,23 @@ test('accueil vocal : matin et soir disent le récap en phrases courtes, sans ri
   const v = accueilVocal({ creneau: 'matin', reste: 0, retard: 0, rdv: null }, '', 2, () => 0);
   assert.notEqual(v.i, 2);
   assert.match(v.phrases.join(' '), /Aucun rendez-vous/);
+});
+
+test('choisir : humeur, palier, variables manquantes, pas de redite', () => {
+  const L = ['a', { t: 'b', h: ['seche'] }, { t: 'c', min: 2 }, 'fait {n}'], tout = o => { const s = new Set(); for (let i = 0; i < 60; i++) s.add(choisir(L, { ...o, dits: [], rnd: () => i / 60 })); return [...s].sort().join(); };
+  assert.equal(tout({}), 'a'); assert.equal(tout({ humeur: 'seche' }), 'a,b'); assert.equal(tout({ niveau: 2 }), 'a,c'); assert.equal(tout({ vars: { n: 3 } }), 'a,fait 3');
+  const dits = [], six = Array.from({ length: 6 }, () => choisir(['x', 'y', 'z'], { dits }));
+  assert.equal(new Set(six.slice(0, 3)).size, 3); assert.deepEqual(six.slice(3), six.slice(0, 3));
+  assert.equal(choisir(undefined), '');
+});
+
+test('complicité : tâches récentes et différentes seulement', () => {
+  const t = (n, d) => Array.from({ length: n }, (_, i) => ({ done: true, doneAt: d, text: 't' + i }));
+  assert.equal(complicite(t(9, '2026-12-28'), '2026-12-15'), 0); assert.equal(complicite(t(10, '2026-12-28'), '2026-12-15'), 1);
+  assert.equal(complicite([...t(5, '2026-12-28'), ...t(5, '2026-12-28')], '2026-12-15'), 0); assert.equal(complicite(t(40, '2026-12-01'), '2026-12-15'), 0);
+});
+
+test('voix : une même tournure ne revient pas partout', () => {
+  const src = readFileSync(new URL('../runa.js', import.meta.url), 'utf8');
+  for (const tic of [/je ne juge/gi, /je ne dis (pas|rien)/gi]) assert.ok((src.match(tic) || []).length <= 2, String(tic));
 });

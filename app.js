@@ -6,9 +6,9 @@
    ========================================================== */
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
-import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash } from './runa.js';
+import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
-import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler, piocher } from './tuiles.js';
+import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -564,7 +564,7 @@ function toggleLine(path, idx, raw) {
   L[i] = done ? L[i].replace(/\[[xX]\]/, '[ ]').replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, '') : L[i].replace('[ ]', '[x]').replace(/\s*$/, '') + ' ✅ ' + today();
   if (!done) { const nx = suiteLigne(L[i], today()); if (nx) { L.splice(i + 1, 0, nx); toast('Elle revient : ' + dueLabel((/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(nx) || [])[1])); } } // shortcut: décocher ne retire pas la suivante
   saveNote(path, L.join('\n'));
-  if (!done) { vibrate(); reagir('fait'); }
+  if (!done) { vibrate(); reagir(plain(m[3]).replace(/[📅✅⏳🛫⏰]\s*\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2})?|🆔\s*[\w-]+|🔁\s*\S+|[🔺⏫🔼🔽⏬]/gu, '').replace(/\s+/g, ' ').trim(), titleOf(path)); }
   return !done;
 }
 // Ajoute un bloc sous un titre « ## … » d'une note (créé à la fin s'il n'existe pas)
@@ -1083,13 +1083,27 @@ const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id ==
 const cptSubs = (L, p) => L.filter(c => c.parent === p.id);
 // Chambrages : phrases dans le dépôt privé (JSON_CHAMBRAGES.json : { idCompteur: [phrases], _defaut: [...] }), jamais dans ce code
 let chb = read('chb', null), chbLast = {}, chbDone = false;
-// Mots des tuiles : phrases dans le dépôt privé (JSON_TUILES.json : { clé: [phrases] }), jamais dans ce code. Une par clé et par jour, jamais la même deux jours de suite.
-let tph = read('tph', {}) || {}, tphDone = false;
+// Voix de Runa : phrases (JSON_VOIX.json) et état du jour (JSON_RUNA.json : humeur, souvenir) dans le dépôt privé, jamais dans ce code. Relus au plus toutes les 3 h.
+let tph = read('voix', {}) || {}, etatR = read('runa', {}) || {}, tphAt = 0;
 async function tphGet() {
-  if (tphDone || !ghReady()) return; tphDone = true;
-  try { const f = await gh(`/contents/JSON_TUILES.json?ref=${encodeURIComponent(cfg.branch)}`); tph = JSON.parse(b64d(f.content)); write('tph', tph); render(); } catch (e) { if (e.status !== 404) console.warn('mots des tuiles', e); }
+  if (!ghReady() || Date.now() - tphAt < 3 * 36e5) return; tphAt = Date.now();
+  const lire = async (f, k) => { try { const j = JSON.parse(b64d((await gh(`/contents/${f}?ref=${encodeURIComponent(cfg.branch)}`)).content)); write(k, j); return j; } catch (e) { if (e.status !== 404) console.warn('voix de Runa', e); } };
+  const [v, e] = await Promise.all([lire('JSON_VOIX.json', 'voix'), lire('JSON_RUNA.json', 'runa')]);
+  if (v) tph = v; if (e) etatR = e; if (v || e) render();
 }
-const mot = k => { const t = piocher(tph?.[k], k, today()); return t ? `<i class="mot">${esc(t)}</i>` : ''; };
+const estDoux = () => (read('doux', '') || '') >= today();
+let dits = read('dits', []) || [];
+// Une phrase selon l'humeur, la complicité et ce qui a déjà été dit
+const phraseR = (l, vars = {}) => { const t = choisir(l, { humeur: etatR.humeur, niveau: sedNiv(), dits, vars }); if (t) write('dits', dits); return t; };
+// Phrase d'écran : gardée toute la journée pour ne pas changer à chaque affichage
+function phraseJour(cle, vars = {}) {
+  if (estDoux() || !tph[cle]) return '';
+  let m = read('motj', null); if (m?.jour !== today()) m = { jour: today(), t: {} };
+  const k = cle + (vars.n ?? '') + (etatR.humeur || ''); if (!(k in m.t)) { m.t[k] = phraseR(tph[cle], vars); write('motj', m); }
+  return m.t[k];
+}
+// Elle ne commente pas tout : environ deux tuiles sur cinq chaque jour, jamais les mêmes
+const mot = k => { const t = hash(today() + k) % 5 < 2 ? phraseJour(k) : ''; return t ? `<i class="mot">${esc(t)}</i>` : ''; };
 async function chbGet() {
   if (chbDone || !ghReady()) return; chbDone = true;
   try { const f = await gh(`/contents/JSON_CHAMBRAGES.json?ref=${encodeURIComponent(cfg.branch)}`); chb = JSON.parse(b64d(f.content)); write('chb', chb); } catch (e) { if (e.status !== 404) console.warn('chambrages', e); }
@@ -1262,7 +1276,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.64.0</p>
+      <p class="foot">Cerveau · v2.65.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1341,17 +1355,17 @@ function vToday(I, lateAll) {
   const week = T.filter(t => t.due > today() && t.due <= addDays(today(), 7)).sort((a, b) => a.due.localeCompare(b.due));
   const projs = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort((a, b) => (a.fm.echeance || '9').localeCompare(b.fm.echeance || '9'));
   const revDue = !UI.review || daysTo(UI.review) <= -7;
-  const seed = today(), em = t => esc(t).replace(/^(\d+\s+\S+)/, '<em>$1</em>');
-  const lead = late.length ? em(accueil('retard', late.length, seed)) + ` Par « ${esc(plain(late[0].text))} » ?`
-    : I.box.length > 5 ? em(accueil('boite', I.box.length, seed))
-    : tod.length ? em(accueil('jour', tod.length, seed))
+  const seed = today(), em = t => esc(t).replace(/^(\d+\s+\S+)/, '<em>$1</em>'), ditA = (c, n) => ([...late, ...tod].some(t => delicate(t.text + ' ' + t.note.title)) ? '' : phraseJour('a_' + c, { n })) || accueil(c, n, seed);
+  const lead = late.length ? em(ditA('retard', late.length)) + ` Par « ${esc(plain(late[0].text))} » ?`
+    : I.box.length > 5 ? em(ditA('boite', I.box.length))
+    : tod.length ? em(ditA('jour', tod.length))
     : !projs.length ? `Aucun projet en cours${sphere ? ' ici' : ''}. Un projet, c'est un objectif avec une fin : <em>lance le premier</em>.`
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
-    : esc(accueil('calme', 0, seed));
+    : esc(ditA('calme', 0));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
-  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() ? ` · complicité ${sedNiv()}` : ''}</span></div>`;
+  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · complicité ${sedNiv()}` : ''}</span></div>`;
   const pose = humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
-  const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
+  const runa = `<div class="runa"><div class="rune" data-act="doux" role="button" tabindex="0" aria-pressed="${estDoux()}" aria-label="Mode discret">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
   tphGet();
   const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
@@ -1789,6 +1803,7 @@ function bindView() {
   const qT = $('#qT'); if (qT) {
     const add = () => {
       const t = qT.value.trim(); if (!t) return;
+      if (/^(doucement|(je (ne )?suis )?pas seule?)[ .!]*$/i.test(t)) { qT.value = ''; qT.oninput(); return modeDoux(true); }
       if (noterConges(t)) { qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus(); return; }
       const li = versListe(t), c = lu(t), tgt = sphere && buildIndex().doms.find(d => d.title === sphere);
       if (li) ajouterListe(li.x.path, li.articles);
@@ -2006,7 +2021,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -2017,7 +2032,7 @@ document.addEventListener('click', e => {
   const pp = e.target.closest('[data-pp]'); if (pp) { const t = TK[+pp.dataset.pp]; if (t) { dater(t, addDays(today(), 1)); render(); } return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
-  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { const av = notes[t.path]?.text, fait = toggleLine(t.path, t.line, t.raw), ap = notes[t.path]?.text; if (fait) { ping(tk); undoToast(phrase('victoire', String(Date.now())), () => { if (notes[t.path]?.text !== ap) return toast('La note a changé depuis : décoche-la dans « Faites »'); saveNote(t.path, av); render(); }); } render(); } return; }
+  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { const av = notes[t.path]?.text, fait = toggleLine(t.path, t.line, t.raw), ap = notes[t.path]?.text; if (fait) { ping(tk); undoToast(repos('rea', 3e3) ? phrase('victoire', String(Date.now())) : 'Cochée', () => { if (notes[t.path]?.text !== ap) return toast('La note a changé depuis : décoche-la dans « Faites »'); saveNote(t.path, av); render(); }); } render(); } return; }
   const sp = e.target.closest('[data-sph]'); if (sp) { sphere = sp.dataset.sph; saveUI(); return render(); }
   const inOv = !!e.target.closest('.ov'), nav = f => inOv ? leaveLayers(f) : f();
   const vw = e.target.closest('[data-view]'); if (vw) return nav(() => go(vw.dataset.view));
@@ -2730,9 +2745,9 @@ function aiSystem() {
   const I = buildIndex(), K = k => KIND(k)?.short || k;
   const list = I.idx.filter(x => x.kind !== 'fil').sort((a, b) => a.kind.localeCompare(b.kind) || byTitle(a, b)).map(x => `- ${x.title} (${K(x.kind)}${x.sub ? ' / ' + x.sub : ''}${x.dom ? ', ' + x.dom : ''})`).join('\n');
   const open = I.tasks.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 80).map(t => `- ${plain(t.text)}${t.due ? ' 📅 ' + t.due : ''} [${t.note.title}]`).join('\n');
-  return `${PERSONA}
+  return `${PERSONA}${etatR.humeur ? `\nTon humeur aujourd’hui : ${etatR.humeur} (${etatR.pourquoi}). Elle se sent dans ta façon de répondre, tu ne l’annonces pas.` : ''}
 Tu travailles sur le second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
-Tes fiches de personnalité sont les notes « Runa - qui je suis » et « Adrien - qui je suis » : ouvre-les avec lire_note quand le ton ou ses goûts comptent.
+Tes fiches de personnalité sont les notes « Runa - essentiel » et « Adrien - qui je suis » : ouvre-les avec lire_note quand le ton ou ses goûts comptent.
 Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux pas modifier ni supprimer ses notes : pour garder une idée ou des tâches, propose de les ranger dans sa Boîte (ranger_dans_la_boite) et ne le fais que s’il est d’accord ou le demande.
 Nous sommes le ${frDate(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
 
@@ -3125,9 +3140,10 @@ function givre() {
   return c.toDataURL('image/jpeg', .82);
 }
 /* Avatar de Runa : 8 poses, stockées dans le dépôt privé (Avatar/<pose>.jpg), gardées sur l'appareil après le premier chargement.
-   La pose suit l'humeur du moment ; un toucher sur l'avatar passe à la suivante. Rien de tout ça n'est dans le code public. */
-const POSES = ['croise', 'victoire', 'yeux', 'the', 'facepalm', 'boude', 'clin', 'dos'];
-const VU0 = +localStorage.getItem(P + 'vu') || 0; try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { }
+   La pose suit l'humeur du jour et ce qui se passe, sans qu'on puisse la commander. Toucher l'avatar = mode discret. */
+let vuAvant = +localStorage.getItem(P + 'vu') || 0; // dernière fois que l'appli était à l'écran
+const noterVu = () => { try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { } };
+const absence = () => vuAvant ? Date.now() - vuAvant : 0;
 const avUrls = new Map();
 async function avURL(pose) {
   if (avUrls.has(pose)) return avUrls.get(pose);
@@ -3138,45 +3154,56 @@ async function avURL(pose) {
   if (!blob) return null;
   const url = URL.createObjectURL(blob); avUrls.set(pose, url); return url;
 }
-function humeurPose(ctx) {
-  const h = new Date().getHours(), abs = VU0 ? Date.now() - VU0 : 0;
-  if (VU0 && abs < 10 * 60e3) return 'yeux';
+const POSES = { petillante: ['croise', 'croise', 'clin', 'the'], seche: ['croise', 'yeux', 'facepalm'], joueuse: ['clin', 'croise', 'clin'], domina: ['croise', 'yeux', 'croise'], tendre: ['the', 'the', 'croise'], vexee: ['boude', 'boude', 'yeux'] };
+function humeurPose({ late, done }) {
+  if (estDoux()) return 'croise';
+  const h = new Date().getHours(), abs = absence();
   if (abs > 36 * 36e5) return 'boude';
-  if (ctx.late > 2) return 'facepalm';
-  if (ctx.done >= 3) return 'victoire';
+  if (done >= 3) return 'victoire';
+  if (late > 3) return 'facepalm';
+  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return 'yeux';
   if (h >= 21 || h < 6) return 'the';
-  const r = hash(today() + Math.floor(h / 3)) % 100; // la pose bouge au fil de la journée, sans qu'on puisse la provoquer
-  return r < 14 ? 'clin' : r < 24 ? 'facepalm' : 'croise';
+  const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(today() + Math.floor(h / 3)) % L.length];
 }
-/* Réactions spontanées : après un geste (tâche cochée), Runa apparaît parfois en bas de l'écran, jamais sur commande :
-   hasard, plafond par journée et temps de repos entre deux apparitions. */
-const bulleDit = k => { const l = tph?.[k]; return Array.isArray(l) && l.length ? l[Math.floor(Math.random() * l.length)] : ''; };
-/* Complicité : monte à chaque tâche cochée, retombe un peu quand tu disparais. Les paliers et les phrases viennent du dépôt privé. */
-const sedPoints = () => +localStorage.getItem(P + 'sed') || 0;
-const sedNiv = () => { const pal = Array.isArray(tph?.seduc) ? tph.seduc : [0, 15, 40, 80], n = sedPoints(); let k = 0; pal.forEach((m, i) => { if (n >= m) k = i; }); return k; };
-try { const j = VU0 ? Math.floor((Date.now() - VU0) / 864e5) : 0; if (j > 1) localStorage.setItem(P + 'sed', String(Math.max(0, sedPoints() - (j - 1) * 3))); } catch { }
-const bulleNiv = cle => bulleDit(cle + '_' + sedNiv()) || bulleDit(cle);
-function reagirMots(t) {
-  if (!ghReady() || !Array.isArray(tph?.mots) || Date.now() - (+localStorage.getItem(P + 'rea2') || 0) < 20 * 60e3 || Math.random() > .7) return;
-  const m = tph.mots.find(x => { try { return new RegExp(x.re, 'iu').test(t); } catch { return false; } }); if (!m?.dit?.length) return;
-  localStorage.setItem(P + 'rea2', String(Date.now()));
-  setTimeout(() => montrerBulle('clin', m.dit[Math.floor(Math.random() * m.dit.length)]), 700);
-}
-function reagir(ev) {
+// Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
+let sedC = { t: 0, n: 0 };
+const sedNiv = () => { if (Date.now() - sedC.t > 3e3) sedC = { t: Date.now(), n: complicite(buildIndex().tasks, addDays(today(), -13), tph.seduc) }; return sedC.n; };
+/* Mode discret, jusqu'au lendemain : plus aucune phrase privée ni apparition. Aussi écrit dans le dépôt privé pour les notifications. */
+async function modeDoux(oui) {
+  write('doux', oui ? today() : ''); $('#rbulle')?.classList.remove('show'); toast(oui ? 'Mode discret jusqu’à demain' : 'Mode discret terminé'); render();
   if (!ghReady()) return;
-  if (ev === 'fait') localStorage.setItem(P + 'sed', String(sedPoints() + 1));
-  const now = Date.now(), last = +localStorage.getItem(P + 'rea') || 0, dosAt = +localStorage.getItem(P + 'dos') || 0;
-  if (now - last < 15 * 60e3) return;
-  const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
-  let pose = '', cle = '';
-  if (ev === 'fait') {
-    if (n >= 3 && r < .1 && now - dosAt > 4 * 864e5) { pose = 'dos'; cle = 'r_dos'; localStorage.setItem(P + 'dos', String(now)); }
-    else if (n === 5 || (n === 1 && r < .7) || r < .18) { pose = n === 5 ? 'victoire' : r < .06 ? 'clin' : 'victoire'; cle = n === 5 ? 'r_cinq' : pose === 'clin' ? 'r_clin' : 'r_fait'; }
-  }
-  if (!pose) return;
-  localStorage.setItem(P + 'rea', String(now));
-  setTimeout(() => montrerBulle(pose, cle === 'r_fait' || cle === 'r_clin' ? bulleNiv(cle) : bulleDit(cle)), 650);
+  try {
+    let sha; try { sha = (await gh('/contents/JSON_DOUX.json?ref=' + encodeURIComponent(cfg.branch))).sha; } catch (e) { if (e.status !== 404) throw e; }
+    await gh('/contents/JSON_DOUX.json', { method: 'PUT', body: { message: 'Cerveau : mode discret', content: b64e(JSON.stringify({ jusqu: oui ? today() : '' })), branch: cfg.branch, ...(sha ? { sha } : {}) } });
+  } catch (e) { console.warn('mode discret', e); toast('Mode discret sur cet appareil seulement : pas de réseau'); }
 }
+/* Apparitions spontanées : hasard et temps de repos, jamais sur commande */
+const repos = (k, ms) => Date.now() - (+localStorage.getItem(P + k) || 0) > ms, marquer = k => localStorage.setItem(P + k, String(Date.now()));
+const delicate = t => { try { return !tph.doux || new RegExp(tph.doux, 'iu').test(t); } catch { return true; } };
+function apparaitre(pose, texte, attente = 700) { if (!texte) return; marquer('rea'); setTimeout(() => estDoux() || montrerBulle(pose, texte), attente); }
+function reagirMots(t) {
+  if (estDoux() || delicate(t) || !repos('rea2', 20 * 6e4) || Math.random() > .7) return;
+  const m = (tph.mots || []).find(x => { try { return new RegExp(x.re, 'iu').test(t); } catch { return false; } }); if (!m) return;
+  marquer('rea2'); apparaitre('clin', phraseR(m.dit));
+}
+function reagir(tache, note) { // une tâche vient d'être cochée
+  sedC.t = 0; if (estDoux() || !repos('rea', 15 * 6e4)) return;
+  const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
+  if (delicate(tache + ' ' + note)) { if (r < .4) apparaitre('the', phraseR(tph.r_doux)); return; }
+  if (n >= 3 && r < .1 && repos('dos', 4 * 864e5)) { marquer('dos'); return apparaitre('dos', phraseR(tph.r_dos)); }
+  if (n === 5) return apparaitre('victoire', phraseR(tph.r_cinq));
+  if (r > (n === 1 ? .7 : .25)) return;
+  const vars = { n: n > 1 ? n : '', tache: tache.length > 46 ? '' : tache }; // une phrase qui cite une tâche trop longue est écartée
+  if (r < .08) apparaitre('clin', phraseR(tph.r_clin)); else apparaitre(etatR.humeur === 'joueuse' ? 'clin' : etatR.humeur === 'tendre' ? 'the' : 'victoire', phraseR(tph.r_fait, vars));
+}
+// À l'ouverture : elle boude après une longue absence, ou ressort un souvenir (une fois)
+function reagirOuverture() {
+  if (estDoux() || (ov && !ov.hidden)) return;
+  if (absence() > 36 * 36e5 && repos('bou', 12 * 36e5)) { marquer('bou'); return apparaitre('boude', phraseR(tph.r_boude), 0); }
+  if (etatR.jour === today() && etatR.souvenir && read('souv', '') !== etatR.souvenir && Math.random() < .5) { write('souv', etatR.souvenir); apparaitre(Math.random() < .5 ? 'clin' : 'the', etatR.souvenir, 0); }
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') return noterVu(); vuAvant = +localStorage.getItem(P + 'vu') || 0; setTimeout(reagirOuverture, 4000); });
+setTimeout(() => { reagirOuverture(); noterVu(); }, 6000);
 async function montrerBulle(pose, texte) {
   const u = await avURL(pose); if (!u) return;
   let b = $('#rbulle'); if (!b) { b = document.createElement('div'); b.id = 'rbulle'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
