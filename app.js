@@ -1276,7 +1276,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.65.1</p>
+      <p class="foot">Cerveau · v2.65.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1469,7 +1469,7 @@ function bindTuiles() {
 function vBoite(I) {
   if (!I.box.length) return rsay(parle('boite', 0, today())) + `<div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
   return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `${rsay(parle('boite', I.box.length, today()))}<p class="hint" style="margin:0 0 8px">Pour chaque élément, une seule question : une tâche, une note ou un projet ?</p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
-    `<div class="list" style="margin-top:14px">${I.box.map(x => `<div class="row"><span class="gl">${dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t clk" data-open="${esc(x.path)}" style="cursor:pointer;white-space:normal;font-family:var(--serif);font-size:16.5px">${esc(x.title)}</span>${x.body.trim() ? `<div class="doc" style="font-size:13.5px;color:var(--ink2);max-height:120px;overflow:hidden;margin-top:4px">${md(x.body)}</div>` : ''}<div class="btns" style="margin-top:8px"><button class="btn sm" data-classify="${esc(x.path)}" style="flex:0">Trier</button><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></span><span class="r">${x.fm.cree ? frDate(x.fm.cree, { day: 'numeric', month: 'short' }) : ''}</span></div>`).join('')}</div>`;
+    `<div class="list" style="margin-top:14px">${I.box.map(x => `<div class="row"><span class="gl">${dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t clk" data-open="${esc(x.path)}" style="cursor:pointer;white-space:normal;font-family:var(--serif);font-size:16.5px">${esc(x.title)}</span>${x.body.trim() ? `<div class="doc" data-bp="${esc(x.path)}" style="font-size:13.5px;color:var(--ink2);max-height:120px;overflow:hidden;margin-top:4px">${md(x.body)}</div>` : ''}<div class="btns" style="margin-top:8px"><button class="btn sm" data-classify="${esc(x.path)}" style="flex:0">Trier</button><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></span><span class="r">${x.fm.cree ? frDate(x.fm.cree, { day: 'numeric', month: 'short' }) : ''}</span></div>`).join('')}</div>`;
 }
 
 /* ---------- À faire : uniquement des actions (par date ou par projet) ---------- */
@@ -2046,6 +2046,8 @@ document.addEventListener('click', e => {
   const cv = e.target.closest('[data-cal]'); if (cv) return analyseEvent(cv.dataset.cal);
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return g.dataset.go === 'lancer' ? lancerClaude() : g.dataset.go === 'newdom' ? editNote(null, { kind: 'domaine', fm: { type: 'domaine' } }) : g.dataset.go === 'calkey' ? settings('cal') : nav(() => go(g.dataset.go)); }
   const ni = e.target.closest('[data-newin]'); if (ni) return editNote(null, { kind: 'ressource', sub: ni.dataset.newin, fm: { domaine: sphere || undefined } });
+  const bk = e.target.closest('.doc[data-bp] [data-tl]'); // Boîte : cocher une tâche sans ouvrir la note
+  if (bk) { const p = bk.closest('[data-bp]').dataset.bp, raw = info(p)?.body.split('\n')[+bk.dataset.tl]; if (raw && toggleLine(p, -1, raw)) ping(bk); return render(); }
   const cl = e.target.closest('[data-classify]'); if (cl) return classify(cl.dataset.classify, false);
   const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openNote(op.dataset.open); }
 });
