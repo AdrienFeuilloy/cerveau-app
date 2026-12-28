@@ -873,3 +873,9 @@ body.fond .foot,body.fond .appsd summary{color:var(--ink2);text-shadow:0 1px 6px
 .rune.av{width:92px;height:122px;border-radius:16px;border:0;background:none;animation:none;align-items:end;overflow:visible}
 .rune.av svg{display:none}
 .rune.av img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+/* Photo claire : tout texte posé directement sur l'image reçoit sa vitre dépolie */
+body.fond .top{background:color-mix(in srgb,var(--sheet) 58%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:0 0 18px 18px}
+body.fond .doms,body.fond .vic{background:color-mix(in srgb,var(--sheet) 58%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;padding-left:12px;padding-right:12px;color:var(--ink2)}
+body.fond .doms{padding-top:6px;padding-bottom:6px;margin-top:8px}
+body.fond .vic{margin-top:10px;border-bottom:0}
+body.fond .rchip{background:color-mix(in srgb,var(--sheet) 70%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
