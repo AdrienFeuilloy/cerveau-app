@@ -885,3 +885,6 @@ body.fond .rchip{background:color-mix(in srgb,var(--sheet) 70%,transparent);back
 #rbulle img{flex:none;width:74px;height:98px;object-fit:cover;object-position:center top;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 #rbulle p{margin:0 0 8px;padding:10px 13px;border-radius:14px 14px 14px 4px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);font:italic 14px/1.35 var(--serif);box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .rune{cursor:default}
+/* Écrans autres qu'Aujourd'hui : une seule vitre (le panneau), l'en-tête rejoint le bord, plus de vitres empilées */
+body.fond:not([data-ecran="today"]) .top{border-radius:0;margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}
+body.fond:not([data-ecran="today"]) .doms{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding-left:0;padding-right:0;margin-top:0}
