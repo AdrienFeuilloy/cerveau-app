@@ -6,7 +6,7 @@
    ========================================================== */
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
-import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, choisir, complicite } from './runa.js';
+import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
@@ -1277,7 +1277,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.67.0</p>
+      <p class="foot">Cerveau · v2.68.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3164,31 +3164,51 @@ function givre() {
   for (let i = 0; i < 30; i++) br(r() * 780, r() * 1688, -.9 + r() * .5 + (r() > .5 ? Math.PI / 2 : -Math.PI / 2), 70 + r() * 70, 2.4, 0);
   return c.toDataURL('image/jpeg', .82);
 }
-/* Avatar de Runa : 8 poses, stockées dans le dépôt privé (Avatar/<pose>.jpg), gardées sur l'appareil après le premier chargement.
-   La pose suit l'humeur du jour et ce qui se passe, sans qu'on puisse la commander. Toucher l'avatar = mode discret. */
+/* Avatar de Runa : 30 poses numérotées, stockées dans le dépôt privé (Avatar/v2/NN-nom.png), gardées sur l'appareil après le premier chargement.
+   Le code ne connaît que les numéros : les noms de fichiers viennent de la liste du dossier. La pose suit l'humeur du jour et ce qui se passe, sans qu'on puisse la commander. Toucher l'avatar = mode discret. */
 let vuAvant = +localStorage.getItem(P + 'vu') || 0; // dernière fois que l'appli était à l'écran
 const noterVu = () => { try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { } };
 const absence = () => vuAvant ? Date.now() - vuAvant : 0;
 const avUrls = new Map();
+let avNoms = null; // numéro → nom de fichier, lu une fois dans le dépôt privé puis gardé sur l'appareil
+async function avFichier(n) {
+  if (!avNoms) { try { avNoms = JSON.parse(localStorage.getItem(P + 'avl') || 'null'); } catch { } }
+  if (!avNoms?.[n] && ghReady()) {
+    try { const l = await gh(`/contents/Avatar/v2?ref=${encodeURIComponent(cfg.branch)}`); avNoms = {}; for (const f of l) { const m = /^(\d\d)-.*\.png$/.exec(f.name); if (m) avNoms[m[1]] = f.name; } localStorage.setItem(P + 'avl', JSON.stringify(avNoms)); } catch { }
+  }
+  return avNoms?.[n];
+}
 async function avURL(pose) {
   if (avUrls.has(pose)) return avUrls.get(pose);
-  let blob = await idbGet('media', 'avatar/' + pose);
+  let blob = await idbGet('media', 'avatar/v2/' + pose);
   if (!blob && ghReady()) {
-    try { const j = await gh(`/contents/Avatar/${pose}.jpg?ref=${encodeURIComponent(cfg.branch)}`), bin = atob(j.content.replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); blob = new Blob([u], { type: 'image/jpeg' }); idbPut('media', 'avatar/' + pose, blob).catch(() => { }); } catch { }
+    try { const nom = await avFichier(pose); if (!nom) return null; const j = await gh(`/contents/Avatar/v2/${nom}?ref=${encodeURIComponent(cfg.branch)}`), bin = atob(j.content.replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); blob = new Blob([u], { type: 'image/png' }); idbPut('media', 'avatar/v2/' + pose, blob).catch(() => { }); } catch { }
   }
   if (!blob) return null;
   const url = URL.createObjectURL(blob); avUrls.set(pose, url); return url;
 }
-const POSES = { petillante: ['croise', 'croise', 'clin', 'the'], seche: ['croise', 'yeux', 'facepalm'], joueuse: ['clin', 'croise', 'clin'], domina: ['croise', 'yeux', 'croise'], tendre: ['the', 'the', 'croise'], vexee: ['boude', 'boude', 'yeux'] };
+// Une humeur par pose ; les favorites d'Adrien (04, 13, 07, 28, 25) reviennent deux fois dans leurs listes.
+const POSES = {
+  petillante: ['03', '11', '25', '25', '01', '28', '26'],
+  seche: ['10', '16', '17', '13', '13', '29'],
+  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28'],
+  domina: ['04', '04', '13', '13', '14', '15', '27', '30'],
+  tendre: ['07', '07', '08', '05', '28', '28', '26'],
+  vexee: ['19', '20', '21', '22', '10']
+};
+// Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
+const REAC = { clin: ['01', '02', '03', '05', '25', '28'], the: ['07', '08', '28'], dos: ['06', '12'], victoire: ['18', '25', '26'], boude: ['19', '20', '21'], etonne: ['23'] };
+const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
 function humeurPose({ late, done }) {
-  if (estDoux()) return 'croise';
-  const h = new Date().getHours(), abs = absence();
-  if (abs > 36 * 36e5) return 'boude';
-  if (done >= 3) return 'victoire';
-  if (late > 3) return 'facepalm';
-  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return 'yeux';
-  if (h >= 21 || h < 6) return 'the';
-  const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(today() + Math.floor(h / 3)) % L.length];
+  if (estDoux()) return '10';
+  const h = new Date().getHours(), abs = absence(), s = today() + Math.floor(h / 3);
+  if (abs > 36 * 36e5) return pick(['20', '19', '21'], s);
+  if (done >= 3) return pick(['18', '25', '18'], s);
+  if (late > 3) return pick(['15', '22', '13'], s);
+  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return '23';
+  if (h >= 21 || h < 5) return pick(['07', '08', '24', '07'], s);
+  if (h < 9) return pick(['09', '24', '03', '09'], s);
+  const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
 }
 // Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
 let sedC = { t: 0, n: 0 };
@@ -3230,7 +3250,7 @@ function reagirOuverture() {
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') return noterVu(); vuAvant = +localStorage.getItem(P + 'vu') || 0; setTimeout(reagirOuverture, 4000); });
 setTimeout(() => { reagirOuverture(); noterVu(); }, 6000);
 async function montrerBulle(pose, texte) {
-  const u = await avURL(pose); if (!u) return;
+  const u = await avURL(unePose(pose)); if (!u) return;
   let b = $('#rbulle'); if (!b) { b = document.createElement('div'); b.id = 'rbulle'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
   b.innerHTML = `<img src="${u}" alt="">${texte ? `<p>${esc(texte)}</p>` : ''}`;
   b.className = 'show'; clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 5200);
