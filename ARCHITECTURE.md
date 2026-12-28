@@ -23,7 +23,7 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - **Note** : `openNote` (lecture), `editNote` (création et édition, `preset.sub` = sous-dossier), `bindTaskForm` (note → tâche, avec lien `[[ ]]` si on garde la note), `classify` (tri de la Boîte ; « Une note » propose un groupe via `groupChips`), `moveNote`.
 - **Tâches** : `tasksOf`, format `- [ ] texte 📅 AAAA-MM-JJ`, `appendTo`.
 - **Assistant** : en-tête de note `assistant: à traiter | fait`, `consigne`, `demande`, `traite`. `lancerClaude()` écrit `JSON_LANCER.json` à la racine du dépôt privé : un workflow de ce dépôt lance alors le traitement. Le bouton « Traiter » de la notification (`sw.js`, action `traiter`) ouvre l'appli avec `?traiter=1`.
-- **Chat**, **vue réseau** (`openNet`), **réglages** (`settings`).
+- **Chat** (v2.67.0 : la discussion peut aussi créer un projet avec ses tâches `creer_projet`, ou ajouter des tâches à une note `ajouter_taches`, via `AI_TOOLS` et `aiTool`), **vue réseau** (`openNet`), **réglages** (`settings`).
 - **Clics** : un écouteur global gère `data-go`, `data-open`, `data-act`, `data-newin`.
 - **Modèles** : une note du groupe `Modèles` affiche le bouton « Utiliser ce modèle » (`#nTpl` dans `openNote`) qui en copie le texte dans une nouvelle note de la Boîte.
 - **Capturer** : `capture()`, champ de recherche « Ranger dans » alimenté par `captureTargets()` (Boîte, domaines, projets, groupes de Ressources, notes). Le choix est `dest` (`boite`, `note` ou `group`).

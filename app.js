@@ -1277,7 +1277,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.66.1</p>
+      <p class="foot">Cerveau · v2.67.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2734,7 +2734,7 @@ function search() {
 
 /* ---------- Parler à Runa (API Claude, appelée depuis cet appareil avec ta clé) ----------
    L'IA voit les titres des notes et les tâches ouvertes ; elle ouvre une note quand elle en a besoin
-   et peut seulement ranger une nouvelle note dans la Boîte. La conversation reste sur cet appareil. */
+   et peut seulement créer : une note dans la Boîte, un projet, ou des tâches ajoutées à une note. La conversation reste sur cet appareil. */
 // Prix en $ par million de jetons : entrée, sortie, lecture du cache (écriture du cache = 1,25 × entrée)
 const AI_MODELS = {
   'claude-haiku-5-5': { n: 'Haiku 5.5 · très économe', i: 0.1, o: 0.5, r: 0.01 },
@@ -2747,6 +2747,8 @@ const cents = d => (d * 100).toLocaleString('fr-FR', { maximumFractionDigits: d 
 const AI_TOOLS = [
   { name: 'lire_note', description: 'Lit le texte complet d’une note du Cerveau, à partir de son titre exact (tel qu’il apparaît dans la liste).', input_schema: { type: 'object', properties: { titre: { type: 'string' } }, required: ['titre'], additionalProperties: false } },
   { name: 'chercher', description: 'Cherche un mot ou une expression dans les titres et le texte de toutes les notes. Renvoie les titres trouvés avec un extrait.', input_schema: { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'], additionalProperties: false } },
+  { name: 'creer_projet', description: 'Crée un projet dans 1-Projets, avec son objectif et ses tâches. Seulement quand Adrien le demande ou l’accepte. Une tâche par ligne de la liste, date facultative au format AAAA-MM-JJ.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, domaine: { type: 'string', enum: SPHERES.map(x => x.id) }, objectif: { type: 'string' }, taches: { type: 'array', items: { type: 'object', properties: { texte: { type: 'string' }, date: { type: 'string' } }, required: ['texte'], additionalProperties: false } } }, required: ['titre', 'domaine', 'objectif', 'taches'], additionalProperties: false } },
+  { name: 'ajouter_taches', description: 'Ajoute des tâches à la section Tâches d’une note ou d’un projet existant, à partir de son titre exact. Elle ne modifie rien d’autre. Seulement quand Adrien le demande ou l’accepte.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, taches: { type: 'array', items: { type: 'object', properties: { texte: { type: 'string' }, date: { type: 'string' } }, required: ['texte'], additionalProperties: false } } }, required: ['titre', 'taches'], additionalProperties: false } },
   { name: 'ranger_dans_la_boite', description: 'Crée une nouvelle note dans la Boîte de réception d’Adrien (il la triera ensuite). Seulement quand il le demande ou l’accepte. Pour des tâches, écrire une ligne par tâche au format « - [ ] texte 📅 AAAA-MM-JJ » (date facultative).', input_schema: { type: 'object', properties: { titre: { type: 'string' }, texte: { type: 'string', description: 'Contenu Markdown de la note' } }, required: ['titre', 'texte'], additionalProperties: false } },
 ];
 function aiSystem() {
@@ -2756,7 +2758,7 @@ function aiSystem() {
   return `${PERSONA}${etatR.humeur ? `\nTon humeur aujourd’hui : ${etatR.humeur} (${etatR.pourquoi}). Elle se sent dans ta façon de répondre, tu ne l’annonces pas.` : ''}
 Tu travailles sur le second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
 Tes fiches de personnalité sont les notes « Runa - essentiel » et « Adrien - qui je suis » : ouvre-les avec lire_note quand le ton ou ses goûts comptent.
-Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux pas modifier ni supprimer ses notes : pour garder une idée ou des tâches, propose de les ranger dans sa Boîte (ranger_dans_la_boite) et ne le fais que s’il est d’accord ou le demande.
+Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux ni modifier ni supprimer ses notes. Tu peux seulement en créer : une idée dans sa Boîte (ranger_dans_la_boite), un projet avec ses tâches (creer_projet), ou ajouter des tâches à une note existante (ajouter_taches). Fais-le quand il le demande, ou propose-le d’abord s’il n’a rien demandé. Après création, dis ce que tu as fait en une ligne.
 Nous sommes le ${frDate(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
 
 Ses notes (titre, dossier, domaine) :
@@ -2775,6 +2777,20 @@ function aiTool(name, a) {
   if (name === 'chercher') {
     const L = hits(String(a.texte || '')).slice(0, 15);
     return { t: L.length ? L.map(x => `- ${x.title} : ${excerpt(x)}`).join('\n') : 'Rien trouvé.', see: `a cherché « ${a.texte} »` };
+  }
+  if (name === 'creer_projet') {
+    const L = (a.taches || []).map(t => String(t.texte || '').trim() && `- [ ] ${String(t.texte).trim()}${/^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? ' 📅 ' + t.date : ''}`).filter(Boolean);
+    const dom = SPHERES.some(x => x.id === a.domaine) ? a.domaine : undefined;
+    const p = createNote(uniquePath(dirOf('projet'), a.titre || 'Nouveau projet'), build({ type: 'projet', domaine: dom, statut: 'actif', cree: today() }, `## Objectif\n${String(a.objectif || '').trim()}\n\n## Tâches\n${L.join('\n')}\n\n## Notes\n`));
+    render(); return { t: `Projet « ${titleOf(p)} » créé avec ${L.length} tâche${L.length > 1 ? 's' : ''}.`, see: `a créé le projet « ${titleOf(p)} »`, path: p };
+  }
+  if (name === 'ajouter_taches') {
+    const p = findByTitle(String(a.titre || '').replace(/^\[\[|\]\]$/g, ''));
+    if (!p) return { t: `Aucune note ne s’appelle « ${a.titre} ».`, err: true };
+    const L = (a.taches || []).map(t => String(t.texte || '').trim() && `- [ ] ${String(t.texte).trim()}${/^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? ' 📅 ' + t.date : ''}`).filter(Boolean);
+    if (!L.length) return { t: 'Aucune tâche à ajouter.', err: true };
+    appendTo(p, { text: L.join('\n'), task: true });
+    render(); return { t: `${L.length} tâche${L.length > 1 ? 's' : ''} ajoutée${L.length > 1 ? 's' : ''} à « ${titleOf(p)} ».`, see: `a ajouté ${L.length} tâche${L.length > 1 ? 's' : ''} à « ${titleOf(p)} »`, path: p };
   }
   if (name === 'ranger_dans_la_boite') {
     const p = createNote(uniquePath(dirOf('boite'), a.titre || firstLine(a.texte) || 'Note de Runa'), build({ cree: today(), source: 'IA' }, String(a.texte || '').trim() + '\n'));
