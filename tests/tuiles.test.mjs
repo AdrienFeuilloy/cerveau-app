@@ -5,7 +5,7 @@ import { TUILES, ids, largeur, visible, ordre, decaler } from '../tuiles.js';
 
 test('par défaut : tout est là sauf les tuiles proposées', () => {
   assert.ok(visible('taches') && visible('n_faire'));
-  assert.ok(!visible('n_fait') && !visible('prog'));
+  assert.ok(!visible('n_fait') && !visible('g_domaines') && visible('prog') && visible('g_courbe'));
   assert.ok(visible('n_fait', { n_fait: true }) && !visible('taches', { taches: false }));
   assert.ok(visible('p:Cerveau/x.md'), 'une note épinglée est visible');
 });

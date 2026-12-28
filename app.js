@@ -7,6 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
+import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
@@ -1230,7 +1231,7 @@ const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' �
 const noteRow = (x, _i, sub) => `<button class="row" data-open="${esc(x.path)}" data-dn="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(sub || [locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
 function shell() {
-  document.body.innerHTML = `<div class="app">
+  document.body.innerHTML = `<div id="fond" aria-hidden="true"></div><div class="app">
     <aside class="side">
       <div class="brand">${ring()}Cerveau</div><div class="kick">Avec Runa · PARA</div>
       <button class="btn capb" data-cap>${ico('plus', 18)} Capturer <span style="margin-left:auto;font:500 11px var(--mono);opacity:.6">N</span></button>
@@ -1254,7 +1255,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.59.0</p>
+      <p class="foot">Cerveau · v2.60.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1288,7 +1289,7 @@ function render() {
   if (!splashing && boot && meta.last) { boot = false; bootFX($('#view')); }
   if (!splashing && view === 'today' && !typingDone && meta.last && !$('.lead')?.dataset.t) typeLead(); // relance si l'écran a été redessiné en pleine frappe
   paint(sstate, serr);
-  $('#orgaB').hidden = view !== 'today';
+  $('#orgaB').hidden = view !== 'today'; majFond();
   $$('[data-act=chat]').forEach(b => b.hidden = !cfg.aiKey); // sans clé API, seul 🛠️ reste
   net?.refresh(I);
   document.title = (I.box.length ? `(${I.box.length}) ` : '') + 'Cerveau';
@@ -1356,9 +1357,19 @@ function vToday(I, lateAll) {
   W.n_boite = { n: TUILES.n_boite[0], h: stat('data-view="boite"', 'Boîte', I.box.length, I.box.length ? 'à trier' : 'tout est rangé') };
   W.n_presque = { n: TUILES.n_presque[0], h: stat('data-act="presque"', 'Presque finis', nin.length, nin.length ? 'le dernier pas' : 'rien pour l’instant') };
   W.n_semaine = { n: TUILES.n_semaine[0], h: stat('data-go="taches"', 'Cette semaine', week.length, week.length ? 'tâches à venir' : 'semaine calme') };
-  W.n_fait = { n: TUILES.n_fait[0], h: stat('data-act="recap"', 'Faites aujourd’hui', done0, done0 ? 'bien joué' : 'la première arrive') };
+  const hier = I.tasks.filter(t => t.done && t.doneAt === addDays(today(), -1) && inS2(t)).length;
+  W.n_fait = { n: TUILES.n_fait[0], h: stat('data-act="recap"', 'Faites aujourd’hui', done0, `${pastille(done0, hier)} <span class="vs">vs hier</span>`) };
   const pc = done0 + nT ? Math.round(done0 * 100 / (done0 + nT)) : 0;
-  W.prog = { n: TUILES.prog[0], h: `<button class="wst wprog" data-act="recap"><small>Aujourd’hui</small><b>${pc} %</b><i class="bar"><i style="width:${pc}%"></i></i><span>${done0} faite${done0 > 1 ? 's' : ''}, ${nT} à faire</span></button>` };
+  W.prog = { n: TUILES.prog[0], h: `<button class="wst wprog" data-act="recap"><small>Aujourd’hui</small><span class="demiw">${demi(pc)}<b>${pc} %</b></span><span>${done0} faite${done0 > 1 ? 's' : ''}, ${nT} à faire</span></button>` };
+  const J = (n, d0 = 0) => Array.from({ length: n }, (_, i) => addDays(today(), i - n + 1 - d0)), faites = I.tasks.filter(t => t.done && t.doneAt && inS2(t)).map(t => t.doneAt);
+  const j14 = compter(faites, J(14)), s14 = somme(j14), p14 = somme(compter(faites, J(14, 14)));
+  W.g_courbe = { n: TUILES.g_courbe[0], h: `<button class="wst" data-act="recap"><small>Faites · 14 jours</small><b>${s14}</b>${courbe(j14)}<span>${pastille(s14, p14)} <span class="vs">vs 14 jours avant</span></span></button>` };
+  const lundi = addDays(today(), -((new Date().getDay() + 6) % 7)), sem = Array.from({ length: 7 }, (_, i) => addDays(lundi, i)), cSem = sem.map(d => I.tasks.filter(t => t.due === d && inS2(t)).length);
+  W.g_semaine = { n: TUILES.g_semaine[0], h: `<button class="wst" data-go="taches"><small>Charge de la semaine</small><span>${somme(cSem)} tâche${somme(cSem) > 1 ? 's' : ''} datée${somme(cSem) > 1 ? 's' : ''}</span>${barres(cSem, sem.indexOf(today()), ['L', 'M', 'M', 'J', 'V', 'S', 'D'])}</button>` };
+  const ouv = T.filter(t => !t.done), parD = [...SPHERES.map(x => ({ n: x.id, v: ouv.filter(t => t.note.dom === x.id).length, c: `var(${x.v})` })), { n: 'Sans domaine', v: ouv.filter(t => !SPHERES.some(x => x.id === t.note.dom)).length, c: 'var(--mut)' }], totD = somme(parD.map(x => x.v));
+  W.g_domaines = { n: TUILES.g_domaines[0], h: totD ? `<div class="wst"><small>Où vont tes tâches</small><div class="rw">${anneau(parD)}<ul class="leg">${parD.filter(x => x.v).map(x => `<li><i style="background:${x.c}"></i>${esc(x.n)} <b>${Math.round(x.v * 100 / totD)} %</b></li>`).join('')}</ul></div></div>` : '' };
+  const pj = projs.slice(0, 3).map(x => { const ts = tasksOf(x), d = ts.filter(t => t.done).length; return `<button class="pjl" data-open="${esc(x.path)}"><span>${esc(x.title)}</span>${segments(d, ts.length)}<b>${d}/${ts.length}</b></button>`; });
+  W.g_projets = { n: TUILES.g_projets[0], h: pj.length ? `<div class="wst"><small>Projets en cours</small>${pj.join('')}</div>` : '' };
   const next = T.filter(t => t.due > today()).sort((a, b) => a.due.localeCompare(b.due))[0], nb = UI.tod?.n?.taches || 6;
   W.taches = { n: TUILES.taches[0], h: lbl(`À faire aujourd’hui${nT ? ' · ' + nT : ''}`, 'Tout voir', 'taches') + (nT
     ? `<div class="list">${[...late, ...tod].slice(0, nb).map(t => taskRow(t)).join('')}</div>${nT > nb ? `<button class="morebtn" data-go="taches">+ ${nT - nb} autres</button>` : ''}`
@@ -2988,6 +2999,11 @@ function settings(focus) {
     ${f('sA', 'Clé API Claude (reste sur cet appareil)', cfg.aiKey || '', 'type="password" autocomplete="off" placeholder="sk-ant-…"')}
     <div class="fld"><label for="sAM">Modèle</label><select id="sAM">${Object.entries(AI_MODELS).map(([k, m]) => `<option value="${k}" ${aiModel() === k ? 'selected' : ''}>${m.n}</option>`).join('')}</select></div>
     <p class="hint" style="margin:-6px 0 14px">Clé à créer sur console.anthropic.com → API Keys. Fixe-y un plafond de dépense mensuel.</p>
+    </details><details class="sdet"><summary>Fond de l’accueil</summary>
+    <p class="hint" style="margin-top:0">Une image derrière les tuiles d’Aujourd’hui. La forêt est dessinée par l’appli ; ta photo reste sur cet appareil, jamais envoyée nulle part.</p>
+    <div class="chips" id="sFd">${[['', 'Aucun'], ['givre', 'Forêt givrée'], ['photo', 'Ma photo']].map(([v, l]) => `<button type="button" class="chip ${(UI.fond ?? 'givre') === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="fld" style="margin-top:10px"><label for="sFp">Ma photo (un fichier de ce téléphone)</label><input type="file" id="sFp" accept="image/*"></div>
+    <p class="hint" id="sFpm" style="margin:-6px 0 14px">${fondPhoto ? '✓ Photo gardée sur cet appareil.' : 'Aucune photo choisie.'}</p>
     </details><details class="sdet"><summary>Musique et voix de Runa</summary>
     ${f('sM', 'Lien ouvert par ♪ Musique (reste sur cet appareil)', cfg.musique || '', 'type="url" autocapitalize="off" placeholder="https://…"')}
     <p class="hint" style="margin:-6px 0 8px">Une playlist ou une recherche de ton appli de musique (Spotify, Deezer, YouTube Music…) : copie son lien de partage.</p>
@@ -3006,6 +3022,8 @@ function settings(focus) {
     <details class="sdet"><summary>Avancé</summary>
     <div class="btns" style="margin-top:4px"><button class="btn line" id="sReload">Tout recharger depuis GitHub</button><button class="btn bad" id="sOut">Se déconnecter de cet appareil</button><button type="button" class="btn bad line" data-act="logoutall">Déconnecter tous les autres appareils</button></div></details>`);
   const getTh = chipGroup(pan, 'sTh');
+  chipGroup(pan, 'sFd', v => { if (v === 'photo' && !fondPhoto) toast('Choisis d’abord une photo'); UI.fond = v; saveUI(); majFond(); });
+  $('#sFp', pan).onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await choisirFond(f); $$('#sFd [data-v]', pan).forEach(b => b.classList.toggle('on', b.dataset.v === 'photo')); $('#sFpm', pan).textContent = '✓ Photo gardée sur cet appareil.'; } catch (e) { $('#sFpm', pan).textContent = '✗ Impossible de garder cette photo : ' + e.message; } };
   $('#sF', pan).onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await choisirPiste(f); $('#sFm', pan).textContent = '✓ ' + f.name + ' · gardée sur cet appareil'; } catch (e) { $('#sFm', pan).textContent = '✗ Impossible de garder ce fichier : ' + e.message; } };
   $('#sFx', pan).onclick = async () => { try { await retirerPiste(); $('#sFm', pan).textContent = 'Musique retirée.'; } catch (e) { toast('✗ ' + e.message); } };
   $('#sPush', pan).onclick = () => enablePush(t => { $('#sMsg', pan).textContent = t; toast(t); });
@@ -3084,6 +3102,29 @@ let piste = null; // Blob de la musique, chargé au démarrage pour pouvoir joue
 try { if (localStorage.getItem(MUS)) musOp('readonly', s => s.get('piste')).then(b => { piste = b || null; }).catch(() => { }); } catch { }
 async function choisirPiste(f) { await musOp('readwrite', s => s.put(f, 'piste')); localStorage.setItem(MUS, f.name); piste = f; try { navigator.storage?.persist?.(); } catch { } }
 async function retirerPiste() { await musOp('readwrite', s => s.delete('piste')); localStorage.removeItem(MUS); piste = null; }
+
+/* Fond de l'accueil : forêt givrée tracée par le code (graine fixe, rien à télécharger) ou photo de l'utilisateur gardée dans IndexedDB
+   (même base que la musique), réduite à 1200 px. UI.fond = '' | 'givre' (défaut) | 'photo'. Affiché seulement sur Aujourd'hui. */
+let fondPhoto = '', fondGivre = '';
+try { if (localStorage.getItem(P + 'fond')) musOp('readonly', s => s.get('fond')).then(b => { if (b) { fondPhoto = URL.createObjectURL(b); majFond(); } }).catch(() => { }); } catch { }
+function givre() {
+  const c = document.createElement('canvas'); c.width = 780; c.height = 1688; const x = c.getContext('2d'); let g = 7;
+  const r = () => (g = (g * 16807) % 2147483647) / 2147483647;
+  const f = x.createLinearGradient(0, 0, 0, 1688); f.addColorStop(0, '#16303a'); f.addColorStop(.55, '#0e1d24'); f.addColorStop(1, '#0a1318'); x.fillStyle = f; x.fillRect(0, 0, 780, 1688); x.lineCap = 'round';
+  const br = (px, py, a, l, w, d) => { if (d > 6 || l < 6) return; const nx = px + Math.cos(a) * l, ny = py + Math.sin(a) * l; x.strokeStyle = `rgba(${200 + r() * 40 | 0},${225 + r() * 20 | 0},255,${.2 + d * .05})`; x.lineWidth = w * 1.4; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); for (let i = 0, n = 2 + (r() * 2 | 0); i < n; i++) br(nx, ny, a + (r() - .5) * 1.3, l * (.62 + r() * .18), w * .7, d + 1); };
+  for (let i = 0; i < 30; i++) br(r() * 780, r() * 1688, -.9 + r() * .5 + (r() > .5 ? Math.PI / 2 : -Math.PI / 2), 70 + r() * 70, 2.4, 0);
+  return c.toDataURL('image/jpeg', .82);
+}
+function majFond() {
+  const m = UI.fond ?? 'givre', on = view === 'today' && (m === 'givre' || (m === 'photo' && fondPhoto)), el = $('#fond');
+  document.body.classList.toggle('fond', !!on); document.body.dataset.fondm = on ? m : ''; if (!on || !el) return;
+  const u = m === 'photo' ? fondPhoto : (fondGivre ||= givre()); if (el.dataset.u !== m + u.length) { el.dataset.u = m + u.length; el.style.backgroundImage = `url("${u}")`; }
+}
+async function choisirFond(f) {
+  const im = await createImageBitmap(f), k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85)); if (!b) throw new Error('image illisible');
+  await musOp('readwrite', s => s.put(b, 'fond')); localStorage.setItem(P + 'fond', '1'); if (fondPhoto) URL.revokeObjectURL(fondPhoto); fondPhoto = URL.createObjectURL(b); UI.fond = 'photo'; saveUI(); majFond();
+}
 
 let acc = null;
 function fondu(audio, vers, ms, fin) {

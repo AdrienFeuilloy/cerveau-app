@@ -817,3 +817,47 @@ body[data-ecran="today"] .wg .list.card{border:0;background:none;padding:0}
 .wg.over,.wg.place{outline:3px solid var(--ember);outline-offset:1px}
 .dghost.wg{padding:12px 13px}
 @media(min-width:700px){.wgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.wf{grid-column:1/-1}.wh{grid-column:span 2}}
+/* graphiques (v2.60) : un seul accent, traits fins, chiffres nets */
+.gr{display:block;width:100%;height:auto;overflow:visible}
+.gr .tr{stroke:var(--line);fill:var(--line2)}.gr .demi .tr,.gr.demi .tr{fill:none;stroke:var(--line);stroke-width:9;stroke-linecap:round}
+.gr.ring .tr{fill:none;stroke:var(--line)}
+.gr .fg{fill:var(--mut);opacity:.55;stroke:none}
+.gr path.fg{fill:none;stroke:var(--acc);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:1}
+.gr.demi .fg{stroke-width:9}
+.gr .dot{fill:var(--ink)}
+.gr.bar .tr{stroke:none}.gr.bar .fg.hot{fill:var(--acc);opacity:1}
+.gr.bar text{font:600 10px var(--sans);fill:var(--mut)}.gr.bar text.hot{fill:var(--acc)}
+.wst .gr{margin:6px 0 4px;max-height:80px}
+.demiw{position:relative;display:block;width:100%;max-width:150px;margin:6px auto 2px}.demiw b{position:absolute;left:0;right:0;bottom:0;text-align:center;font:700 22px var(--serif)}
+.wprog{align-items:center;text-align:center}.wprog>small,.wprog>span{align-self:center}
+.dl{display:inline-block;font:700 11.5px var(--sans);padding:1px 8px;border-radius:20px}
+.dl.up{background:var(--acc-soft);color:var(--acc)}.dl.dn{background:var(--ember-soft);color:var(--ember)}
+.vs{color:var(--mut);font-size:11.5px}
+.rw{display:flex;gap:12px;align-items:center;margin-top:6px}.rw .gr{width:68px;flex:none;max-height:none;margin:0}
+.leg{list-style:none;padding:0;margin:0;font-size:12.5px;line-height:1.75}.leg li{display:flex;align-items:center;gap:6px}.leg i{width:9px;height:9px;border-radius:50%;flex:none}.leg b{margin-left:auto;font:600 12px var(--mono)}
+.pjl{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:inherit;padding:7px 0;border-top:1px solid var(--line2);font-size:13px}.pjl:first-of-type{margin-top:6px}
+.pjl>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pjl b{font:600 11.5px var(--mono);color:var(--mut)}
+.seg{display:flex;gap:3px;width:56px;flex:none}.seg i{flex:1;height:7px;border-radius:5px;background:var(--line)}.seg i.on{background:var(--acc)}
+
+/* fond de l'accueil (v2.60) : image, voile de lisibilité, tuiles en verre */
+:root{--scrim:linear-gradient(180deg,rgba(246,243,235,.84),rgba(246,243,235,.72))}
+html[data-theme="dark"]{--scrim:linear-gradient(180deg,rgba(8,16,20,.5),rgba(8,16,20,.74))}
+@media(prefers-color-scheme:dark){html[data-theme="auto"]{--scrim:linear-gradient(180deg,rgba(8,16,20,.5),rgba(8,16,20,.74))}}
+#fond{position:fixed;inset:0;z-index:-1;display:none;background:center/cover no-repeat}
+#fond::after{content:"";position:absolute;inset:0;background:var(--scrim)}
+body.fond #fond{display:block}
+body.fond[data-ecran="today"]::before,body.fond[data-ecran="today"]::after{display:none}
+body.fond .top{background:transparent}
+body.fond .wg:not(.nue){background:color-mix(in srgb,var(--sheet) 60%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:color-mix(in srgb,var(--ink) 13%,transparent)}
+/* graphiques : légendes qui ne se coupent plus */
+.leg li{min-width:0}.leg li{flex-wrap:nowrap}.leg{min-width:0;font-size:12px}
+.rw{flex-wrap:wrap}.rw .gr{width:60px}
+.pjl{flex-wrap:wrap;row-gap:4px}.pjl>span:first-child{flex:1 0 100%;white-space:normal}.pjl .seg{margin-left:0}.pjl b{margin-left:auto}
+html[data-theme] body.fond{background:transparent}
+
+/* photo perso : voile plus léger au milieu pour qu'on la voie, plus dense derrière le texte du haut et les tuiles du bas */
+html[data-theme="dark"] body[data-fondm="photo"]{--scrim:linear-gradient(180deg,rgba(8,16,20,.62) 0,rgba(8,16,20,.38) 30%,rgba(8,16,20,.55) 60%,rgba(8,16,20,.82) 100%)}
+html[data-theme="light"] body[data-fondm="photo"]{--scrim:linear-gradient(180deg,rgba(246,243,235,.8) 0,rgba(246,243,235,.6) 30%,rgba(246,243,235,.75) 60%,rgba(246,243,235,.9) 100%)}
+body[data-fondm="photo"] #fond{background-position:center 20%}
+/* Runa parle derrière une vitre dépolie : lisible même sur un visage */
+body.fond .runa{background:color-mix(in srgb,var(--sheet) 55%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:18px;padding:12px}
