@@ -1276,7 +1276,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.65.3</p>
+      <p class="foot">Cerveau · v2.65.4</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3039,6 +3039,7 @@ function settings(focus) {
     ${f('sM', 'Lien ouvert par ♪ Musique (reste sur cet appareil)', cfg.musique || '', 'type="url" autocapitalize="off" placeholder="https://…"')}
     <p class="hint" style="margin:-6px 0 8px">Une playlist ou une recherche de ton appli de musique (Spotify, Deezer, YouTube Music…) : copie son lien de partage.</p>
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input type="checkbox" id="sV" ${cfg.voix !== false ? 'checked' : ''}> Runa m’accueille à voix haute (musique en fond le matin et le soir)</label>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input type="checkbox" id="sCq" ${cfg.casque ? 'checked' : ''}> Je suis au casque ou en Bluetooth (elle ose plus)</label>
     <div class="fld"><label for="sF">Ma musique d’accueil (un fichier de ce téléphone)</label><input type="file" id="sF" accept="audio/*,.m4a,.mp3,.ogg,.wav"></div>
     <p class="hint" id="sFm" style="margin:-6px 0 8px">${localStorage.getItem(MUS) ? '✓ ' + esc(localStorage.getItem(MUS)) + ' · gardée sur cet appareil' : 'Aucun fichier. Il reste sur cet appareil, jamais envoyé nulle part.'}</p>
     <button type="button" class="btn sm line" id="sFx" style="margin:0 0 14px">Retirer la musique</button>
@@ -3067,7 +3068,7 @@ function settings(focus) {
   const collect = () => {
     const changedRepo = val('sO') !== cfg.owner || val('sR') !== cfg.repo || (val('sB') || 'main') !== cfg.branch || val('sD') !== cfg.root;
     if (val('sC') !== (cfg.calKey || '')) calPlain = {};
-    Object.assign(cfg, { owner: val('sO'), repo: val('sR'), branch: val('sB') || 'main', root: val('sD').replace(/^\/+|\/+$/g, ''), token: val('sK'), calKey: val('sC'), aiKey: val('sA'), aiModel: $('#sAM', pan).value, work: val('sW'), musique: val('sM'), voix: $('#sV', pan).checked, prenom: val('sP'), theme: getTh() || 'auto' });
+    Object.assign(cfg, { owner: val('sO'), repo: val('sR'), branch: val('sB') || 'main', root: val('sD').replace(/^\/+|\/+$/g, ''), token: val('sK'), calKey: val('sC'), aiKey: val('sA'), aiModel: $('#sAM', pan).value, work: val('sW'), musique: val('sM'), casque: $('#sCq', pan).checked, voix: $('#sV', pan).checked, prenom: val('sP'), theme: getTh() || 'auto' });
     saveCfg(); applyTheme();
     if (changedRepo) { notes = {}; Object.assign(meta, { head: null, tree: null, treeSha: null, last: 0, deleted: {}, seeded: false }); persist(); }
   };
@@ -3287,14 +3288,22 @@ function accueilBouton() {
   const h = new Date().getHours(); accueilPoints(h < 12 ? 'matin' : h >= 17 ? 'soir' : 'jour');
 }
 /* Premier toucher de l'ouverture : accueil complet une fois par matin et par soir, sinon le bonjour court */
-function dire(ev) {
+// Sortie casque ou Bluetooth (réglage, ou nom de la sortie audio quand le navigateur le donne) : seul cas où elle ose les phrases crues
+async function auCasque() {
+  if (cfg.casque) return true;
+  try { return (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audiooutput' && /bluetooth|buds|casque|headset|headphone|airpods|écouteur/i.test(d.label)); } catch { return false; }
+}
+async function dire(ev) {
   try {
     if (cfg.voix === false || acc) return;
     const h = new Date().getHours(), cr = h >= 5 && h < 12 ? 'matin' : h >= 18 ? 'soir' : null, cle = today() + cr;
     if (cr && localStorage.getItem(P + 'acd') !== cle) { localStorage.setItem(P + 'acd', cle); return accueilPoints(cr); }
-    const last = +localStorage.getItem(P + 'bj'), t0 = +localStorage.getItem(P + 'bjt'), now = Date.now();
-    const b = bonjour(h, cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null, estDoux() ? null : tph.bonjour);
-    localStorage.setItem(P + 'bj', String(b.i)); localStorage.setItem(P + 'bjt', String(now));
+    const last = +localStorage.getItem(P + 'bj'), t0 = +localStorage.getItem(P + 'bjt'), now = Date.now(), recent = t0 && now - t0 < 18e5;
+    localStorage.setItem(P + 'bjt', String(now));
+    if (Math.random() < (recent ? .75 : .4)) return; // elle ne parle pas à chaque ouverture : surtout pas quand on vient de se quitter
+    const dur = await auCasque(), plus = estDoux() ? null : Object.fromEntries(['matin', 'jour', 'soir', 'vite', 'long'].map(g => [g, [...(tph.bonjour?.[g] || []), ...(dur ? tph.bonjour_dur?.[g] || [] : [])]]));
+    const b = bonjour(h, cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null, plus);
+    localStorage.setItem(P + 'bj', String(b.i));
     jouerAccueil([b.texte], false);
   } catch (e) { console.error(e); }
 }
