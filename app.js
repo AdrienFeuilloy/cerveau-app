@@ -1262,7 +1262,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.61.0</p>
+      <p class="foot">Cerveau · v2.61.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3031,7 +3031,7 @@ function settings(focus) {
     <div class="btns" style="margin-top:4px"><button class="btn line" id="sReload">Tout recharger depuis GitHub</button><button class="btn bad" id="sOut">Se déconnecter de cet appareil</button><button type="button" class="btn bad line" data-act="logoutall">Déconnecter tous les autres appareils</button></div></details>`);
   const getTh = chipGroup(pan, 'sTh');
   chipGroup(pan, 'sFd', v => { if (v === 'photo' && !fondPhoto) toast('Choisis d’abord une photo'); UI.fond = v; saveUI(); majFond(); });
-  $('#sFp', pan).onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await choisirFond(f); $$('#sFd [data-v]', pan).forEach(b => b.classList.toggle('on', b.dataset.v === 'photo')); $('#sFpm', pan).textContent = '✓ Photo gardée sur cet appareil.'; } catch (e) { $('#sFpm', pan).textContent = '✗ Impossible de garder cette photo : ' + e.message; } };
+  $('#sFp', pan).onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await choisirFond(f); $$('#sFd [data-v]', pan).forEach(b => b.classList.toggle('on', b.dataset.v === 'photo')); $('#sFpm', pan).textContent = '✓ Photo gardée sur cet appareil.'; toast('Photo en fond : ferme les réglages pour la voir'); } catch (e) { $('#sFpm', pan).textContent = '✗ Impossible de garder cette photo : ' + e.message; } };
   $('#sF', pan).onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await choisirPiste(f); $('#sFm', pan).textContent = '✓ ' + f.name + ' · gardée sur cet appareil'; } catch (e) { $('#sFm', pan).textContent = '✗ Impossible de garder ce fichier : ' + e.message; } };
   $('#sFx', pan).onclick = async () => { try { await retirerPiste(); $('#sFm', pan).textContent = 'Musique retirée.'; } catch (e) { toast('✗ ' + e.message); } };
   $('#sPush', pan).onclick = () => enablePush(t => { $('#sMsg', pan).textContent = t; toast(t); });
