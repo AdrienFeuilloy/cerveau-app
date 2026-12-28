@@ -47,6 +47,8 @@ test('tâche qui revient : comprise, puis recréée à la coche', async () => {
   assert.equal(comprendre('payer le loyer tous les mois', a).repete, 'mois');
   assert.equal(suiteLigne('- [x] Loyer 📅 2026-01-31 🔁 mois ✅ 2026-12-23', a), '- [ ] Loyer 📅 2026-12-31 🔁 mois');
   assert.equal(suiteLigne('- [x] Arroser 📅 2026-12-10 🔁 jour ⏰ 2026-12-10 18:00 🆔 ab1', a), '- [ ] Arroser 📅 2026-12-24 🔁 jour ⏰ 2026-12-24 18:00');
+  assert.equal(comprendre('appeler Ludo tous les 2 jours', a).repete, '2jour');
+  assert.equal(suiteLigne('- [x] SMS 📅 2026-12-23 🔁 2jour ⏰ 2026-12-23 19:00', a), '- [ ] SMS 📅 2026-12-25 🔁 2jour ⏰ 2026-12-25 19:00');
   assert.equal(suiteLigne('- [x] Une fois ✅ 2026-12-23', a), '');
 });
 
