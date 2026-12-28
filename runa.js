@@ -227,8 +227,9 @@ const BONJOUR = {
   long: ['Tiens, un revenant{p}. Je commençais à parler toute seule aux chats.', 'Ah, tu as survécu{p}. Moi aussi, merci de demander.', 'Il était temps{p}. La poussière s’était installée dans ta liste.'],
 };
 // absMin = minutes depuis la dernière ouverture (null si inconnue) ; last = indice précédent du même groupe (jamais deux fois la même) ; rnd injectable pour les tests
-export function bonjour(h, prenom = '', last = -1, rnd = Math.random, absMin = null) {
-  const g = absMin !== null && absMin < 30 ? 'vite' : absMin !== null && absMin > 2880 ? 'long' : moment(h), l = BONJOUR[g];
+// plus : phrases supplémentaires du dépôt privé ({ matin: [...], … }), ajoutées à celles d'ici
+export function bonjour(h, prenom = '', last = -1, rnd = Math.random, absMin = null, plus = null) {
+  const g = absMin !== null && absMin < 30 ? 'vite' : absMin !== null && absMin > 2880 ? 'long' : moment(h), l = [...BONJOUR[g], ...(Array.isArray(plus?.[g]) ? plus[g].filter(x => typeof x === 'string') : [])];
   const ok = l.map((_, i) => i).filter(i => i !== last), i = ok[Math.floor(rnd() * ok.length)];
   return { i, texte: l[i].replace('{p0}', prenom ? prenom + ', ' : '').replace('{p}', prenom ? ', ' + prenom : '') };
 }

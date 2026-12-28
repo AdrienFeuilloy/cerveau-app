@@ -1276,7 +1276,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.65.2</p>
+      <p class="foot">Cerveau · v2.65.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3293,7 +3293,7 @@ function dire(ev) {
     const h = new Date().getHours(), cr = h >= 5 && h < 12 ? 'matin' : h >= 18 ? 'soir' : null, cle = today() + cr;
     if (cr && localStorage.getItem(P + 'acd') !== cle) { localStorage.setItem(P + 'acd', cle); return accueilPoints(cr); }
     const last = +localStorage.getItem(P + 'bj'), t0 = +localStorage.getItem(P + 'bjt'), now = Date.now();
-    const b = bonjour(h, cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null);
+    const b = bonjour(h, cfg.prenom, Number.isNaN(last) ? -1 : last, Math.random, t0 ? (now - t0) / 6e4 : null, estDoux() ? null : tph.bonjour);
     localStorage.setItem(P + 'bj', String(b.i)); localStorage.setItem(P + 'bjt', String(now));
     jouerAccueil([b.texte], false);
   } catch (e) { console.error(e); }
