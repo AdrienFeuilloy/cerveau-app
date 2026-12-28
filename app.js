@@ -1262,7 +1262,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.61.1</p>
+      <p class="foot">Cerveau · v2.61.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3112,7 +3112,7 @@ async function choisirPiste(f) { await musOp('readwrite', s => s.put(f, 'piste')
 async function retirerPiste() { await musOp('readwrite', s => s.delete('piste')); localStorage.removeItem(MUS); piste = null; }
 
 /* Fond de l'accueil : forêt givrée tracée par le code (graine fixe, rien à télécharger) ou photo de l'utilisateur gardée dans IndexedDB
-   (même base que la musique), réduite à 1200 px. UI.fond = '' | 'givre' (défaut) | 'photo'. Affiché seulement sur Aujourd'hui. */
+   (même base que la musique), réduite à 1200 px. UI.fond = '' | 'givre' (défaut) | 'photo'. Affiché sur tous les écrans (tuiles en verre sur Aujourd'hui, panneau en verre ailleurs). */
 let fondPhoto = '', fondGivre = '';
 try { if (localStorage.getItem(P + 'fond')) musOp('readonly', s => s.get('fond')).then(b => { if (b) { fondPhoto = URL.createObjectURL(b); majFond(); } }).catch(() => { }); } catch { }
 function givre() {
@@ -3124,7 +3124,7 @@ function givre() {
   return c.toDataURL('image/jpeg', .82);
 }
 function majFond() {
-  const m = UI.fond ?? 'givre', on = view === 'today' && (m === 'givre' || (m === 'photo' && fondPhoto)), el = $('#fond');
+  const m = UI.fond ?? 'givre', on = m === 'givre' || (m === 'photo' && fondPhoto), el = $('#fond');
   document.body.classList.toggle('fond', !!on); document.body.dataset.fondm = on ? m : ''; if (!on || !el) return;
   const u = m === 'photo' ? fondPhoto : (fondGivre ||= givre()); if (el.dataset.u !== m + u.length) { el.dataset.u = m + u.length; el.style.backgroundImage = `url("${u}")`; }
 }

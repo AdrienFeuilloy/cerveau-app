@@ -864,3 +864,6 @@ body.fond .runa{background:color-mix(in srgb,var(--sheet) 55%,transparent);backd
 
 .wst .mot{display:block;margin-top:6px;font:italic 13px/1.35 var(--serif);color:var(--ink2)}
 body.fond .qadd{background:color-mix(in srgb,var(--sheet) 62%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
+/* hors Aujourd'hui : le contenu repose sur une vitre dépolie pour rester lisible sur la photo */
+body.fond:not([data-ecran="today"]) #view{background:color-mix(in srgb,var(--sheet) 58%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:18px;padding:12px;margin-top:6px}
+body.fond .foot,body.fond .appsd summary{color:var(--ink2);text-shadow:0 1px 6px color-mix(in srgb,var(--paper) 80%,transparent)}
