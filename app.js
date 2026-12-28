@@ -6,7 +6,7 @@
    ========================================================== */
 
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
-import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
+import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler, piocher } from './tuiles.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
@@ -564,7 +564,7 @@ function toggleLine(path, idx, raw) {
   L[i] = done ? L[i].replace(/\[[xX]\]/, '[ ]').replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, '') : L[i].replace('[ ]', '[x]').replace(/\s*$/, '') + ' ✅ ' + today();
   if (!done) { const nx = suiteLigne(L[i], today()); if (nx) { L.splice(i + 1, 0, nx); toast('Elle revient : ' + dueLabel((/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(nx) || [])[1])); } } // shortcut: décocher ne retire pas la suivante
   saveNote(path, L.join('\n'));
-  if (!done) vibrate();
+  if (!done) { vibrate(); reagir('fait'); }
   return !done;
 }
 // Ajoute un bloc sous un titre « ## … » d'une note (créé à la fin s'il n'existe pas)
@@ -1262,7 +1262,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.62.1</p>
+      <p class="foot">Cerveau · v2.63.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1350,8 +1350,8 @@ function vToday(I, lateAll) {
     : esc(accueil('calme', 0, seed));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
-  const pose = poseForcee || humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
-  const runa = `<div class="runa"><div class="rune" data-act="avatar" role="button" aria-label="Changer de pose">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
+  const pose = humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
+  const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
   tphGet();
   const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
@@ -2006,7 +2006,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { avatar: () => { const cur = $('img[data-av]')?.dataset.av || 'croise'; poseForcee = POSES[(POSES.indexOf(cur) + 1) % POSES.length]; render(); }, orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -3128,7 +3128,7 @@ function givre() {
    La pose suit l'humeur du moment ; un toucher sur l'avatar passe à la suivante. Rien de tout ça n'est dans le code public. */
 const POSES = ['croise', 'victoire', 'yeux', 'the', 'facepalm', 'boude', 'clin', 'dos'];
 const VU0 = +localStorage.getItem(P + 'vu') || 0; try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { }
-let poseForcee = null; const avUrls = new Map();
+const avUrls = new Map();
 async function avURL(pose) {
   if (avUrls.has(pose)) return avUrls.get(pose);
   let blob = await idbGet('media', 'avatar/' + pose);
@@ -3145,11 +3145,35 @@ function humeurPose(ctx) {
   if (ctx.late > 2) return 'facepalm';
   if (ctx.done >= 3) return 'victoire';
   if (h >= 21 || h < 6) return 'the';
-  return 'croise';
+  const r = hash(today() + Math.floor(h / 3)) % 100; // la pose bouge au fil de la journée, sans qu'on puisse la provoquer
+  return r < 14 ? 'clin' : r < 24 ? 'facepalm' : 'croise';
+}
+/* Réactions spontanées : après un geste (tâche cochée), Runa apparaît parfois en bas de l'écran, jamais sur commande :
+   hasard, plafond par journée et temps de repos entre deux apparitions. */
+const bulleDit = k => { const l = tph?.[k]; return Array.isArray(l) && l.length ? l[Math.floor(Math.random() * l.length)] : ''; };
+function reagir(ev) {
+  if (!ghReady()) return;
+  const now = Date.now(), last = +localStorage.getItem(P + 'rea') || 0, dosAt = +localStorage.getItem(P + 'dos') || 0;
+  if (now - last < 15 * 60e3) return;
+  const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
+  let pose = '', cle = '';
+  if (ev === 'fait') {
+    if (n >= 3 && r < .1 && now - dosAt > 4 * 864e5) { pose = 'dos'; cle = 'r_dos'; localStorage.setItem(P + 'dos', String(now)); }
+    else if (n === 5 || (n === 1 && r < .7) || r < .18) { pose = n === 5 ? 'victoire' : r < .06 ? 'clin' : 'victoire'; cle = n === 5 ? 'r_cinq' : pose === 'clin' ? 'r_clin' : 'r_fait'; }
+  }
+  if (!pose) return;
+  localStorage.setItem(P + 'rea', String(now));
+  setTimeout(() => montrerBulle(pose, bulleDit(cle)), 650);
+}
+async function montrerBulle(pose, texte) {
+  const u = await avURL(pose); if (!u) return;
+  let b = $('#rbulle'); if (!b) { b = document.createElement('div'); b.id = 'rbulle'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+  b.innerHTML = `<img src="${u}" alt="">${texte ? `<p>${esc(texte)}</p>` : ''}`;
+  b.className = 'show'; clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 5200);
 }
 async function majAvatar() {
   const im = $('img[data-av]'); if (!im) return;
-  const pose = poseForcee || im.dataset.av, u = await avURL(pose);
+  const pose = im.dataset.av, u = await avURL(pose);
   if (u && im.isConnected) { im.src = u; im.closest('.rune')?.classList.add('av'); }
 }
 function majFond() {

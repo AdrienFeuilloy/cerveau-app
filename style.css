@@ -879,3 +879,9 @@ body.fond .doms,body.fond .vic{background:color-mix(in srgb,var(--sheet) 58%,tra
 body.fond .doms{padding-top:6px;padding-bottom:6px;margin-top:8px}
 body.fond .vic{margin-top:10px;border-bottom:0}
 body.fond .rchip{background:color-mix(in srgb,var(--sheet) 70%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+/* Apparition spontanée de Runa */
+#rbulle{position:fixed;left:12px;bottom:calc(138px + var(--safe-b));z-index:60;display:flex;align-items:flex-end;gap:10px;max-width:min(340px,calc(100vw - 24px));pointer-events:none;opacity:0;transform:translateY(14px) scale(.96);transition:opacity .35s,transform .35s}
+#rbulle.show{opacity:1;transform:none}
+#rbulle img{flex:none;width:74px;height:98px;object-fit:cover;object-position:center top;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#rbulle p{margin:0 0 8px;padding:10px 13px;border-radius:14px 14px 14px 4px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);font:italic 14px/1.35 var(--serif);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.rune{cursor:default}
