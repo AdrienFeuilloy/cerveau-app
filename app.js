@@ -1262,7 +1262,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.63.1</p>
+      <p class="foot">Cerveau · v2.64.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1349,7 +1349,7 @@ function vToday(I, lateAll) {
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
     : esc(accueil('calme', 0, seed));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
-  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
+  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() ? ` · complicité ${sedNiv()}` : ''}</span></div>`;
   const pose = humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
@@ -1795,7 +1795,7 @@ function bindView() {
       else {
         const p = tgt ? tgt.path : uniquePath(dirOf('boite'), firstLine(c.texte)); dernier = { path: p, text: c.texte.replace(/\s+/g, ' ') };
         if (tgt) appendTo(p, { text: ligneTache(t), task: true }); else createNote(p, build({ cree: today(), domaine: sphere || undefined }, ligneTache(t) + '\n'));
-        toast(`Noté${c.due ? ' pour ' + quand(c) : ''} : ${c.texte}`);
+        toast(`Noté${c.due ? ' pour ' + quand(c) : ''} : ${c.texte}`); reagirMots(t);
       }
       qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus();
     };
@@ -3151,8 +3151,20 @@ function humeurPose(ctx) {
 /* Réactions spontanées : après un geste (tâche cochée), Runa apparaît parfois en bas de l'écran, jamais sur commande :
    hasard, plafond par journée et temps de repos entre deux apparitions. */
 const bulleDit = k => { const l = tph?.[k]; return Array.isArray(l) && l.length ? l[Math.floor(Math.random() * l.length)] : ''; };
+/* Complicité : monte à chaque tâche cochée, retombe un peu quand tu disparais. Les paliers et les phrases viennent du dépôt privé. */
+const sedPoints = () => +localStorage.getItem(P + 'sed') || 0;
+const sedNiv = () => { const pal = Array.isArray(tph?.seduc) ? tph.seduc : [0, 15, 40, 80], n = sedPoints(); let k = 0; pal.forEach((m, i) => { if (n >= m) k = i; }); return k; };
+try { const j = VU0 ? Math.floor((Date.now() - VU0) / 864e5) : 0; if (j > 1) localStorage.setItem(P + 'sed', String(Math.max(0, sedPoints() - (j - 1) * 3))); } catch { }
+const bulleNiv = cle => bulleDit(cle + '_' + sedNiv()) || bulleDit(cle);
+function reagirMots(t) {
+  if (!ghReady() || !Array.isArray(tph?.mots) || Date.now() - (+localStorage.getItem(P + 'rea2') || 0) < 20 * 60e3 || Math.random() > .7) return;
+  const m = tph.mots.find(x => { try { return new RegExp(x.re, 'iu').test(t); } catch { return false; } }); if (!m?.dit?.length) return;
+  localStorage.setItem(P + 'rea2', String(Date.now()));
+  setTimeout(() => montrerBulle('clin', m.dit[Math.floor(Math.random() * m.dit.length)]), 700);
+}
 function reagir(ev) {
   if (!ghReady()) return;
+  if (ev === 'fait') localStorage.setItem(P + 'sed', String(sedPoints() + 1));
   const now = Date.now(), last = +localStorage.getItem(P + 'rea') || 0, dosAt = +localStorage.getItem(P + 'dos') || 0;
   if (now - last < 15 * 60e3) return;
   const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
@@ -3163,7 +3175,7 @@ function reagir(ev) {
   }
   if (!pose) return;
   localStorage.setItem(P + 'rea', String(now));
-  setTimeout(() => montrerBulle(pose, bulleDit(cle)), 650);
+  setTimeout(() => montrerBulle(pose, cle === 'r_fait' || cle === 'r_clin' ? bulleNiv(cle) : bulleDit(cle)), 650);
 }
 async function montrerBulle(pose, texte) {
   const u = await avURL(pose); if (!u) return;
