@@ -1,7 +1,7 @@
 // Test des tuiles d'Aujourd'hui : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TUILES, ids, largeur, visible, ordre, decaler } from '../tuiles.js';
+import { TUILES, ids, largeur, visible, ordre, decaler, piocher } from '../tuiles.js';
 
 test('par défaut : tout est là sauf les tuiles proposées', () => {
   assert.ok(visible('taches') && visible('n_faire'));
@@ -23,4 +23,10 @@ test('décaler : monte, descend, ne sort pas de la liste', () => {
   assert.deepEqual(decaler(['a', 'b', 'c'], 'b', -1), ['b', 'a', 'c']);
   assert.deepEqual(decaler(['a', 'b', 'c'], 'b', 1), ['a', 'c', 'b']);
   assert.deepEqual(decaler(['a', 'b'], 'a', -1), ['a', 'b']);
+});
+test('piocher : vide si rien, jamais la même phrase deux jours de suite', () => {
+  assert.equal(piocher(undefined, 'k', '2026-12-28'), ''); assert.equal(piocher([], 'k', '2026-12-28'), '');
+  const L = ['a', 'b', 'c'];
+  for (let d = 1; d < 28; d++) assert.notEqual(piocher(L, 'retard', `2026-12-${String(d).padStart(2, '0')}`), piocher(L, 'retard', `2026-12-${String(d + 1).padStart(2, '0')}`));
+  assert.equal(piocher(['seule'], 'k', '2026-12-28'), 'seule');
 });

@@ -8,7 +8,7 @@
 import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
-import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
+import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler, piocher } from './tuiles.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -1083,6 +1083,13 @@ const cptApply = (d, [id, day, n]) => { const c = d.compteurs?.find(x => x.id ==
 const cptSubs = (L, p) => L.filter(c => c.parent === p.id);
 // Chambrages : phrases dans le dépôt privé (JSON_CHAMBRAGES.json : { idCompteur: [phrases], _defaut: [...] }), jamais dans ce code
 let chb = read('chb', null), chbLast = {}, chbDone = false;
+// Mots des tuiles : phrases dans le dépôt privé (JSON_TUILES.json : { clé: [phrases] }), jamais dans ce code. Une par clé et par jour, jamais la même deux jours de suite.
+let tph = read('tph', {}) || {}, tphDone = false;
+async function tphGet() {
+  if (tphDone || !ghReady()) return; tphDone = true;
+  try { const f = await gh(`/contents/JSON_TUILES.json?ref=${encodeURIComponent(cfg.branch)}`); tph = JSON.parse(b64d(f.content)); write('tph', tph); render(); } catch (e) { if (e.status !== 404) console.warn('mots des tuiles', e); }
+}
+const mot = k => { const t = piocher(tph?.[k], k, today()); return t ? `<i class="mot">${esc(t)}</i>` : ''; };
 async function chbGet() {
   if (chbDone || !ghReady()) return; chbDone = true;
   try { const f = await gh(`/contents/JSON_CHAMBRAGES.json?ref=${encodeURIComponent(cfg.branch)}`); chb = JSON.parse(b64d(f.content)); write('chb', chb); } catch (e) { if (e.status !== 404) console.warn('chambrages', e); }
@@ -1255,7 +1262,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.60.0</p>
+      <p class="foot">Cerveau · v2.61.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1345,25 +1352,26 @@ function vToday(I, lateAll) {
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
   const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
-  const stat = (go, k, big, sub, warn) => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span></button>`;
+  tphGet();
+  const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
   W.runa = { n: 'Runa', h: runa };
   W.maint = { n: 'Et maintenant ?', h: `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small>'}</span></button>` };
   W.ajout = { n: 'Ajouter une tâche', h: ajoutHTML(I) };
   W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button><button class="rchip" data-act="accueil"><span aria-hidden="true">♪</span>Mon accueil</button>${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">♪</span>Musique</a>` : ''}</div>` };
   W.vic = { n: 'Victoires', h: vic };
-  W.n_faire = { n: TUILES.n_faire[0], h: stat('data-go="taches"', 'À faire', nT, late.length ? `dont ${late.length} en retard` : nT ? 'rien en retard' : 'journée libre', late.length) };
+  W.n_faire = { n: TUILES.n_faire[0], h: stat('data-go="taches"', 'À faire', nT, late.length ? `dont ${late.length} en retard` : nT ? 'rien en retard' : 'journée libre', late.length, mot(late.length ? 'retard' : nT ? 'faire' : 'libre')) };
   const rdv = prochainRdv();
   W.n_rdv = { n: TUILES.n_rdv[0], h: stat('data-go="agenda"', 'Prochain rendez-vous', rdv ? rdv.h : '—', rdv ? esc(rdv.t) : ext['JSON_AGENDA.json'] ? 'plus rien à venir' : 'agenda non relié') };
-  W.n_boite = { n: TUILES.n_boite[0], h: stat('data-view="boite"', 'Boîte', I.box.length, I.box.length ? 'à trier' : 'tout est rangé') };
-  W.n_presque = { n: TUILES.n_presque[0], h: stat('data-act="presque"', 'Presque finis', nin.length, nin.length ? 'le dernier pas' : 'rien pour l’instant') };
+  W.n_boite = { n: TUILES.n_boite[0], h: stat('data-view="boite"', 'Boîte', I.box.length, I.box.length ? 'à trier' : 'tout est rangé', 0, mot(I.box.length ? 'boite' : 'boite_vide')) };
+  W.n_presque = { n: TUILES.n_presque[0], h: stat('data-act="presque"', 'Presque finis', nin.length, nin.length ? 'le dernier pas' : 'rien pour l’instant', 0, mot(nin.length ? 'presque' : 'presque_zero')) };
   W.n_semaine = { n: TUILES.n_semaine[0], h: stat('data-go="taches"', 'Cette semaine', week.length, week.length ? 'tâches à venir' : 'semaine calme') };
   const hier = I.tasks.filter(t => t.done && t.doneAt === addDays(today(), -1) && inS2(t)).length;
-  W.n_fait = { n: TUILES.n_fait[0], h: stat('data-act="recap"', 'Faites aujourd’hui', done0, `${pastille(done0, hier)} <span class="vs">vs hier</span>`) };
+  W.n_fait = { n: TUILES.n_fait[0], h: stat('data-act="recap"', 'Faites aujourd’hui', done0, `${pastille(done0, hier)} <span class="vs">vs hier</span>`, 0, mot(done0 ? 'fait' : 'fait_zero')) };
   const pc = done0 + nT ? Math.round(done0 * 100 / (done0 + nT)) : 0;
-  W.prog = { n: TUILES.prog[0], h: `<button class="wst wprog" data-act="recap"><small>Aujourd’hui</small><span class="demiw">${demi(pc)}<b>${pc} %</b></span><span>${done0} faite${done0 > 1 ? 's' : ''}, ${nT} à faire</span></button>` };
+  W.prog = { n: TUILES.prog[0], h: `<button class="wst wprog" data-act="recap"><small>Aujourd’hui</small><span class="demiw">${demi(pc)}<b>${pc} %</b></span><span>${done0} faite${done0 > 1 ? 's' : ''}, ${nT} à faire</span>${mot(pc >= 100 ? 'prog_100' : pc >= 50 ? 'prog_50' : 'prog_0')}</button>` };
   const J = (n, d0 = 0) => Array.from({ length: n }, (_, i) => addDays(today(), i - n + 1 - d0)), faites = I.tasks.filter(t => t.done && t.doneAt && inS2(t)).map(t => t.doneAt);
   const j14 = compter(faites, J(14)), s14 = somme(j14), p14 = somme(compter(faites, J(14, 14)));
-  W.g_courbe = { n: TUILES.g_courbe[0], h: `<button class="wst" data-act="recap"><small>Faites · 14 jours</small><b>${s14}</b>${courbe(j14)}<span>${pastille(s14, p14)} <span class="vs">vs 14 jours avant</span></span></button>` };
+  W.g_courbe = { n: TUILES.g_courbe[0], h: `<button class="wst" data-act="recap"><small>Faites · 14 jours</small><b>${s14}</b>${courbe(j14)}<span>${pastille(s14, p14)} <span class="vs">vs 14 jours avant</span></span>${mot(s14 >= p14 ? 'courbe_haut' : 'courbe_bas')}</button>` };
   const lundi = addDays(today(), -((new Date().getDay() + 6) % 7)), sem = Array.from({ length: 7 }, (_, i) => addDays(lundi, i)), cSem = sem.map(d => I.tasks.filter(t => t.due === d && inS2(t)).length);
   W.g_semaine = { n: TUILES.g_semaine[0], h: `<button class="wst" data-go="taches"><small>Charge de la semaine</small><span>${somme(cSem)} tâche${somme(cSem) > 1 ? 's' : ''} datée${somme(cSem) > 1 ? 's' : ''}</span>${barres(cSem, sem.indexOf(today()), ['L', 'M', 'M', 'J', 'V', 'S', 'D'])}</button>` };
   const ouv = T.filter(t => !t.done), parD = [...SPHERES.map(x => ({ n: x.id, v: ouv.filter(t => t.note.dom === x.id).length, c: `var(${x.v})` })), { n: 'Sans domaine', v: ouv.filter(t => !SPHERES.some(x => x.id === t.note.dom)).length, c: 'var(--mut)' }], totD = somme(parD.map(x => x.v));

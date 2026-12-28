@@ -27,3 +27,9 @@ export function decaler(liste, id, sens) {
   const i = liste.indexOf(id), j = i + sens; if (i < 0 || j < 0 || j >= liste.length) return liste;
   const l = [...liste]; [l[i], l[j]] = [l[j], l[i]]; return l;
 }
+// Une phrase par clé et par jour : le rang change chaque jour, donc jamais la même deux jours de suite (si la liste en compte au moins 2)
+export function piocher(liste, cle, iso) {
+  if (!Array.isArray(liste) || !liste.length) return '';
+  const h = [...cle].reduce((a, c) => a + c.charCodeAt(0), 0), j = Math.floor(Date.parse(iso + 'T12:00:00Z') / 864e5);
+  return String(liste[(h + j) % liste.length]);
+}

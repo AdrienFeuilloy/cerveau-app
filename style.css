@@ -861,3 +861,5 @@ html[data-theme="light"] body[data-fondm="photo"]{--scrim:linear-gradient(180deg
 body[data-fondm="photo"] #fond{background-position:center 20%}
 /* Runa parle derrière une vitre dépolie : lisible même sur un visage */
 body.fond .runa{background:color-mix(in srgb,var(--sheet) 55%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:18px;padding:12px}
+
+.wst .mot{display:block;margin-top:6px;font:italic 13px/1.35 var(--serif);color:var(--ink2)}
