@@ -1277,7 +1277,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.68.0</p>
+      <p class="foot">Cerveau · v2.68.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1364,7 +1364,7 @@ function vToday(I, lateAll) {
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
     : esc(ditA('calme', 0));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inF(t)).length, nin = presque(ninetyItems(I));
-  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · complicité ${sedNiv()}` : ''}</span></div>`;
+  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · niveau ${sedNiv()}` : ''}</span></div>`;
   const pose = humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
   const runa = `<div class="runa"><div class="rune" data-act="doux" role="button" tabindex="0" aria-pressed="${estDoux()}" aria-label="Mode discret">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
