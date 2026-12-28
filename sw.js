@@ -2,8 +2,8 @@
 // L'appli s'ouvre toujours depuis le téléphone, sans attendre le réseau. Une nouvelle version s'installe en entier
 // en arrière-plan, puis la page se recharge (voir `majPrete` dans app.js).
 // Les appels à l'API GitHub ne passent jamais par ici.
-const VERSION = "2.58.0", CACHE = "cerveau-v" + VERSION;
-const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./runa.js", "./dossiers.js", "./saisie.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const VERSION = "2.59.0", CACHE = "cerveau-v" + VERSION;
+const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./runa.js", "./dossiers.js", "./tuiles.js", "./saisie.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const COQUE = new Set(SHELL.map(u => new URL(u, self.registration.scope).href));
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
