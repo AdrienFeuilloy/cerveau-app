@@ -1262,7 +1262,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.61.2</p>
+      <p class="foot">Cerveau · v2.62.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1296,7 +1296,7 @@ function render() {
   if (!splashing && boot && meta.last) { boot = false; bootFX($('#view')); }
   if (!splashing && view === 'today' && !typingDone && meta.last && !$('.lead')?.dataset.t) typeLead(); // relance si l'écran a été redessiné en pleine frappe
   paint(sstate, serr);
-  $('#orgaB').hidden = view !== 'today'; majFond();
+  $('#orgaB').hidden = view !== 'today'; majFond(); majAvatar();
   $$('[data-act=chat]').forEach(b => b.hidden = !cfg.aiKey); // sans clé API, seul 🛠️ reste
   net?.refresh(I);
   document.title = (I.box.length ? `(${I.box.length}) ` : '') + 'Cerveau';
@@ -1350,7 +1350,8 @@ function vToday(I, lateAll) {
     : esc(accueil('calme', 0, seed));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}</span></div>`;
-  const runa = `<div class="runa"><div class="rune">${runeSvg('raidho')}</div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
+  const pose = poseForcee || humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
+  const runa = `<div class="runa"><div class="rune" data-act="avatar" role="button" aria-label="Changer de pose">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
   tphGet();
   const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
@@ -2005,7 +2006,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { avatar: () => { const cur = $('img[data-av]')?.dataset.av || 'croise'; poseForcee = POSES[(POSES.indexOf(cur) + 1) % POSES.length]; render(); }, orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -3122,6 +3123,34 @@ function givre() {
   const br = (px, py, a, l, w, d) => { if (d > 6 || l < 6) return; const nx = px + Math.cos(a) * l, ny = py + Math.sin(a) * l; x.strokeStyle = `rgba(${200 + r() * 40 | 0},${225 + r() * 20 | 0},255,${.2 + d * .05})`; x.lineWidth = w * 1.4; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); for (let i = 0, n = 2 + (r() * 2 | 0); i < n; i++) br(nx, ny, a + (r() - .5) * 1.3, l * (.62 + r() * .18), w * .7, d + 1); };
   for (let i = 0; i < 30; i++) br(r() * 780, r() * 1688, -.9 + r() * .5 + (r() > .5 ? Math.PI / 2 : -Math.PI / 2), 70 + r() * 70, 2.4, 0);
   return c.toDataURL('image/jpeg', .82);
+}
+/* Avatar de Runa : 8 poses, stockées dans le dépôt privé (Avatar/<pose>.jpg), gardées sur l'appareil après le premier chargement.
+   La pose suit l'humeur du moment ; un toucher sur l'avatar passe à la suivante. Rien de tout ça n'est dans le code public. */
+const POSES = ['croise', 'victoire', 'yeux', 'the', 'facepalm', 'boude', 'clin', 'dos'];
+const VU0 = +localStorage.getItem(P + 'vu') || 0; try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { }
+let poseForcee = null; const avUrls = new Map();
+async function avURL(pose) {
+  if (avUrls.has(pose)) return avUrls.get(pose);
+  let blob = await idbGet('media', 'avatar/' + pose);
+  if (!blob && ghReady()) {
+    try { const j = await gh(`/contents/Avatar/${pose}.jpg?ref=${encodeURIComponent(cfg.branch)}`), bin = atob(j.content.replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); blob = new Blob([u], { type: 'image/jpeg' }); idbPut('media', 'avatar/' + pose, blob).catch(() => { }); } catch { }
+  }
+  if (!blob) return null;
+  const url = URL.createObjectURL(blob); avUrls.set(pose, url); return url;
+}
+function humeurPose(ctx) {
+  const h = new Date().getHours(), abs = VU0 ? Date.now() - VU0 : 0;
+  if (VU0 && abs < 10 * 60e3) return 'yeux';
+  if (abs > 36 * 36e5) return 'boude';
+  if (ctx.late > 2) return 'facepalm';
+  if (ctx.done >= 3) return 'victoire';
+  if (h >= 21 || h < 6) return 'the';
+  return 'croise';
+}
+async function majAvatar() {
+  const im = $('img[data-av]'); if (!im) return;
+  const pose = poseForcee || im.dataset.av, u = await avURL(pose);
+  if (u && im.isConnected) { im.src = u; im.closest('.rune')?.classList.add('av'); }
 }
 function majFond() {
   const m = UI.fond ?? 'givre', on = m === 'givre' || (m === 'photo' && fondPhoto), el = $('#fond');

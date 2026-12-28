@@ -867,3 +867,9 @@ body.fond .qadd{background:color-mix(in srgb,var(--sheet) 62%,transparent);backd
 /* hors Aujourd'hui : le contenu repose sur une vitre dépolie pour rester lisible sur la photo */
 body.fond:not([data-ecran="today"]) #view{background:color-mix(in srgb,var(--sheet) 58%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:18px;padding:12px;margin-top:6px}
 body.fond .foot,body.fond .appsd summary{color:var(--ink2);text-shadow:0 1px 6px color-mix(in srgb,var(--paper) 80%,transparent)}
+/* Avatar de Runa : la rune cède la place à sa pose dès que l'image est chargée */
+.rune{cursor:pointer}
+.rune img{display:none}
+.rune.av{width:92px;height:122px;border-radius:16px;border:0;background:none;animation:none;align-items:end;overflow:visible}
+.rune.av svg{display:none}
+.rune.av img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
