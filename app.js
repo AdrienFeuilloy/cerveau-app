@@ -1276,7 +1276,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.65.0</p>
+      <p class="foot">Cerveau · v2.65.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1482,7 +1482,7 @@ function ajoutee(I) {
   const ou = t.note.kind !== 'boite' ? `Rangée dans <button data-open="${esc(t.path)}">${esc(t.note.title)}</button>, visible` : t.due ? 'Visible' : 'Rangée dans <button data-view="boite">Boîte de réception</button>, visible';
   return `<div class="ajoutee"><p class="hint">✓ Ajoutée. ${ou} dans <button data-go="taches">À faire › ${t.due ? 'par date' : 'Sans date'}</button></p><div class="list card">${taskRow(t, false)}</div>${t.due ? '' : datesHTML()}</div>`;
 }
-const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>` + ajoutee(I);
+const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h, ou « fait : … »" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>` + ajoutee(I);
 function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
   const lt = op.filter(t => t.due && t.due < td).length, wk = op.filter(t => t.due && t.due <= addDays(td, 7)).length;
@@ -1803,6 +1803,11 @@ function bindView() {
   const qT = $('#qT'); if (qT) {
     const add = () => {
       const t = qT.value.trim(); if (!t) return;
+      const fait = /^(?:fait|✓|✔|j['’]ai fait)\s*[:\-]?\s+(\S.*)$/iu.exec(t); // « fait : appeler le garage » : une victoire notée en un geste, sans rien planifier
+      if (fait) {
+        const x = fait[1].trim(), p = uniquePath(dirOf('boite'), firstLine(x));
+        createNote(p, build({ cree: today() }, `- [x] ${x} ✅ ${today()}\n`)); qT.value = ''; qT.oninput(); vibrate(); toast('Victoire notée'); render(); reagir(x, ''); return;
+      }
       if (/^(doucement|(je (ne )?suis )?pas seule?)[ .!]*$/i.test(t)) { qT.value = ''; qT.oninput(); return modeDoux(true); }
       if (noterConges(t)) { qT.value = ''; qT.oninput(); vibrate(); render(); $('#qT')?.focus(); return; }
       const li = versListe(t), c = lu(t), tgt = sphere && buildIndex().doms.find(d => d.title === sphere);
