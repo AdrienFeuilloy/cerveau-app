@@ -785,6 +785,7 @@ let sphere = UI.sphere || '', projFilter = 'actif', showDone = false, nq = '';
 const saveUI = () => { UI.view = view; UI.sphere = sphere; UI.todoMode = todoMode; write('ui', UI); };
 const inS = x => !sphere || x.dom === sphere;
 const inS2 = t => inS(t.note);
+const inF = t => inS2(t) || !t.note.dom; // victoires : une tâche cochée dans la Boîte (note sans domaine) compte dans toutes les sphères
 let TK = [];
 const rsay = t => `<p class="rsay"><span class="rn">${runeSvg('raidho')}</span><span>${esc(t)}</span></p>`;
 const dot = s => s ? `<span class="dot" style="--c:${sc(s)}"></span>` : '';
@@ -996,7 +997,7 @@ function recapDay(force) {
   const nums = (...a) => `<div class="nums">${a.map(([n, l, at = '']) => `<div class="${at ? 'lk' : ''}" ${at}${at ? ' role="button" tabindex="0"' : ''}><b>${n}</b><small>${l}</small></div>`).join('')}</div>`;
   const rhythm = day => { const tw = travail(day), nb = joursAvantBain(day); return (tw ? li('TRAV.', tw.off ? (tw.nom ? `Repos : ${tw.nom}` : 'Jour off') : `${tw[0]} → pause midi ${tw[1]}`) : '') + li('BAIN', nb === 0 ? 'Bain de Violette' : `Bain de Violette : ${nb === 1 ? 'demain' : frDate(addDays(day, nb), { weekday: 'long', day: 'numeric', month: 'long' })}`); };
   const jn = notes[`${JDIR()}/${d}.md`], jraw = jSec(jn?.text, 'Notes du jour'), jfait = jSec(jn?.text, "Fait aujourd'hui"), jl = jraw.map(l => plain(l)).filter(Boolean);
-  const done = I.tasks.filter(t => t.done && t.doneAt === d && inS2(t)), nin = presque(ninetyItems(I)), seed = d;
+  const done = I.tasks.filter(t => t.done && t.doneAt === d && inF(t)), nin = presque(ninetyItems(I)), seed = d;
   const vp = Object.keys(notes).find(k => /\/Veille\/Veille du jour\.md$/.test(k)), vb = vp ? veilleBlocs(notes[vp].text) : [];
   const veilleH = vb.length ? `<div class="veille" hidden><h3>Veille du jour</h3>${vb.map(b => `<p class="vt">${esc(b.t)}</p>${ul(b.items.slice(0, 3).map(i => `<li><i>▸</i><span>${i.u ? `<a href="${esc(i.u)}" target="_blank" rel="noopener noreferrer">${esc(i.t)}</a>` : esc(i.t)}${i.s ? ` <small>${esc(i.s)}</small>` : ''}</span>${lienTache(i.t, i.u)}</li>`).join(''))}`).join('')}<div class="btns"><button class="btn line" data-open="${esc(vp)}">Tout voir</button></div></div>` : '';
   const ans = k => jraw.find(l => l.startsWith(k + ' : '))?.slice(k.length + 3);
@@ -1276,7 +1277,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.66.0</p>
+      <p class="foot">Cerveau · v2.66.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1362,7 +1363,7 @@ function vToday(I, lateAll) {
     : !projs.length ? `Aucun projet en cours${sphere ? ' ici' : ''}. Un projet, c'est un objectif avec une fin : <em>lance le premier</em>.`
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
     : esc(ditA('calme', 0));
-  const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inS2(t)).length, nin = presque(ninetyItems(I));
+  const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inF(t)).length, nin = presque(ninetyItems(I));
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · complicité ${sedNiv()}` : ''}</span></div>`;
   const pose = humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
   const runa = `<div class="runa"><div class="rune" data-act="doux" role="button" tabindex="0" aria-pressed="${estDoux()}" aria-label="Mode discret">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
@@ -1380,11 +1381,11 @@ function vToday(I, lateAll) {
   W.n_boite = { n: TUILES.n_boite[0], h: stat('data-view="boite"', 'Boîte', I.box.length, I.box.length ? 'à trier' : 'tout est rangé', 0, mot(I.box.length ? 'boite' : 'boite_vide')) };
   W.n_presque = { n: TUILES.n_presque[0], h: stat('data-act="presque"', 'Presque finis', nin.length, nin.length ? 'le dernier pas' : 'rien pour l’instant', 0, mot(nin.length ? 'presque' : 'presque_zero')) };
   W.n_semaine = { n: TUILES.n_semaine[0], h: stat('data-go="taches"', 'Cette semaine', week.length, week.length ? 'tâches à venir' : 'semaine calme') };
-  const hier = I.tasks.filter(t => t.done && t.doneAt === addDays(today(), -1) && inS2(t)).length;
+  const hier = I.tasks.filter(t => t.done && t.doneAt === addDays(today(), -1) && inF(t)).length;
   W.n_fait = { n: TUILES.n_fait[0], h: stat('data-act="recap"', 'Faites aujourd’hui', done0, `${pastille(done0, hier)} <span class="vs">vs hier</span>`, 0, mot(done0 ? 'fait' : 'fait_zero')) };
   const pc = done0 + nT ? Math.round(done0 * 100 / (done0 + nT)) : 0;
   W.prog = { n: TUILES.prog[0], h: `<button class="wst wprog" data-act="recap"><small>Aujourd’hui</small><span class="demiw">${demi(pc)}<b>${pc} %</b></span><span>${done0} faite${done0 > 1 ? 's' : ''}, ${nT} à faire</span>${mot(pc >= 100 ? 'prog_100' : pc >= 50 ? 'prog_50' : 'prog_0')}</button>` };
-  const J = (n, d0 = 0) => Array.from({ length: n }, (_, i) => addDays(today(), i - n + 1 - d0)), faites = I.tasks.filter(t => t.done && t.doneAt && inS2(t)).map(t => t.doneAt);
+  const J = (n, d0 = 0) => Array.from({ length: n }, (_, i) => addDays(today(), i - n + 1 - d0)), faites = I.tasks.filter(t => t.done && t.doneAt && inF(t)).map(t => t.doneAt);
   const j14 = compter(faites, J(14)), s14 = somme(j14), p14 = somme(compter(faites, J(14, 14)));
   W.g_courbe = { n: TUILES.g_courbe[0], h: `<button class="wst" data-act="recap"><small>Faites · 14 jours</small><b>${s14}</b>${courbe(j14)}<span>${pastille(s14, p14)} <span class="vs">vs 14 jours avant</span></span>${mot(s14 >= p14 ? 'courbe_haut' : 'courbe_bas')}</button>` };
   const lundi = addDays(today(), -((new Date().getDay() + 6) % 7)), sem = Array.from({ length: 7 }, (_, i) => addDays(lundi, i)), cSem = sem.map(d => I.tasks.filter(t => t.due === d && inS2(t)).length);
@@ -3277,7 +3278,7 @@ function jouerAccueil(phrases, musique) {
 function accueilPoints(cr) {
   try {
     const c = recapBase(), r = c.E.find(e => !e.ad && e.s.slice(11, 16) >= c.now), k = P + 'ac' + cr, last = +localStorage.getItem(k);
-    const v = accueilVocal({ creneau: cr, reste: c.T.length, retard: c.late.length, rdv: r ? r.s.slice(11, 16) : null, fait: c.I.tasks.filter(t => t.done && t.doneAt === c.d && inS2(t)).length, demain: c.I.tasks.filter(t => !t.done && t.due === c.d2 && inS2(t)).length + c.evs(c.d2).length }, cfg.prenom, Number.isNaN(last) ? -1 : last);
+    const v = accueilVocal({ creneau: cr, reste: c.T.length, retard: c.late.length, rdv: r ? r.s.slice(11, 16) : null, fait: c.I.tasks.filter(t => t.done && t.doneAt === c.d && inF(t)).length, demain: c.I.tasks.filter(t => !t.done && t.due === c.d2 && inS2(t)).length + c.evs(c.d2).length }, cfg.prenom, Number.isNaN(last) ? -1 : last);
     localStorage.setItem(k, String(v.i));
     jouerAccueil(v.phrases, true);
   } catch (e) { console.error(e); }
