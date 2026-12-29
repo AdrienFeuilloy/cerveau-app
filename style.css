@@ -971,3 +971,8 @@ button.phk{text-align:left;color:inherit;cursor:pointer;font:inherit}button.phk+
 .phg+.btn.block,.phg+.hint{margin-top:10px}.pht{font:600 20px var(--serif,Georgia,serif);margin:0 0 8px}.phx2{display:flex;align-items:center;gap:10px;min-height:44px}.phx2 input{width:20px;height:20px;accent-color:var(--acc)}a.btn{text-align:center;text-decoration:none}
 .phpill{position:fixed;left:12px;bottom:calc(86px + var(--safe-b));max-width:min(70vw,320px);min-height:40px;padding:0 16px;border:0;border-radius:20px;background:var(--ember);color:#fff;font:600 13.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:80;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}.phpill.pz{background:var(--ink);color:var(--paper)}.phpill[hidden]{display:none}
 body:has(.ov:not([hidden]):not(.page)) .phpill{display:none}body:has(.phpill:not([hidden])) .page .pb{padding-bottom:calc(150px + var(--safe-b))}
+/* Écrans de liste lisibles sur la photo (v2.79.0) : panneau presque plein, la photo reste sur les bords */
+body.fond:not([data-ecran="today"]) #view,body.fond:not([data-ecran="today"]) .top{background:color-mix(in srgb,var(--paper) 92%,transparent)}
+body[data-ecran="afaire"] #view .lbl{margin-top:26px}body[data-ecran="afaire"] #view .lbl b,body[data-ecran="afaire"] #view .para summary b{font:600 19px/1.3 var(--serif);letter-spacing:0;text-transform:none;color:var(--ink)}
+body[data-ecran="afaire"] .row .t{font-size:15.5px;line-height:1.4}
+body[data-ecran="afaire"] #view .row.wrap .t:not(.ouvert){-webkit-line-clamp:3}body.fond:not([data-ecran="today"]) .doms{border-radius:0}

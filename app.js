@@ -797,10 +797,12 @@ const rsay = t => `<p class="rsay"><span class="rn">${runeSvg('raidho')}</span><
 const dot = s => s ? `<span class="dot" style="--c:${sc(s)}"></span>` : '';
 const lbl = (t, more = '', go = '', cls = '') => `<div class="lbl ${cls}"><b>${esc(t)}</b>${more ? `<a class="more" href="#" data-go="${go}">${esc(more)}</a>` : ''}</div>`;
 const domsHTML = () => `<div class="doms" role="tablist">${[['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="${sphere === k ? 'on' : ''}" data-sph="${esc(k)}" style="--c:${k ? sc(k) : 'var(--ink)'}">${dot(k)}${esc(l)}</button>`).join('')}</div>`;
-function taskRow(t, ctx = true) {
+// « 2jour » → « tous les 2 jours », « lundi » → « chaque lundi »
+const repeteClair = r => { const [, n, u] = /^(\d*)(.*)$/.exec(r), s = u === 'mois' ? u : u + 's'; return n ? `${u === 'semaine' ? 'toutes' : 'tous'} les ${n} ${s}` : u === 'semaine' ? 'toutes les semaines' : ['jour', 'mois'].includes(u) ? `tous les ${s}` : `chaque ${u}`; };
+function taskRow(t, ctx = true, date = true) { // date = false : le titre du groupe la donne déjà
   const i = TK.push(t) - 1, late = !t.done && t.due && t.due < today();
-  const bits = [t.due && !t.done ? `<span class="${late ? 'late' : ''} tdate" data-tmenu="${i}">${dueLabel(t.due)}</span>` : '', t.repete && !t.done ? `<span title="Revient : ${esc(t.repete)}">🔁 ${esc(t.repete)}</span>` : '', t.rem && !t.done ? `<span class="rem">⏰ ${t.rem.slice(11, 16).replace(':', 'h')}</span>` : '', t.done && t.doneAt ? `fait ${frDate(t.doneAt, { day: 'numeric', month: 'short' })}` : '', ctx ? esc(t.note.title) : ''].filter(Boolean);
-  return `<div class="row wrap ${t.done ? 'done' : ''}"><button class="ck" data-tk="${i}" aria-label="${t.done ? 'Rouvrir' : 'Cocher'}"></button><span class="m clk" data-th="${i}" style="cursor:pointer"><span class="t">${inline(t.text)}${t.id && threadCount(t.id) ? ` <span class="thb on">🧵 ${threadCount(t.id)}</span>` : ''}</span>${bits.length ? `<span class="s meta">${ctx && t.note.dom ? dot(t.note.dom) + ' ' : ''}${bits.join(' · ')}</span>` : ''}</span>${late ? `<button class="pp" data-pp="${i}" aria-label="Reporter à demain">Demain</button>` : ''}<button class="tmore" data-tmenu="${i}" aria-label="Modifier la tâche">${ico('edit', 15)}</button></div>`;
+  const bits = [t.rem && !t.done ? `<span class="rem">${t.rem.slice(11, 16).replace(':', 'h')}</span>` : '', date && t.due && !t.done ? `<span class="${late ? 'late' : ''} tdate" data-tmenu="${i}">${dueLabel(t.due)}</span>` : '', t.repete && !t.done ? `<span>${esc(repeteClair(t.repete))}</span>` : '', t.done && t.doneAt ? `fait ${frDate(t.doneAt, { day: 'numeric', month: 'short' })}` : '', ctx ? esc(t.note.kind === 'boite' ? 'Boîte' : t.note.title) : ''].filter(Boolean);
+  return `<div class="row wrap ${t.done ? 'done' : ''}"><button class="ck" data-tk="${i}" aria-label="${t.done ? 'Rouvrir' : 'Cocher'}"></button><span class="m clk" data-th="${i}" style="cursor:pointer"><span class="t">${inline(sansEtiq(t.text))}${t.id && threadCount(t.id) ? ` <span class="thb on">🧵 ${threadCount(t.id)}</span>` : ''}</span>${bits.length ? `<span class="s meta">${ctx && t.note.dom ? dot(t.note.dom) + ' ' : ''}${bits.join(' · ')}</span>` : ''}</span>${late ? `<button class="pp" data-pp="${i}" aria-label="Reporter à demain">Demain</button>` : ''}<button class="tmore" data-tmenu="${i}" aria-label="Modifier la tâche">${ico('edit', 15)}</button></div>`;
 }
 // Modifier une tâche : texte, échéance, ou la supprimer (avec son fil)
 function taskSheet(t) {
@@ -1292,7 +1294,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.78.0</p>
+      <p class="foot">Cerveau · v2.79.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1501,8 +1503,8 @@ function ajoutee(I) {
 const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT" aria-label="Nouvelle tâche" placeholder="Ex. : appeler Ludo demain 18h, ou « fait : … »" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="qOk">Ajouter</button></div><p class="hint lu" id="qH" aria-live="polite" hidden></p>` + ajoutee(I);
 function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
-  const lt = op.filter(t => t.due && t.due < td).length, wk = op.filter(t => t.due && t.due <= addDays(td, 7)).length;
-  let h = domsHTML() + hudm(`<b>${z3(op.length)}</b> à faire · <b class="${lt ? 'warn' : ''}">${z3(lt)}</b> en retard`, `Charge 7 j <b>${z3(wk)}</b>`) + rsay(parle('afaire', op.length, today(), lt));
+  const lt = op.filter(t => t.due && t.due < td).length;
+  let h = domsHTML() + rsay(parle('afaire', op.length, today(), lt));
   h += `<div class="seg3">${[['date', 'Par date'], ['projet', 'Par projet'], ['faites', 'Faites']].map(([k, l]) => `<button class="${todoMode === k ? 'on' : ''}" data-tm="${k}">${l}</button>`).join('')}</div>`;
   if (todoMode !== 'faites') h += ajoutHTML(I);
   if (todoMode === 'faites') {
@@ -1529,7 +1531,7 @@ function vAFaire(I) {
     ['Cette semaine', op.filter(t => t.due > addDays(td, 1) && t.due <= addDays(td, 7))], ['Plus tard', op.filter(t => t.due > addDays(td, 7))], ['Sans date', op.filter(t => !t.due).sort((a, b) => b.note.stamp - a.note.stamp)]];
   UI.open ||= {};
   const sd = dernier && op.some(t => !t.due && t.path === dernier.path && t.text === dernier.text), bloc = (l, L, c, html) => ['Plus tard', 'Sans date'].includes(l) ? `<details class="para" data-k="${l}" ${UI.open[l] || (sd && l === 'Sans date') ? 'open' : ''}><summary><b>${l}</b><span class="c">${L.length}</span></summary>${html}</details>` : lbl(`${l} · ${L.length}`, '', '', c || '') + html;
-  const body = G.filter(g => g[1].length).map(([l, L, c]) => bloc(l, L, c, `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t)).join('')}</div>`)).join('');
+  const body = G.filter(g => g[1].length).map(([l, L, c]) => bloc(l, L, c, `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t, true, !["Aujourd'hui", 'Demain'].includes(l))).join('')}</div>`)).join('');
   return h + (body || `<p class="empty">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
 }
 // Projets en pause ou terminés (rarement utiles : rangés dans un panneau à part)
