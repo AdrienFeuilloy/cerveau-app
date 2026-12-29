@@ -5,7 +5,7 @@
    Synchro par l'API Git de GitHub : un commit par lot, fusion note par note.
    ========================================================== */
 
-import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer } from './dossiers.js';
+import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer, parentDe, sousTaches, dedenter } from './dossiers.js';
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
@@ -521,7 +521,7 @@ Un seul endroit fiable pour tout ce qui compte, entre vie perso, boulot et [[Pha
 function info(path) {
   const n = notes[path], { fm, order, body } = parse(n.text), kind = kindOf(path);
   const stamp = Math.max(n.at || 0, Date.parse(fm.modifie || fm.cree || '') || 0, (kind === 'journal' || isJ(path)) && isISO(titleOf(path)) ? Date.parse(titleOf(path)) : 0);
-  return { path, title: titleOf(path), kind, sub: subOf(path), fm, order, body, dom: SPHERES.some(s => s.id === fm.domaine) ? fm.domaine : '', stamp, ask: fm.assistant === 'à traiter', asked: fm.assistant === 'fait' };
+  return { path, title: titleOf(path), kind, sub: subOf(path), fm, order, body, parent: kind === 'projet' ? parentDe(fm.parent) : '', dom: SPHERES.some(s => s.id === fm.domaine) ? fm.domaine : '', stamp, ask: fm.assistant === 'à traiter', asked: fm.assistant === 'fait' };
 }
 function tasksOf(x) {
   const out = [];
@@ -804,7 +804,7 @@ function taskSheet(t) {
     <p class="hint">Dans <a href="#" data-open="${esc(t.path)}">« ${esc(t.note.title)} »</a></p>
     <div class="fld"><label for="tsTo">Ranger dans…</label><select id="tsTo"><option value="">${t.note.kind === 'boite' ? 'Reste dans la Boîte' : 'Ne pas déplacer'}</option>${targetOptions()}</select></div>
     <div class="btns"><button class="btn" id="tsOk">Enregistrer</button><button class="btn line" id="tsTh">🧵 Ouvrir le fil</button></div>
-    <div class="btns" style="margin-top:4px"><button class="btn bad" id="tsDel">Supprimer la tâche</button></div>`);
+    <div class="btns" style="margin-top:4px">${t.note.kind === 'projet' && !t.note.parent ? '<button class="btn line" id="tsSub">⤴ Transformer en sous-projet</button>' : ''}<button class="btn bad" id="tsDel">Supprimer la tâche</button></div>`);
   const getDue = dueGroup(pan, 'tsDue');
   const locate = () => { const L = notes[t.path]?.text.split('\n') || [], i = L[t.line] === t.raw ? t.line : L.indexOf(t.raw); if (i < 0) toast('La tâche a changé, réessaie'); return [L, i]; };
   $('#tsOk', pan).onclick = () => {
@@ -823,6 +823,7 @@ function taskSheet(t) {
     saveNote(t.path, L.join('\n')); vibrate(); toast('Tâche modifiée'); closeLayer(() => render()); render();
   };
   $('#tsTh', pan).onclick = () => openThread(t.path, t.line, t.raw);
+  const sb = $('#tsSub', pan); if (sb) sb.onclick = () => { const [L, i] = locate(); if (i >= 0) tacheEnSousProjet(t, L, i); };
   $('#tsDel', pan).onclick = () => {
     const tp = t.id && threadPath(t.id);
     if (!confirm(`Supprimer « ${plain(t.text)} »${tp ? ' et son fil' : ''} ?`)) return;
@@ -1285,7 +1286,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.69.0</p>
+      <p class="foot">Cerveau · v2.70.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2309,6 +2310,34 @@ function rayonsHTML(h, x) {
     return t ? s + `<form class="rayf" data-ray="${esc(t)}"><input aria-label="Ajouter dans ${esc(t)}" placeholder="+ Ajouter dans ${esc(t)}" autocomplete="off" enterkeyhint="done"></form>` : s;
   }).join('');
 }
+// Sous-projets (v2.70.0) : projet dont l'en-tête dit `parent: [[Titre]]`. Tuiles sous le titre du projet parent, lien « ‹ parent » dans le sous-projet.
+const subsOf = (x, I = buildIndex()) => I.idx.filter(y => y.kind === 'projet' && y.parent && y.path !== x.path && norm(y.parent) === norm(x.title));
+function subsHTML(x) {
+  const up = x.parent && findByTitle(x.parent);
+  if (up && notes[up]) return `<p class="hint"><a href="#" data-open="${esc(up)}">‹ Sous-projet de « ${esc(titleOf(up))} »</a></p>`;
+  if (x.kind !== 'projet') return '';
+  const S = subsOf(x).map(y => { const ts = tasksOf(y), o = ts.filter(t => !t.done), nx = o[0], late = o.filter(t => t.due && t.due < today()).length; return { y, ts, d: ts.length - o.length, nx, late, fini: ts.length > 0 && !o.length || y.fm.statut === 'terminé' }; })
+    .sort((a, b) => a.fini - b.fini || b.late - a.late || (a.y.fm.echeance || '9').localeCompare(b.y.fm.echeance || '9') || byTitle(a.y, b.y));
+  if (!S.length) return '';
+  return `<div class="stiles">${S.map(({ y, ts, d, nx, late, fini }) => `<button class="stile${fini ? ' fini' : ''}" data-open="${esc(y.path)}" style="--c:${sc(y.dom || x.dom)}"><b>${esc(y.title)}${fini ? ' ✓' : ''}</b><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="s">${late ? `<em class="late">${late} en retard</em> · ` : ''}${fini ? 'Terminé' : nx ? esc(plain(nx.text)) : 'Aucune tâche'}</span></button>`).join('')}</div>`;
+}
+function sousProjetSheet(path) {
+  const x = info(path), pan = layer('Nouveau sous-projet', `<div class="fld"><label for="spN">Nom</label><input id="spN" placeholder="Ex. Site, Logo, Papeterie…" autocomplete="off"></div><button class="btn block" id="spOk">Créer dans « ${esc(x.title)} »</button>`);
+  $('#spOk', pan).onclick = () => {
+    const n = nettoyer($('#spN', pan).value); if (!n) return toast('Donne un nom au sous-projet');
+    const np = uniquePath(folderOf(path), n);
+    createNote(np, build({ type: 'projet', domaine: x.dom, statut: 'actif', echeance: x.fm.echeance, cree: today(), parent: `[[${x.title}]]` }, '## Tâches\n'));
+    vibrate(); toast('Sous-projet créé'); closeLayer(() => render()); render(); openNote(np);
+  };
+}
+// Une tâche qui grossit devient un sous-projet du projet où elle se trouve ; ses sous-tâches deviennent ses tâches.
+function tacheEnSousProjet(t, L, i) {
+  const subs = sousTaches(L, i), old = notes[t.path].text, x = t.note, np = uniquePath(folderOf(t.path), nettoyer(plain(t.text)) || 'Sous-projet');
+  L.splice(i, 1 + subs.length); saveNote(t.path, L.join('\n'));
+  createNote(np, build({ type: 'projet', domaine: x.dom, statut: 'actif', echeance: t.due || x.fm.echeance, cree: today(), parent: `[[${x.title}]]` }, '## Tâches\n' + (subs.length ? dedenter(subs).join('\n') + '\n' : '')));
+  closeLayer(() => render()); render(); openNote(np);
+  undoToast(`« ${titleOf(np)} » est un sous-projet`, () => { deleteNote(np); saveNote(t.path, old); render(); });
+}
 function docHTML(x) {
   let h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
   const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), i = S.findIndex(s => s.includes('<div class="task ')), avant = S.slice(0, i).join('');
@@ -2324,10 +2353,11 @@ function openNote(path) {
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
   let x = info(path);
   if (x.fm.type === 'liste' && /^\s*[-*+] (?!\[[ xX]\])\S/m.test(x.body)) { saveNote(path, notes[path].text.replace(/^(\s*)[-*+] (?!\[[ xX]\])(?=\S)/gm, '$1- [ ] ')); x = info(path); } // liste : les puces déjà là deviennent des cases
-  const ts = tasksOf(x), back = backlinks(x), isProj = x.kind === 'projet';
+  const ts = tasksOf(x), back = backlinks(x).filter(y => !(y.parent && norm(y.parent) === norm(x.title))), isProj = x.kind === 'projet'; // les sous-projets ont leurs tuiles, pas besoin de les redire ici
   const metaBits = [`<span>${esc(KIND(x.kind)?.label || 'Note')}${x.sub ? ' / ' + esc(x.sub) : ''}</span>`,
     x.dom ? `<span>${dot(x.dom)}${esc(x.dom)}</span>` : '',
     x.fm.type === 'projet' ? `<span>${esc(x.fm.statut || 'actif')}</span>` : '',
+    isProj && !x.parent ? (n => n ? `<span>${n} sous-projet${n > 1 ? 's' : ''}</span>` : '')(subsOf(x).length) : '',
     isISO(x.fm.echeance) ? `<span class="${x.fm.echeance < today() && x.fm.statut !== 'terminé' ? 'late' : ''}">échéance ${frDate(x.fm.echeance)}</span>` : '',
     ts.length ? `<span>${ts.filter(t => t.done).length}/${ts.length} faites</span>` : '',
     x.ask ? '<span class="askb">◆ Assistant · à traiter</span>' : x.asked ? `<span class="askb done">◆ Traité${isISO(x.fm.traite) ? ' le ' + frDate(x.fm.traite, { day: 'numeric', month: 'short' }) : ''}</span>` : '',
@@ -2336,11 +2366,13 @@ function openNote(path) {
     ${hudm(`Fichier ▸ ${esc(KIND(x.kind)?.short || 'Note')}`, `${z3(notes[path].text.split('\n').length)} lignes · ${(new Blob([notes[path].text]).size / 1024).toFixed(1).replace('.', ',')} Ko`)}
     <div class="ntitle">${esc(x.title)}</div>
     <div class="nmeta">${metaBits}</div>
+    ${subsHTML(x)}
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
     <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
+      ${isProj && !x.parent && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nSub">+ Sous-projet</button>' : ''}
       ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
@@ -2382,6 +2414,7 @@ function openNote(path) {
   on('#nAsk', () => askSheet(path));
   on('#nChat', () => chat('', path));
   on('#nGrill', () => chat(`Questionne-moi sur « ${x.title} » pour éprouver ce qu’il y a dedans : une seule question à la fois, avec ta réponse conseillée, et ne passe à la suivante qu’après ma réponse. Quand plus aucun point n’est flou, propose de ranger le résumé de mes réponses dans ma Boîte.`, path));
+  on('#nSub', () => sousProjetSheet(path));
   on('#nEnd', () => { setFm(path, { statut: 'terminé', fini: today() }); const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); vibrate(); toast('Bravo ! Projet rangé dans les archives'); render(); openNote(np); });
   on('#nTip', () => tipSheet(path));
   on('#nArc', () => { const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); toast('Archivé'); render(); openNote(np); });

@@ -45,3 +45,12 @@ test('bouger : la tuile prend la place visée, dans les deux sens', () => {
   assert.deepEqual(bouger(['a', 'b'], 'a', null), ['b', 'a']);
   assert.deepEqual(bouger([], 'x', 'zz'), ['x']);
 });
+
+import { parentDe, sousTaches, dedenter } from '../dossiers.js';
+test('sous-projets : parent, sous-tâches, indentation', () => {
+  assert.equal(parentDe('[[Lancement site et Instagram]]'), 'Lancement site et Instagram');
+  assert.equal(parentDe('Refonte'), 'Refonte'); assert.equal(parentDe(undefined), '');
+  const L = ['- [ ] Papeterie', '  - [ ] Choisir le papier', '  - [x] Devis', '    - [ ] Relancer', '- [ ] Autre'];
+  assert.deepEqual(sousTaches(L, 0), L.slice(1, 4)); assert.deepEqual(sousTaches(L, 4), []);
+  assert.deepEqual(dedenter(L.slice(1, 4)), ['- [ ] Choisir le papier', '- [x] Devis', '  - [ ] Relancer']);
+});

@@ -33,3 +33,16 @@ export const remap = (k, de, vers) => k === de ? vers : k.startsWith(de + SEP) ?
 export const remapObj = (o, de, vers) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [remap(k, de, vers), v]));
 export const couleurDe = k => COULEURS[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % COULEURS.length];
 export const nettoyer = s => String(s || '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/^[.\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+
+// Sous-projets : `parent: [[Titre]]` dans l'en-tête d'un projet. Deux niveaux seulement (un sous-projet n'a pas de sous-projet).
+export const parentDe = v => (/\[\[([^\]|#]+)/.exec(v || '') || [])[1]?.trim() || String(v || '').trim();
+// Lignes de tâches indentées sous la tâche `i` (ses sous-tâches).
+export function sousTaches(L, i) {
+  const ind = /^\s*/.exec(L[i])[0].length, out = [];
+  for (let j = i + 1; j < L.length; j++) { const m = /^(\s*)[-*+] \[[ xX]\]/.exec(L[j]); if (!m || m[1].length <= ind) break; out.push(L[j]); }
+  return out;
+}
+// Retire l'indentation commune.
+export function dedenter(lignes) {
+  const b = Math.min(...lignes.map(l => /^\s*/.exec(l)[0].length)); return lignes.map(l => l.slice(b));
+}
