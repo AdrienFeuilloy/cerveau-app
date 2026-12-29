@@ -649,7 +649,7 @@ function inline(s) {
     .replace(/\|\|([^|]+)\|\|/g, (m, c) => put(`<button type="button" class="spoil" data-s="${c}" aria-label="Masqué, toucher pour afficher">••••</button>`))
     .replace(/==([^=]+)==/g, '<mark class="mark">$1</mark>')
     .replace(/(^|\s)#([\p{L}\p{N}_/-]+)/gu, '$1<span class="tg">#$2</span>')
-    .replace(/📅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => /✅/u.test(s) ? '' : `<span class="due ${d < today() ? 'late' : ''}">→ ${dueLabel(d)}</span>`) // tâche faite : plus de « retard »
+    .replace(/📅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => /✅/u.test(s) ? '' : `<span class="due ${d < today() ? 'late' : /^(demain|aujourd)/.test(dueLabel(d)) ? 'soon' : ''}">→ ${dueLabel(d)}</span>`) // tâche faite : plus de « retard »
     .replace(/✅\s*(\d{4}-\d{2}-\d{2})/gu, (m, d) => `<span class="due">✓ ${frDate(d, { day: 'numeric', month: 'short' })}</span>`);
   const back = x => x.replace(/\u0000(\d+)\u0000/g, (m, i) => back(keep[i]));
   return back(t);
@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.73.2</p>
+      <p class="foot">Cerveau · v2.73.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2401,7 +2401,7 @@ function openNote(path) {
     <div class="nmeta">${metaBits}</div>
     ${subsHTML(x)}
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
-    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
+    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}${isProj ? ' pdoc' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${isProj ? `<div class="bl">${back.length ? `<details><summary>${back.length} note${back.length > 1 ? 's la citent' : ' la cite'}</summary><div class="list">${back.map(y => noteRow(y)).join('')}</div></details>` : '<span class="hint">Aucune note ne la cite</span>'}<button class="btn line sm" data-neuron>◎ Voir le neurone</button></div>` : back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
     ${isProj ? `<div class="btns pact"><button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>${x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}<button class="btn line" id="nMore" aria-label="Plus d’actions" aria-expanded="false">⋯</button></div><div class="pmenu" id="nMenu" hidden><button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${cfg.aiKey ? `<button class="btn line" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn bad" id="nDel">Supprimer…</button></div><p class="path">${esc(path)}</p>` : `<div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
