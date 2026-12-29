@@ -783,7 +783,7 @@ const VIEWS = { today: "Aujourd'hui", agenda: 'Agenda', afaire: 'À faire', boit
 const ALIAS = { taches: ['afaire', 'date'], projets: ['afaire', 'projet'] };
 let view = VIEWS[UI.view] ? UI.view : 'today', todoMode = UI.todoMode || 'date';
 let sphere = UI.sphere || '', projFilter = 'actif', showDone = false, nq = '';
-const saveUI = () => { UI.view = view; UI.sphere = sphere; UI.todoMode = todoMode; write('ui', UI); };
+const saveUI = () => { UI.view = view; UI.sphere = sphere; UI.todoMode = todoMode; write('ui', UI); rafraichirCouche?.(); };
 const inS = x => !sphere || x.dom === sphere;
 const inS2 = t => inS(t.note) || (!t.note.dom && t.note.kind === 'boite'); // une tâche tout juste ajoutée (Boîte, sans domaine) ne disparaît pas quand une sphère est choisie
 const inF = t => inS2(t) || !t.note.dom; // victoires : une tâche cochée dans la Boîte (note sans domaine) compte dans toutes les sphères
@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.73.4</p>
+      <p class="foot">Cerveau · v2.74.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1512,7 +1512,7 @@ function vAFaire(I) {
       return `<div class="pblock${UI.fold?.[x.path] ? ' fold' : ''}" style="--c:${sc(x.dom)}"><div class="pb-r"><button class="pb-f" data-fold="${esc(x.path)}" aria-label="Replier ou déplier" aria-expanded="${UI.fold?.[x.path] ? 'false' : 'true'}">▾</button><button class="pb-h" data-open="${esc(x.path)}"><span class="pb-t">${kind === 'projet' ? ico('proj', 16) : dot(x.dom)}<b>${esc(x.title)}</b></span><span class="pb-m">${isISO(x.fm.echeance) ? `<span class="${late ? 'late' : ''}">${frDate(x.fm.echeance, { day: 'numeric', month: 'short' })}</span> · ` : ''}${ts.length ? `${d}/${ts.length}` : 'aucune tâche'}</span></button></div>${kind === 'projet' ? `<span class="bar"><i style="width:${pc}%"></i></span>` : ''}
         <div class="list">${o.length ? o.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(t => taskRow(t, false)).join('') : `<p class="empty sm">${kind === 'projet' ? 'Plus rien à faire : projet terminé ?' : 'Rien en cours.'}</p>`}</div></div>`;
     };
-    h += act.length ? `<div class="ptiles">${tuilesProj(act, I).join('')}</div>` : `<p class="empty">Aucun projet en cours.</p>`;
+    h += act.length ? pjGrid('@pj', projetsRacine(act, I), p => pjTile(p, I, { col: sc(p.dom) })) : `<p class="empty">Aucun projet en cours.</p>`;
     h += `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button><button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>`;
     const D = I.doms.filter(x => inS(x) && tasksOf(x).some(t => !t.done)).sort(byTitle);
     if (D.length) h += lbl('Domaines · ce qui revient') + D.map(x => block(x, 'domaine')).join('');
@@ -1528,15 +1528,25 @@ function vAFaire(I) {
   return h + (body || `<p class="empty">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
 }
 // Projets en pause ou terminés (rarement utiles : rangés dans un panneau à part)
-// Vue « Par projet » en tuiles : un projet avec échéance proche ou en retard prend toute la largeur et montre 3 tâches ; ses sous-projets sont comptés dedans
-function tuilesProj(act, I) {
-  const noms = new Set(act.map(p => norm(p.title))), td = today();
-  return act.filter(p => !p.parent || !noms.has(norm(p.parent))).map(p => {
-    const subs = subsOf(p, I), ts = [p, ...subs].flatMap(tasksOf), o = ts.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), d = ts.length - o.length, e = p.fm.echeance;
-    const retard = o.filter(t => t.due && t.due < td).length, proche = isISO(e) && daysTo(e) <= 14, big = retard > 0 || proche, ln = o.slice(0, big ? 3 : 1);
-    return `<button class="ptile${big ? ' big' : ''}" data-open="${esc(p.path)}" style="--c:${sc(p.dom)}"><b class="pt-t">${esc(p.title)}</b><span class="pt-n">${d} / ${ts.length} faites${subs.length ? ` · ${subs.length} sous-projet${subs.length > 1 ? 's' : ''}` : ''}</span><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="pt-l">${ln.length ? ln.map(t => `<span class="ln">${t.due ? `<em class="${t.due < td ? 'late' : daysTo(t.due) <= 1 ? 'soon' : ''}">${esc(dueLabel(t.due))}</em> ` : ''}${esc(sansEtiq(t.text))}</span>`).join('') : `<span class="ln">${ts.length ? 'Tout est fait' : 'Aucune tâche'}</span>`}</span><span class="pt-e${isISO(e) && e < td ? ' late' : ''}">${isISO(e) ? 'fin ' + esc(frDate(e, { day: 'numeric', month: 'short' })) + (retard ? ` · ${retard} en retard` : '') : 'sans échéance'}</span></button>`;
-  });
+// Tuiles de projets modulables (v2.74.0) : mêmes réglages que les dossiers de Notes (glisser, taille, couleur, masquer). Clés : UI.ord[clé], UI.bento['j:chemin'], UI.cache.
+let pedit = false, rafraichirCouche = null;
+function pjTile(p, I, { own, col, big }) {
+  const id = 'j:' + p.path, subs = own ? [] : subsOf(p, I), ts = [p, ...subs].flatMap(tasksOf), td = today(), e = p.fm.echeance;
+  const o = ts.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), d = ts.length - o.length, retard = o.filter(t => t.due && t.due < td).length;
+  const size = lay(id).s || (big || retard || (isISO(e) && daysTo(e) <= 14) ? 'w' : 's'), ln = o.slice(0, size === 'l' || size === 's' ? 1 : size === 'w' ? 2 : size === 't' ? 4 : 6);
+  const lines = ln.map(t => `${t.due ? `<em class="${t.due < td ? 'late' : daysTo(t.due) <= 1 ? 'soon' : ''}">${esc(dueLabel(t.due))}</em> ` : ''}${esc(sansEtiq(t.text))}`).join('<br>') || (ts.length ? 'Tout est fait' : 'Aucune tâche');
+  const fin = (isISO(e) ? 'fin ' + frDate(e, { day: 'numeric', month: 'short' }) + (retard ? ` · ${retard} en retard` : '') : 'sans échéance') + (subs.length ? ` · ${subs.length} sous-projet${subs.length > 1 ? 's' : ''}` : '');
+  return `<div class="tile pj z${size}${UI.cache?.[id] ? ' cache' : ''}" style="--c:${COULEURS[lay(id).c] ? `var(${COULEURS[lay(id).c]})` : col}" data-id="${esc(id)}"><span class="tv">${d} / ${ts.length} faites</span><button class="tl" data-open="${esc(p.path)}"><b>${esc(p.title)}</b><span class="tn">${ts.length ? Math.round(d * 100 / ts.length) + ' %' : ''}</span><span class="tp">${lines}</span><span class="tf">${esc(fin)}</span></button>${pedit ? `<button class="tx" data-fmenu="${esc(id)}" aria-label="Réglages de ${esc(p.title)}">⋯</button>` : ''}</div>`;
 }
+// Barre « Organiser » + grille de tuiles ; l'ordre est gardé sous UI.ord[clé]
+function pjGrid(cle, X, build) {
+  const m = new Map(X.map(p => ['j:' + p.path, p])), ids = ranger([...m.keys()], UI.ord?.[cle]), nc = ids.filter(i => UI.cache?.[i]).length, L = pedit ? ids : ids.filter(i => !UI.cache?.[i]);
+  return `<div class="ntools"><button class="chip ${pedit ? 'on' : ''}" data-pedit>${pedit ? '✓ Terminé' : '✎ Organiser'}</button>${pedit ? `<button class="chip" data-praz="${esc(cle)}">↺ D’origine</button>` : nc ? `<button class="chip" data-pedit>${nc} masquée${nc > 1 ? 's' : ''}</button>` : ''}</div>`
+    + (pedit ? '<p class="hint notes-hint">Maintiens une tuile et glisse-la pour la placer. ⋯ : taille, couleur, masquer.</p>' : '')
+    + `<div class="bento${pedit ? ' org' : ''}" data-ord="${esc(cle)}">${L.map(i => build(m.get(i))).join('')}</div>`;
+}
+function pjReset(cle, X) { const ids = X.map(p => 'j:' + p.path); delete UI.ord?.[cle]; ids.forEach(i => { delete UI.bento?.[i]; delete UI.cache?.[i]; }); saveUI(); }
+const projetsRacine = (act, I) => { const noms = new Set(act.map(p => norm(p.title))); return act.filter(p => !p.parent || !noms.has(norm(p.parent))); };
 function oldProjects() {
   const I = buildIndex(), L = I.idx.filter(x => (x.kind === 'projet' || (x.kind === 'archive' && x.fm.type === 'projet')) && (x.fm.statut === 'en pause' || x.fm.statut === 'terminé'));
   const g = st => L.filter(x => x.fm.statut === st);
@@ -1638,7 +1648,7 @@ function bindBento() {
   on('[data-nnew]', () => newDirSheet(ndir));
   on('[data-npin]', () => pinSheet());
   on('[data-nraz]', () => { const av = JSON.stringify(GARDE.map(k => UI[k])); GARDE.forEach(k => delete UI[k]); saveUI(); render(); undoToast('Disposition d’origine', () => { JSON.parse(av).forEach((v, i) => { if (v) UI[GARDE[i]] = v; }); saveUI(); render(); }); });
-  on('[data-fmenu]', b => /^(@|[np]:)/.test(b.dataset.fmenu) ? tileSheet(b.dataset.fmenu) : folderSheet(b.dataset.fmenu));
+  on('[data-fmenu]', b => /^(@|[npj]:)/.test(b.dataset.fmenu) ? tileSheet(b.dataset.fmenu) : folderSheet(b.dataset.fmenu));
 }
 function taille(id, s) { if (id.startsWith('n:')) (UI.fmt ||= {})[id.slice(2)] = s; else (UI.bento ||= {})[id] = { ...lay(id), s }; saveUI(); }
 function masquer(id) {
@@ -1647,7 +1657,7 @@ function masquer(id) {
 }
 const btnMasquer = id => `<button class="btn line" id="tH">${UI.cache?.[id] ? 'Réafficher' : 'Masquer'}</button>`;
 function tileSheet(id) {
-  const p = id.slice(2), sp = id[0] === '@', n = sp ? blocs(buildIndex())[id]?.n : titleOf(p), T0 = id[0] === 'n' ? UI.fmt?.[p] || fmtDir(ndir, hereOf(ndir)) : lay(id).s || 'l', epingle = id[0] === 'p' && (UI.pins || []).includes(p);
+  const p = id.slice(2), sp = id[0] === '@', n = sp ? blocs(buildIndex())[id]?.n : titleOf(p), T0 = id[0] === 'n' ? UI.fmt?.[p] || fmtDir(ndir, hereOf(ndir)) : lay(id).s || (id[0] === 'j' ? 's' : 'l'), epingle = id[0] === 'p' && (UI.pins || []).includes(p);
   const pan = layer(n, `<span class="sub">Taille de la tuile</span>${tailles('tS', T0)}<span class="sub" style="margin-top:10px">Couleur</span>${swatches('tC', lay(id).c ?? -1)}
     <div class="btns">${btnMasquer(id)}${id[0] === 'n' ? '<button class="btn line" id="tMv">Déplacer vers…</button>' : ''}${epingle ? '<button class="btn line" id="tP">Retirer le raccourci</button>' : ''}</div>`);
   chipGroup(pan, 'tS', v => { taille(id, v); render(); }); chipGroup(pan, 'tC', v => { (UI.bento ||= {})[id] = { ...lay(id), c: +v }; saveUI(); render(); });
@@ -1747,7 +1757,7 @@ let dragEnd = 0;
     st.src.classList.add('lift'); put();
     st.sc = setInterval(() => { if (st.y < 90) scrollBy(0, -12); else if (st.y > innerHeight - 90) scrollBy(0, 12); }, 16);
   };
-  const placeA = (src, t) => { const k = src.dataset.id; if (k == null || (t && t.dataset.id == null)) return; if (view === 'today') tod_().ord = bouger(ordre(tod_()), k, t?.dataset.id ?? null); else (UI.ord ||= {})[ndir || '/'] = bouger(idsIn(ndir), k, t?.dataset.id ?? null); saveUI(); render(); };
+  const placeA = (src, t) => { const k = src.dataset.id; if (k == null || (t && t.dataset.id == null)) return; const box = src.closest('.bento[data-ord]'); if (box) { (UI.ord ||= {})[box.dataset.ord] = bouger([...box.querySelectorAll(':scope > .tile')].map(z => z.dataset.id), k, t?.dataset.id ?? null); saveUI(); render(); return; } if (view === 'today') tod_().ord = bouger(ordre(tod_()), k, t?.dataset.id ?? null); else (UI.ord ||= {})[ndir || '/'] = bouger(idsIn(ndir), k, t?.dataset.id ?? null); saveUI(); render(); };
   const drop = (src, t, x, y) => {
     if (!dedans(src, t, x, y)) return placeA(src, t);
     const to = t.dataset.tdir; if (src.dataset.dn) { moveNoteToDir(src.dataset.dn, to); return; }
@@ -1755,8 +1765,8 @@ let dragEnd = 0;
     render(); undoToast(`« ${nom(k)} » rangé dans ${to ? nom(to) : VIEWS.notes}`, () => { moveDir(kk, de, nom(k)); render(); });
   };
   document.addEventListener('pointerdown', e => {
-    if (!(view === 'notes' ? !nq.trim() : view === 'today' && tedit) || e.button > 0) return;
-    const src = e.target.closest('#view .tile, #view [data-dn], #view .wg'); if (!src || e.target.closest('[data-fmenu],[data-wmenu]')) return;
+    if (!(view === 'notes' ? !nq.trim() : view === 'today' || (view === 'afaire' && todoMode === 'projet' && pedit)) || e.button > 0) return;
+    const src = e.target.closest('#view .tile, #view [data-dn], #view .wg, .ov .tile.pj'); if (src?.matches('.ov .tile.pj') && !pedit) return; if (!src || e.target.closest('[data-fmenu],[data-wmenu]')) return;
     stop(); st = { src, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, on: false, mouse: e.pointerType === 'mouse' };
     if (!st.mouse) st.t = setTimeout(go, nedit ? 220 : 380);
   });
@@ -1814,6 +1824,9 @@ function plier() {
 }
 function bindView() {
   bindBento(); bindTuiles(); plier();
+  $$('[data-pedit]').forEach(b => b.onclick = () => { pedit = !pedit; render(); });
+  $$('[data-fmenu]').forEach(b => b.onclick = () => tileSheet(b.dataset.fmenu));
+  $$('[data-praz]').forEach(b => b.onclick = () => { const I = buildIndex(); pjReset(b.dataset.praz, projetsRacine(I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)), I)); render(); });
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
   $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); plier(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); plier(); });
@@ -2331,11 +2344,6 @@ function subsHTML(x) {
 const SPC = ['#2f7fa3', '#c4552d', '#7a5bb5', '#a88a1f', '#1f6b4f', '#b0407e'];
 const sansEtiq = t => plain(t).replace(/[🔺⏫🔼🔽⏬]/gu, '').replace(/(\s·\s[\wÀ-ÿ-]+( [\wÀ-ÿ-]+)?){1,3}\s*$/u, '').trim(); // retire la priorité et les étiquettes « · Site · dépôt » en fin de tâche
 const lundiProchain = () => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() + ((1 - d.getDay() + 7) % 7 || 7)); return todayISO(d); };
-function tilesHTML(x, S, col) {
-  const R = S.map(y => { const ts = tasksOf(y), o = ts.filter(t => !t.done), nx = o.find(t => t.due) || o[0], late = o.filter(t => t.due && t.due < today()).length; return { y, ts, d: ts.length - o.length, nx, late, fini: ts.length > 0 && !o.length || y.fm.statut === 'terminé' }; })
-    .sort((a, b) => a.fini - b.fini || b.late - a.late || (a.y.fm.echeance || '9').localeCompare(b.y.fm.echeance || '9') || byTitle(a.y, b.y));
-  return R.length ? `<div class="stiles">${R.map(({ y, ts, d, nx, late, fini }) => `<button class="stile${fini ? ' fini' : ''}" data-open="${esc(y.path)}" style="--c:${col(y)}"><b>${esc(y.title)}${fini ? ' ✓' : ''}</b><span class="n">${d} / ${ts.length} faites</span><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="s">${late ? `<em class="late">${late} en retard</em> · ` : ''}${fini ? 'Terminé' : nx ? esc(sansEtiq(nx.text)) : 'Aucune tâche'}</span><span class="e">${!fini && nx?.due ? 'prochaine : ' + esc(dueLabel(nx.due)) + ' · ' : ''}${isISO(y.fm.echeance) ? 'fin ' + esc(frDate(y.fm.echeance, { day: 'numeric', month: 'short' })) : 'sans échéance'}</span></button>`).join('')}</div>` : '';
-}
 const semaineCle = t => t.path + '|' + t.text;
 function semaineTasks(x, subs) { // tâches ouvertes du projet et de ses sous-projets jusqu'à lundi, dans l'ordre rangé à la main
   const lim = lundiProchain(), ord = (read('ordp', {}) || {})[x.path] || [], rg = t => { const i = ord.indexOf(semaineCle(t)); return i < 0 ? 1e4 : i; };
@@ -2353,7 +2361,7 @@ function projetTop(x) {
   const cle = t => t.path + '|' + t.text, T = semaineTasks(x, subs);
   const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<a href="#" class="spc" data-open="${esc(t.sp.path)}" style="background:${col(t.sp)}">${esc(t.sp.title)}</a>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : daysTo(t.due) <= 1 ? ' soon' : ''}"><b>${esc(dueLabel(t.due))}</b> · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
   const sub = !x.parent && x.fm.statut !== 'terminé' ? '<button class="spadd" id="nSub">+ Sous-projet</button>' : '';
-  return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + tilesHTML(x, subs, col) : '') + sub;
+  return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + pjGrid('@sp:' + x.path, subs, p => pjTile(p, buildIndex(), { own: true, col: col(p) })) : '') + sub;
 }
 function sousProjetSheet(path) {
   const x = info(path), pan = layer('Nouveau sous-projet', `<div class="fld"><label for="spN">Nom</label><input id="spN" placeholder="Ex. Site, Logo, Papeterie…" autocomplete="off"></div><button class="btn block" id="spOk">Créer dans « ${esc(x.title)} »</button>`);
@@ -2389,6 +2397,7 @@ function qaHTML(x) {
 }
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
+  pedit = false;
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
   let x = info(path);
   if (x.fm.type === 'liste' && /^\s*[-*+] (?!\[[ xX]\])\S/m.test(x.body)) { saveNote(path, notes[path].text.replace(/^(\s*)[-*+] (?!\[[ xX]\])(?=\S)/gm, '$1- [ ] ')); x = info(path); } // liste : les puces déjà là deviennent des cases
@@ -2431,6 +2440,12 @@ function openNote(path) {
     const v = f.firstElementChild.value.trim(), r = f.dataset.ray; if (!v) return;
     quickAdd(path, r, v, 'case'); vibrate(); redraw();
     [...pan.querySelectorAll('.rayf')].find(g => g.dataset.ray === r)?.firstElementChild.focus();
+  });
+  rafraichirCouche = () => { if (pan.isConnected) redraw(); else rafraichirCouche = null; };
+  $('#nMd', pan).addEventListener('click', e => { // tuiles de sous-projets : organiser, réglages, retour à l'ordre d'origine
+    const o = e.target.closest('[data-pedit]'), f = e.target.closest('[data-fmenu]'), r = e.target.closest('[data-praz]');
+    if (o) { pedit = !pedit; return redraw(); } if (f) return tileSheet(f.dataset.fmenu);
+    if (r) { pjReset(r.dataset.praz, subsOf(info(path))); redraw(); }
   });
   $('#nMd', pan).addEventListener('click', e => { // case d'une tâche de « À faire d'ici lundi » : elle peut venir d'un sous-projet
     const b = e.target.closest('[data-wk]'); if (!b) return; const p = b.dataset.p, raw = notes[p]?.text.split('\n')[+b.dataset.l]; if (raw == null) return;

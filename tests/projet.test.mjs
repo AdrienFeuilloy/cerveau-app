@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-const code = src.slice(src.indexOf('const lundiProchain ='), src.indexOf('function tilesHTML'));
+const code = src.slice(src.indexOf('const lundiProchain ='), src.indexOf('const semaineCle'));
 const lundi = jour => new Function('today', 'todayISO', `${code}; return lundiProchain;`)(() => jour, d => d.toISOString().slice(0, 10))();
 
 test('lundi à venir : toujours strictement après aujourd’hui', () => {

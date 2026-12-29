@@ -941,3 +941,9 @@ details.pfold>summary{font-size:17px}details.pfold[open]>summary{margin-bottom:6
 .pdoc .task .due{display:inline-block;margin:3px 8px 0 0;color:var(--ink2)}
 .pdoc .task .due.soon{color:#c4552d;font-weight:700}.pdoc .task .due.late{font-weight:700}
 .pdoc .task.done .due,.pdoc .task.done .tx{color:var(--mut)}
+/* Tuiles de projets modulables (v2.74.0) : réutilisent .bento et .tile des Notes */
+.tile.pj .tv{display:flex;align-items:center;font:600 11px var(--mono);color:var(--ink2)}
+.pj .tp em{font:600 10.5px var(--mono);font-style:normal}.pj .tp em.soon,.pj .tf .late{color:#c4552d}.pj .tp em.late{color:var(--bad)}
+.pj.zl{border-left:4px solid var(--c)}.pj.zl .tv{display:none}.pj.zl .tl{inset:0;padding:4px 12px}
+.pj .tp{color:var(--ink)}
+.pj.zs,.pj.zw{grid-row:span 3}.pj.zt,.pj.zb{grid-row:span 5}
