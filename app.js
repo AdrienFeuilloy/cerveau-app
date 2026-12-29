@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.73.0</p>
+      <p class="foot">Cerveau · v2.73.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2372,7 +2372,7 @@ function docHTML(x) {
   let h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
   // Projet : seuls l'objectif et les tâches restent ouverts, le reste (décisions, notes…) est replié ; une section qui contient des tâches reste ouverte
   const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), H = /^<h[34] [^>]*>(.*?)<\/h[34]>/;
-  const out = S.map(p => { const m = H.exec(p); if (!m || p.includes('<div class="task ') || /^(objectif|tâches?)$/i.test(m[1].replace(/<[^>]+>/g, '').trim())) return p; return `<details class="fold"><summary>${m[1]}</summary>${p.slice(m[0].length)}</details>`; });
+  const out = S.map(p => { const m = H.exec(p); if (!m || p.includes('<div class="task ') || /^(objectif|tâches?)$/i.test(m[1].replace(/<[^>]+>/g, '').trim())) return p; return `<details class="pfold"><summary>${m[1]}</summary>${p.slice(m[0].length)}</details>`; });
   const k = S.findIndex(p => /^<h[34] [^>]*>(?:<[^>]+>)*objectif/i.test(p));
   out.splice(k >= 0 ? k + 1 : 0, 0, projetTop(x)); return out.join('');
 }
