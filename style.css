@@ -934,3 +934,4 @@ details.pfold>summary{font:600 16px var(--serif,Georgia,serif);text-transform:no
 .stile .n,.stile .e{color:var(--ink2)}
 .ptile .ln{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 details.pfold>summary{font-size:17px}details.pfold[open]>summary{margin-bottom:6px}details.pfold ul{padding-left:20px}
+.wk a.spc{color:#fff;text-decoration:none}

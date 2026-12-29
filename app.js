@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.73.1</p>
+      <p class="foot">Cerveau · v2.73.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2347,7 +2347,7 @@ function projetTop(x) {
   const lim = lundiProchain(), cle = t => t.path + '|' + t.text, ord = (read('ordp', {}) || {})[x.path] || [], rg = t => { const i = ord.indexOf(cle(t)); return i < 0 ? 1e4 : i; };
   const T = [x, ...subs].flatMap(y => tasksOf(y).map(t => ({ ...t, sp: y === x ? null : y }))).filter(t => !t.done && t.due && t.due <= lim && !(t.start > today()))
     .sort((a, b) => rg(a) - rg(b) || a.due.localeCompare(b.due) || a.line - b.line);
-  const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<span class="spc" style="background:${col(t.sp)}">${esc(t.sp.title)}</span>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : daysTo(t.due) <= 1 ? ' soon' : ''}"><b>${esc(dueLabel(t.due))}</b> · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
+  const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<a href="#" class="spc" data-open="${esc(t.sp.path)}" style="background:${col(t.sp)}">${esc(t.sp.title)}</a>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : daysTo(t.due) <= 1 ? ' soon' : ''}"><b>${esc(dueLabel(t.due))}</b> · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
   const sub = !x.parent && x.fm.statut !== 'terminé' ? '<button class="spadd" id="nSub">+ Sous-projet</button>' : '';
   return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + tilesHTML(x, subs, col) : '') + sub;
 }
