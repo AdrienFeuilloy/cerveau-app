@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.72.0</p>
+      <p class="foot">Cerveau · v2.73.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1512,7 +1512,7 @@ function vAFaire(I) {
       return `<div class="pblock${UI.fold?.[x.path] ? ' fold' : ''}" style="--c:${sc(x.dom)}"><div class="pb-r"><button class="pb-f" data-fold="${esc(x.path)}" aria-label="Replier ou déplier" aria-expanded="${UI.fold?.[x.path] ? 'false' : 'true'}">▾</button><button class="pb-h" data-open="${esc(x.path)}"><span class="pb-t">${kind === 'projet' ? ico('proj', 16) : dot(x.dom)}<b>${esc(x.title)}</b></span><span class="pb-m">${isISO(x.fm.echeance) ? `<span class="${late ? 'late' : ''}">${frDate(x.fm.echeance, { day: 'numeric', month: 'short' })}</span> · ` : ''}${ts.length ? `${d}/${ts.length}` : 'aucune tâche'}</span></button></div>${kind === 'projet' ? `<span class="bar"><i style="width:${pc}%"></i></span>` : ''}
         <div class="list">${o.length ? o.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(t => taskRow(t, false)).join('') : `<p class="empty sm">${kind === 'projet' ? 'Plus rien à faire : projet terminé ?' : 'Rien en cours.'}</p>`}</div></div>`;
     };
-    h += act.length ? act.map(p => block(p, 'projet')).join('') : `<p class="empty">Aucun projet en cours.</p>`;
+    h += act.length ? `<div class="ptiles">${tuilesProj(act, I).join('')}</div>` : `<p class="empty">Aucun projet en cours.</p>`;
     h += `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button><button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>`;
     const D = I.doms.filter(x => inS(x) && tasksOf(x).some(t => !t.done)).sort(byTitle);
     if (D.length) h += lbl('Domaines · ce qui revient') + D.map(x => block(x, 'domaine')).join('');
@@ -1528,6 +1528,15 @@ function vAFaire(I) {
   return h + (body || `<p class="empty">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
 }
 // Projets en pause ou terminés (rarement utiles : rangés dans un panneau à part)
+// Vue « Par projet » en tuiles : un projet avec échéance proche ou en retard prend toute la largeur et montre 3 tâches ; ses sous-projets sont comptés dedans
+function tuilesProj(act, I) {
+  const noms = new Set(act.map(p => norm(p.title))), td = today();
+  return act.filter(p => !p.parent || !noms.has(norm(p.parent))).map(p => {
+    const subs = subsOf(p, I), ts = [p, ...subs].flatMap(tasksOf), o = ts.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), d = ts.length - o.length, e = p.fm.echeance;
+    const retard = o.filter(t => t.due && t.due < td).length, proche = isISO(e) && daysTo(e) <= 14, big = retard > 0 || proche, ln = o.slice(0, big ? 3 : 1);
+    return `<button class="ptile${big ? ' big' : ''}" data-open="${esc(p.path)}" style="--c:${sc(p.dom)}"><b class="pt-t">${esc(p.title)}</b><span class="pt-n">${d} / ${ts.length} faites${subs.length ? ` · ${subs.length} sous-projet${subs.length > 1 ? 's' : ''}` : ''}</span><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="pt-l">${ln.length ? ln.map(t => `<span class="ln">${t.due ? `<em class="${t.due < td ? 'late' : daysTo(t.due) <= 1 ? 'soon' : ''}">${esc(dueLabel(t.due))}</em> ` : ''}${esc(sansEtiq(t.text))}</span>`).join('') : `<span class="ln">${ts.length ? 'Tout est fait' : 'Aucune tâche'}</span>`}</span><span class="pt-e${isISO(e) && e < td ? ' late' : ''}">${isISO(e) ? 'fin ' + esc(frDate(e, { day: 'numeric', month: 'short' })) + (retard ? ` · ${retard} en retard` : '') : 'sans échéance'}</span></button>`;
+  });
+}
 function oldProjects() {
   const I = buildIndex(), L = I.idx.filter(x => (x.kind === 'projet' || (x.kind === 'archive' && x.fm.type === 'projet')) && (x.fm.statut === 'en pause' || x.fm.statut === 'terminé'));
   const g = st => L.filter(x => x.fm.statut === st);
@@ -2338,7 +2347,7 @@ function projetTop(x) {
   const lim = lundiProchain(), cle = t => t.path + '|' + t.text, ord = (read('ordp', {}) || {})[x.path] || [], rg = t => { const i = ord.indexOf(cle(t)); return i < 0 ? 1e4 : i; };
   const T = [x, ...subs].flatMap(y => tasksOf(y).map(t => ({ ...t, sp: y === x ? null : y }))).filter(t => !t.done && t.due && t.due <= lim && !(t.start > today()))
     .sort((a, b) => rg(a) - rg(b) || a.due.localeCompare(b.due) || a.line - b.line);
-  const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<span class="spc" style="background:${col(t.sp)}">${esc(t.sp.title)}</span>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : ''}">${esc(dueLabel(t.due))} · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
+  const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<span class="spc" style="background:${col(t.sp)}">${esc(t.sp.title)}</span>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : daysTo(t.due) <= 1 ? ' soon' : ''}"><b>${esc(dueLabel(t.due))}</b> · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
   const sub = !x.parent && x.fm.statut !== 'terminé' ? '<button class="spadd" id="nSub">+ Sous-projet</button>' : '';
   return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + tilesHTML(x, subs, col) : '') + sub;
 }

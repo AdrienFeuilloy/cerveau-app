@@ -919,3 +919,17 @@ details.fold>summary::-webkit-details-marker{display:none}
 .bl{margin:18px 0 6px}.bl details{margin-bottom:8px}.bl summary{cursor:pointer;color:var(--mut);font-size:13px}.bl .btn{margin-top:4px}
 .pact{margin-top:16px}.pact #nAsk{background:var(--acc);color:#fff!important;border-color:var(--acc)!important}
 .pmenu{margin:8px 0 0 auto;width:min(230px,100%);background:var(--sheet,var(--bg2));border:1px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px}.pmenu[hidden]{display:none}
+/* Vue Par projet en tuiles + lisibilité de la page projet (v2.73.0) */
+.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+.ptile{text-align:left;display:flex;flex-direction:column;gap:4px;background:var(--sheet,var(--bg2));border:1px solid var(--line);border-top:5px solid var(--c);border-radius:18px;padding:12px 13px;color:var(--ink);cursor:pointer;min-height:132px}
+.ptile.big{grid-column:span 2}
+.ptile .pt-t{font:700 17px/1.15 var(--serif,Georgia,serif);overflow-wrap:anywhere}
+.ptile .pt-n,.ptile .pt-e{font:11px var(--mono);color:var(--ink2)}.ptile .pt-e{margin-top:auto}
+.ptile .bar i{background:var(--c)}.ptile .bar{margin:3px 0}
+.ptile .pt-l{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink);line-height:1.3}
+.ptile .ln em,.wk .d.soon b,.wk .d.late b{font-style:normal;font-weight:700}.ptile .ln em.soon,.wk .d.soon b,.ptile .pt-e.late{color:#c4552d}.ptile .ln em.late,.wk .d.late b{color:var(--bad)}
+.ptile .ln em{font-size:11px;font-family:var(--mono)}
+.wk .d{color:var(--ink2)}.wk p{color:var(--ink);font-size:14.5px}
+details.fold>summary{font:600 16px var(--serif,Georgia,serif);text-transform:none;letter-spacing:0;color:var(--ink)}
+.stile .n,.stile .e{color:var(--ink2)}
+.ptile .ln{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
