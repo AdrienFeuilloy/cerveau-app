@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { majClient, creerProjet, majProjet, prix, duree, nomClient, societe, corpsProjet } from '../phant.js';
-const D = () => ({ clients: [{ id: 'c1', firstname: 'Marie', lastname: 'B', company: '/', fictif: false }], projects: [], sessions: [] });
+const D = () => ({ clients: [{ id: 'c1', firstname: 'Léa', lastname: 'T', company: '/', fictif: false }], projects: [], sessions: [] });
 test('client : création, modification sans toucher au reste, nom obligatoire', () => {
   const d = D(); assert.equal(majClient(d, { phone: '06' }), null); assert.equal(d.clients.length, 1);
   const c = majClient(d, { company: 'Food truck' }); assert.equal(nomClient(c), 'Food truck'); assert.equal(c.company, '');
-  majClient(d, { email: 'a@b.c' }, 'c1'); assert.deepEqual(d.clients[0], { id: 'c1', firstname: 'Marie', lastname: 'B', company: '/', fictif: false, email: 'a@b.c' });
+  majClient(d, { email: 'a@b.c' }, 'c1'); assert.deepEqual(d.clients[0], { id: 'c1', firstname: 'Léa', lastname: 'T', company: '/', fictif: false, email: 'a@b.c' });
   majClient(d, { memo: 'x' }, 'c1'); majClient(d, { memo: '' }, 'c1'); assert.ok(!('memo' in d.clients[0]));
   assert.equal(majClient(d, { firstname: 'Z' }, 'inconnu'), null); assert.equal(societe(d.clients[0]), '');
 });
