@@ -5,6 +5,7 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 ## Fichiers
 - `runa.js` : la voix et les calculs de Runa (phrases, « Et maintenant ? », presque finis, messages délicats), sans réseau ni dépendance, testés dans `tests/runa.test.mjs`.
 - `dossiers.js` : calculs purs des dossiers de l'écran Notes (clés « Parent / Enfant », ordre, renommage), testés dans `tests/dossiers.test.mjs`.
+- `cartes.js` : calculs purs des cartes thématiques (double-clic sur un mot dans `editNote` → lien `[[ ]]` vers une carte de `3-Ressources/Cartes`, mention datée ajoutée à l'enregistrement par `majCartes`), testés dans `tests/cartes.test.mjs`.
 - `index.html` : coquille minimale. `style.css` : styles. `sw.js` : cache hors ligne. `manifest.webmanifest` : installation.
 - Les notes ne sont pas ici : ce sont des fichiers Markdown d'un dépôt privé (voir `README.md`).
 

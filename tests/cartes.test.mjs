@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from '../cartes.js';
+
+test('mot choisi : trimé, refusé si court ou déjà lié', () => {
+  const t = 'Parler de Gemini ce soir et [[Déjà lié]] ok';
+  assert.equal(motChoisi(t, 10, 16), 'Gemini');
+  assert.equal(motChoisi(t, 9, 17), 'Gemini');
+  assert.equal(motChoisi(t, 0, 2), null);
+  assert.equal(motChoisi(t, t.indexOf('Déjà'), t.indexOf('Déjà') + 4), null);
+  assert.equal(motChoisi(t, t.indexOf('ok'), t.indexOf('ok') + 2), null);
+});
+test('lier : [[Carte]] si même mot, sinon [[Carte|mot]], ponctuation gardée', () => {
+  assert.deepEqual(lierMot('vu Gemini, ok', 3, 10, 'Gemini', 'gemini'), { texte: 'vu [[gemini]], ok', curseur: 14 });
+  assert.equal(lierMot('la carte graphique', 3, 18, 'carte graphique', 'IA locale').texte, 'la [[IA locale|carte graphique]]');
+});
+test('contexte : la phrase du mot, sans les liens', () => {
+  const t = 'Première phrase. J\'ai testé [[Gemini|Gem]] hier soir.\nAutre ligne';
+  assert.equal(contexte(t, t.indexOf('Gem')), "J'ai testé Gem hier soir.");
+});
+test('proches : exact avant préfixe avant contenu', () => {
+  assert.deepEqual(proches('avatar', ['Avatars', 'Avatar', 'Site', 'Les avatars de Runa']), ['Avatar', 'Avatars', 'Les avatars de Runa']);
+});
+test('mention : ajoutée une fois, compteur et dernière fois à jour, reste intact', () => {
+  const c = corpsCarte('IA locale', '2026-12-19');
+  const a = ajouterMention(c, '2026-12-19', 'Note A', 'idée de NAS');
+  assert.match(a, /mentions: 1/); assert.match(a, /derniere: 2026-12-19/); assert.match(a, /- 2026-12-19 : \[\[Note A\]\] : idée de NAS/);
+  assert.equal(ajouterMention(a, '2026-12-19', 'Note A', 'autre'), a);
+  const b = ajouterMention(a, '2026-12-28', 'Note B', '');
+  assert.match(b, /mentions: 2/); assert.match(b, /derniere: 2026-12-28/);
+  assert.ok(b.includes('## Relié à') && b.includes('## Dernière fois') && b.includes('type: carte'));
+});

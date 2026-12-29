@@ -9,6 +9,7 @@ import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger,
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
+import { DOSSIER as CARTES, motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -1286,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.70.0</p>
+      <p class="foot">Cerveau · v2.71.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2662,7 +2663,7 @@ function editNote(path, preset = {}) {
     ${isNew && !preset.kind ? `<div class="chips" id="eK">${['ressource', 'projet', 'domaine', 'boite'].map(k => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-v="${k}">${KIND(k).short}</button>`).join('')}</div>` : ''}
     ${domChips('eS', x.fm.domaine || '')}
     <div id="eP" style="margin-top:8px">${kind === 'projet' ? projFields() : ''}</div>
-    <div class="tool"><button type="button" data-t="task">[ ] tâche</button><button type="button" data-t="due">date</button><button type="button" data-t="h">## titre</button><button type="button" data-t="li">- liste</button><button type="button" data-t="link">[[lien]]</button><button type="button" data-t="b">**gras**</button><button type="button" data-t="mk">==surligner==</button><button type="button" data-t="file">📎 fichier</button></div>
+    <div class="tool"><button type="button" data-t="task">[ ] tâche</button><button type="button" data-t="due">date</button><button type="button" data-t="h">## titre</button><button type="button" data-t="li">- liste</button><button type="button" data-t="link">[[lien]]</button><button type="button" data-t="carte">carte</button><button type="button" data-t="b">**gras**</button><button type="button" data-t="mk">==surligner==</button><button type="button" data-t="file">📎 fichier</button></div>
     <textarea class="ed" id="eB" placeholder="Écris ici. « - [ ] » crée une tâche, « [[Titre]] » un lien vers une autre note.">${esc(x.body)}</textarea>
     <div class="btns"><button class="btn" id="eOk">Enregistrer</button></div>`, { page: true, onClose: () => { if (!saved && changed()) { commit(); toast('Enregistrée'); render(); } } });
   const ta = $('#eB', pan), tIn = $('#eT', pan), pBox = $('#eP', pan), getS = chipGroup(pan, 'eS'); // références gardées : le calque est vidé avant onClose
@@ -2672,7 +2673,8 @@ function editNote(path, preset = {}) {
   const snap = () => JSON.stringify([tIn.value.trim(), getS(), ta.value, st() ?? '', ech() ?? '']), initial = snap();
   const changed = () => { const t = tIn.value.trim(), b = ta.value; if (isNew && !t && !b.trim()) return false; if (isNew && kind === 'projet' && !t && b === PROJ_BODY) return false; return snap() !== initial; };
   if ($('#eK', pan)) chipGroup(pan, 'eK', v => { kind = v; pBox.innerHTML = v === 'projet' ? projFields() : ''; if (v === 'projet' && !ta.value.trim()) ta.value = PROJ_BODY; if (v !== 'projet' && ta.value === PROJ_BODY) ta.value = ''; });
-  function commit() {
+  const commit = () => { const p = commit0(); majCartes(liens, titleOf(p)); return p; };
+  function commit0() {
     const title = cleanTitle(tIn.value) || firstLine(ta.value) || 'Sans titre';
     const fm = { ...x.fm, domaine: getS() || undefined };
     if (kind === 'projet') Object.assign(fm, { type: 'projet', statut: st() || 'actif', echeance: ech() || undefined });
@@ -2692,9 +2694,12 @@ function editNote(path, preset = {}) {
   }
   const linePre = pre => { const s = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1; ta.value = v.slice(0, ls) + pre + v.slice(ls); ta.selectionStart = ta.selectionEnd = s + pre.length; ta.focus(); };
   const wrap = (a, b) => { const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value; ta.value = v.slice(0, s) + a + v.slice(s, e) + b + v.slice(e); ta.selectionStart = s + a.length; ta.selectionEnd = e + a.length; ta.focus(); };
-  $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre(x.fm.type === 'liste' ? '- [ ] ' : '- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, ''), file: () => pickFiles(attach) })[b.dataset.t]());
+  $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre(x.fm.type === 'liste' ? '- [ ] ' : '- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), carte: () => carteDe(), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, ''), file: () => pickFiles(attach) })[b.dataset.t]());
   async function attach(files) { const out = []; for (const f of files) { const r = await prep(f); if (r) out.push(`![[${await addMedia(r.blob, r.ext, out.length + 1, r.label)}]]`); } if (!out.length) return; const s = ta.selectionStart, v = ta.value; ta.value = v.slice(0, s) + (s && v[s - 1] !== '\n' ? '\n' : '') + out.join('\n') + '\n' + v.slice(s); ta.focus(); toast(`${out.length} fichier${out.length > 1 ? 's' : ''} ajouté${out.length > 1 ? 's' : ''}`); }
   dropZone(pan, attach);
+  // Double-clic sur un mot (ou bouton « carte » sur la sélection) : lien vers une carte thématique, mise à jour à l'enregistrement
+  const liens = [], carteDe = () => { const d = ta.selectionStart, f = ta.selectionEnd, mot = motChoisi(ta.value, d, f); if (!mot) return toast('Sélectionne un mot (double-clic) pour en faire une carte'); carteMenu(pan, mot, carte => { const r = lierMot(ta.value, d, f, mot, carte); liens.push({ carte, extrait: contexte(ta.value, d) }); ta.value = r.texte; ta.selectionStart = ta.selectionEnd = r.curseur; ta.focus(); }); };
+  ta.addEventListener('dblclick', carteDe);
   // Entrée dans une liste : la ligne suivante reprend la puce ou la case
   ta.addEventListener('beforeinput', e => {
     if (!['insertLineBreak', 'insertParagraph'].includes(e.inputType) || ta.selectionStart !== ta.selectionEnd) return;
@@ -2708,6 +2713,32 @@ function editNote(path, preset = {}) {
   ta.onkeydown = e => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#eOk', pan).click(); } };
   $('#eOk', pan).onclick = () => { const p = commit(); render(); openNote(p); };
   if (isNew && !path) setTimeout(() => tIn.focus(), 120);
+}
+
+/* ---------- Cartes thématiques ----------
+   Une carte = une note de 3-Ressources/Cartes qui regroupe les mentions d'un thème (personne, sujet…), avec la dernière fois. */
+const cartesDe = () => Object.keys(notes).filter(p => isNotePath(p) && p.startsWith(R() + CARTES + '/'));
+function carteMenu(pan, mot, choisir) {
+  const ps = cartesDe(), titres = ps.map(titleOf).sort((a, b) => a.localeCompare(b, 'fr')), pr = proches(mot, titres), autres = titres.filter(t => !pr.includes(t));
+  const nb = t => { const p = ps.find(q => titleOf(q) === t); return p ? plural(+info(p).fm.mentions || 0, 'mention') : ''; };
+  $('.cmenu', pan)?.remove();
+  const m = document.createElement('div'); m.className = 'cmenu'; m.setAttribute('role', 'menu');
+  const b = (t, sub, v) => `<button type="button" role="menuitem" data-c="${esc(v)}">${t}<small>${esc(sub)}</small></button>`, neuf = mot.charAt(0).toUpperCase() + mot.slice(1);
+  m.innerHTML = `<p>« ${esc(mot)} » devient un lien</p>` + pr.slice(0, 3).map(t => b('Lier à la carte ' + esc(t), nb(t), t)).join('') + (pr.some(t => norm(t) === norm(neuf)) ? '' : b(`Créer la carte « ${esc(neuf)} »`, 'nouveau thème', neuf))
+    + (autres.length ? `<select aria-label="Autre carte"><option value="">Lier à une autre carte…</option>${autres.map(t => `<option>${esc(t)}</option>`).join('')}</select>` : '') + '<button type="button" data-x>Annuler</button>';
+  m.onclick = e => { const x = e.target.closest('button'); if (!x) return; m.remove(); if (x.dataset.c) choisir(x.dataset.c); };
+  $('select', m)?.addEventListener('change', e => { m.remove(); if (e.target.value) choisir(e.target.value); });
+  pan.appendChild(m);
+  $('button', m)?.focus();
+}
+// À l'enregistrement : chaque carte liée reçoit la mention (créée si besoin), sans toucher au reste
+function majCartes(liens, source) {
+  const d = today();
+  for (const { carte, extrait } of liens) {
+    if (norm(carte) === norm(source)) continue;
+    const p = cartesDe().find(k => norm(titleOf(k)) === norm(carte)) || createNote(uniquePath(R() + CARTES, carte), corpsCarte(cleanTitle(carte) || carte, d));
+    saveNote(p, ajouterMention(notes[p].text, d, source, extrait));
+  }
 }
 
 /* ---------- Journal ---------- */
