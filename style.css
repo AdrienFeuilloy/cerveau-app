@@ -963,7 +963,11 @@ details.pfold>summary{font-size:17px}details.pfold[open]>summary{margin-bottom:6
 /* Projets clients PhantStudio (v2.77.0) */
 .phc{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:12px 0 8px;font-size:14px;color:var(--ink2)}.phc a{color:var(--acc);text-decoration:none;padding:6px 0}.phc b{font:600 18px var(--serif,Georgia,serif);color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}
 .phm{font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-.phb{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
 .phg{display:grid;grid-template-columns:1.5fr 1fr .8fr;gap:8px;margin-bottom:6px}.phk{display:block;min-width:0;background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:9px 11px}.phk small{display:block;font:10.5px var(--mono);color:var(--mut);margin-bottom:3px}.phk b{display:block;font:600 15px/1.2 var(--serif,Georgia,serif);color:var(--ink);overflow-wrap:anywhere}
 .phj small{display:block;font:11px var(--mono);color:var(--mut)}.ph2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.phx{margin:14px 0}.phx a.btn{text-align:center;text-decoration:none}
 .tool[hidden],.ed[hidden]{display:none}
+/* Chrono client, facturation, journal (v2.78.0) */
+button.phk{text-align:left;color:inherit;cursor:pointer;font:inherit}button.phk+button.phk{margin:0}button.phj{display:block;width:100%;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}button.pill{width:100%;font:inherit;text-align:left;cursor:pointer}
+.phg+.btn.block,.phg+.hint{margin-top:10px}.pht{font:600 20px var(--serif,Georgia,serif);margin:0 0 8px}.phx2{display:flex;align-items:center;gap:10px;min-height:44px}.phx2 input{width:20px;height:20px;accent-color:var(--acc)}a.btn{text-align:center;text-decoration:none}
+.phpill{position:fixed;left:12px;bottom:calc(86px + var(--safe-b));max-width:min(70vw,320px);min-height:40px;padding:0 16px;border:0;border-radius:20px;background:var(--ember);color:#fff;font:600 13.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:80;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}.phpill.pz{background:var(--ink);color:var(--paper)}.phpill[hidden]{display:none}
+body:has(.ov:not([hidden]):not(.page)) .phpill{display:none}body:has(.phpill:not([hidden])) .page .pb{padding-bottom:calc(150px + var(--safe-b))}

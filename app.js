@@ -11,7 +11,8 @@ import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { DOSSIER as CARTES, motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
-import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet } from './phant.js';
+import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
+import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -308,17 +309,17 @@ function hydrate(root) {
 /* ---------- Ce que les autres applis rangent dans le même dépôt : lu, jamais modifié ----------
    JSON_VIOLETTE.json : menu de la semaine · data.json : projets PhantStudio · JSON_AGENDA.json : agenda (titres chiffrés)
    Seul le strict nécessaire est gardé sur l'appareil (pas d'adresses, pas de montants). */
-const EXT_V = 2; // à augmenter quand slimExt garde autre chose
+const EXT_V = 3; // à augmenter quand slimExt garde autre chose
 const EXT_FILES = ['JSON_VIOLETTE.json', 'data.json', 'JSON_AGENDA.json'];
-const VIOLETTE_URL = 'https://adrienfeuilloy.github.io/gestion-hub/violette.html', PHANT_URL = 'https://adrienfeuilloy.github.io/phant-suivi/';
+const VIOLETTE_URL = 'https://adrienfeuilloy.github.io/gestion-hub/violette.html', PHANT_URL = 'https://adrienfeuilloy.github.io/phant-suivi/ancien.html';
 const HUB = 'https://adrienfeuilloy.github.io/gestion-hub/';
-const APPS = [['Hub Gestion quotidien', 'home', HUB, 'Hub'], ['Suivi Phant', 'palette', PHANT_URL, 'Suivi'], ['Accueil Phant', 'brush', 'https://adrienfeuilloy.github.io/phant-suivi/accueil/', 'Accueil'], ['Site PhantStudio', 'globe', 'https://adrienfeuilloy.github.io/site-phantstudio/', 'Site'], ['Ponctuel', 'puzzle', 'https://adrienfeuilloy.github.io/ponctuel/', 'Ponctuel']];
+const APPS = [['Hub Gestion quotidien', 'home', HUB, 'Hub'], ['Accueil Phant', 'brush', 'https://adrienfeuilloy.github.io/phant-suivi/accueil/', 'Accueil'], ['Site PhantStudio', 'globe', 'https://adrienfeuilloy.github.io/site-phantstudio/', 'Site'], ['Ponctuel', 'puzzle', 'https://adrienfeuilloy.github.io/ponctuel/', 'Ponctuel']];
 let ext = read('ext', {}) || {};
 function slimExt(f, d) {
   if (f === 'JSON_VIOLETTE.json') return { plans: d.weeklyMealPlans || {}, meals: d.settings?.meals || {} };
   if (f === 'data.json') { const fictif = new Set((d.projects || []).filter(p => p.fictif).map(p => p.id)); return { // projets d'entraînement du suivi : hors compteurs
     clients: (d.clients || []).filter(c => !c.fictif).map(c => ({ id: c.id, n: [c.firstname, c.lastname].filter(Boolean).join(' '), co: c.company || '' })),
-    projects: (d.projects || []).filter(p => !p.fictif).map(p => ({ id: p.id, name: p.name, clientId: p.clientId, status: p.status || '', deadline: p.deadline || '', tot: (d.sessions || []).reduce((a, x) => a + (x.projectId === p.id ? x.durationSeconds || 0 : 0), 0) })),
+    projects: (d.projects || []).filter(p => !p.fictif).map(p => ({ id: p.id, name: p.name, clientId: p.clientId, status: p.status || '', deadline: p.deadline || '', depuis: (p.statusChangedAt || p.createdAt || '').slice(0, 10), paye: !!p.balancePaidAt, tot: (d.sessions || []).reduce((a, x) => a + (x.projectId === p.id ? x.durationSeconds || 0 : 0), 0) })),
     sessions: (d.sessions || []).filter(x => x.date >= addDays(today(), -40) && !fictif.has(x.projectId)).map(x => ({ p: x.projectId, d: x.date, s: x.durationSeconds || 0 })),
   }; }
   if (f === 'JSON_AGENDA.json') return { salt: d.salt, iter: d.iter, events: d.events || [], at: d.updatedAt || '' };
@@ -455,7 +456,7 @@ async function sync() {
     paint(meta.dirty ? 'pending' : 'ok');
     if (meta.dirty && (!perdu || Object.values(notes).some(n => n.dirty))) again = true;
     if (conflicts.length) toast(`« ${conflicts[0]} » a changé sur deux appareils : les deux versions sont gardées.`);
-    render(); relire();
+    render(); relire(); viderPhq();
   } catch (e) {
     if (e.status === 401 && freshLogin) { freshLogin = false; cfg.token = ''; saveCfg(); paint('err', e.message); toast('Le jeton enregistré dans ton login a été supprimé sur GitHub : colle un nouveau jeton ici, Enregistrer, puis « Activer le login ».'); return settings(); }
     if (e.status === 401) return lockOut('Jeton GitHub refusé (supprimé ou expiré) : reconnecte-toi.'); console.error(e); persist();
@@ -467,7 +468,7 @@ async function sync() {
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); else if (meta.dirty) { clearTimeout(timer); sync(); } });
 addEventListener('beforeunload', e => { if (meta.dirty && ghReady()) { e.preventDefault(); e.returnValue = ''; } });
-addEventListener('online', () => sync());
+addEventListener('online', () => { sync(); viderPhq(); });
 
 /* ---------- Structure de départ (une seule fois, si le dépôt n'a encore aucune note) ---------- */
 function seed() {
@@ -861,9 +862,9 @@ function todayPills() {
   const out = [];
   const ph = ext['data.json']?.d;
   if (ph && (!sphere || sphere === 'PhantStudio')) {
-    const cur = ph.projects.filter(p => /cours/i.test(p.status)), cl = id => ph.clients.find(c => c.id === id);
+    const P = projetsPh(), cur = P.filter(p => /cours/i.test(p.status)), cl = id => ph.clients.find(c => c.id === id);
     const wk0 = addDays(today(), -((new Date().getDay() + 6) % 7)), hrs = ph.sessions.filter(x => x.d >= wk0).reduce((a, x) => a + x.s, 0) / 3600;
-    out.push(`<a class="pill pha" href="${PHANT_URL}" target="_blank" rel="noopener"><span class="pl-h"><span class="pl-dot"></span>PhantStudio · ${plural(cur.length, 'projet')} en cours<span class="pl-go">›</span></span><span class="pl-b">${cur.slice(0, 4).map(p => { const c = cl(p.clientId); return `<span class="vm"><i>${esc(c?.co || c?.n || 'Client')}</i>${esc(p.name)}${isISO(p.deadline) ? ` · ${frDate(p.deadline, { day: 'numeric', month: 'short' })}` : ''}</span>`; }).join('') || '<span class="vm">Aucun projet en cours</span>'}<span class="vm"><i>Cette semaine</i>${hrs.toFixed(1).replace('.', ',').replace(',0', '')} h</span></span></a>`);
+    out.push(`<button class="pill pha" data-act="clients"><span class="pl-h"><span class="pl-dot"></span>PhantStudio · ${plural(cur.length, 'projet')} en cours<span class="pl-go">›</span></span><span class="pl-b">${cur.slice(0, 4).map(p => { const c = cl(p.clientId); return `<span class="vm"><i>${esc(c?.co || c?.n || 'Client')}</i>${esc(p.name)}${isISO(p.deadline) ? ` · ${frDate(p.deadline, { day: 'numeric', month: 'short' })}` : ''}</span>`; }).join('') || '<span class="vm">Aucun projet en cours</span>'}<span class="vm"><i>Cette semaine</i>${hrs.toFixed(1).replace('.', ',').replace(',0', '')} h</span>${relances(P, today()).map(r => `<span class="vm"><i>${esc(r.t)}</i>${esc(r.s)}</span>`).join('')}</span></button>`);
   }
   return out.length ? `<div class="pills">${out.join('')}</div>` : '';
 }
@@ -1291,7 +1292,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.77.0</p>
+      <p class="foot">Cerveau · v2.78.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2087,6 +2088,7 @@ document.addEventListener('click', e => {
   const bk = e.target.closest('.doc[data-bp] [data-tl]'); // Boîte : cocher une tâche sans ouvrir la note
   if (bk) { const p = bk.closest('[data-bp]').dataset.bp, raw = info(p)?.body.split('\n')[+bk.dataset.tl]; if (raw && toggleLine(p, -1, raw)) ping(bk); return render(); }
   const pc = e.target.closest('[data-cli]'); if (pc) { e.preventDefault(); return openClient(pc.dataset.cli); }
+  const ph = e.target.closest('[data-chr],[data-heures],[data-jnl]'); if (ph) { const D = ph.dataset; return D.chr ? lancerPhc(D.chr) : D.heures ? heuresSheet(D.heures) : journalSheet(D.jnl, D.j); }
   const pd = e.target.closest('[data-dossier]'); if (pd) return dossierSheet(pd.dataset.dossier);
   const cl = e.target.closest('[data-classify]'); if (cl) return classify(cl.dataset.classify, false);
   const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openNote(op.dataset.open); }
@@ -2941,6 +2943,7 @@ let suiviMem = null;
 function suiviVu(d, sha) { suiviMem = d; if (sha) { ext['data.json'] = { sha, v: EXT_V, d: slimExt('data.json', d) }; write('ext', ext); } }
 const phantFrais = fait => { if (ghReady()) suiviGet().then(({ sha, d }) => { suiviVu(d, sha); fait(); }).catch(e => console.warn('suivi', e)); };
 const noteDuProjet = id => buildIndex().idx.find(x => x.fm.suivi === id)?.path;
+const projetsPh = () => { const T = new Map(buildIndex().idx.filter(x => x.fm.suivi).map(x => [x.fm.suivi, x.title])); return (ext['data.json']?.d.projects || []).map(p => ({ ...p, name: T.get(p.id) || p.name })); }; // le titre de la note prime sur le nom du suivi
 const extClient = id => { const c = ext['data.json']?.d.clients.find(c => c.id === id); return c && { id, firstname: c.n, lastname: '', company: c.co }; };
 const leClient = id => suiviMem?.clients.find(c => c.id === id) || extClient(id);
 const lesClients = () => (suiviMem?.clients.filter(c => !c.fictif) || (ext['data.json']?.d.clients || []).map(c => extClient(c.id))).sort((a, b) => nomClient(a).localeCompare(nomClient(b), 'fr'));
@@ -2949,13 +2952,89 @@ const tuilesPh = L => `<div class="phg">${L.map(([l, v]) => `<span class="phk"><
 const echecSuivi = e => toast(navigator.onLine ? 'Pas enregistré : ' + e.message : 'Pas de réseau : rien n’a été enregistré');
 function phantBloc(x) {
   const id = x.fm.suivi, p = id && ext['data.json']?.d.projects.find(p => p.id === id); if (!p) return { haut: '', bas: '' };
-  const q = suiviMem?.projects.find(p => p.id === id), c = leClient(p.clientId), J = [...(q?.journal || [])].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  const q = suiviMem?.projects.find(p => p.id === id), c = leClient(p.clientId), J = [...(q?.journal || [])].sort((a, b) => (b.at || '').localeCompare(a.at || '')), X = parts(q?.price), P = esc(x.path);
+  const tuile = (a, l, v) => `<button class="phk" ${a}="${P}"><small>${l}</small><b>${v}</b></button>`, attente = phq.reduce((a, s) => a + (s.projectId === id ? s.durationSeconds : 0), 0);
   return {
     haut: `<div class="phc"><span class="phm">Client</span><a href="#" data-cli="${esc(p.clientId)}"><b>${esc(nomClient(c))}</b> ›</a>${societe(c) ? `<span>${esc(societe(c))}</span>` : ''}</div>
-      <button class="phb" data-dossier="${esc(x.path)}" aria-label="Modifier le statut et le forfait">${tuilesPh([['Statut', esc(p.status)], ['Temps passé', duree(p.tot)], ['Forfait', !q ? '…' : q.price ? euros(q.price) : 'à fixer']])}</button>`,
-    bas: (q?.description ? `<details class="pfold"><summary>Demande du client</summary><p>${lignes(q.description)}</p></details>` : '')
-      + (J.length ? `<details class="pfold"><summary>Journal (${J.length})</summary>${J.map(j => `<p class="phj"><small>${frDate((j.at || '').slice(0, 10))}</small>${lignes(j.text)}</p>`).join('')}</details>` : ''),
+      <div class="phg">${tuile('data-dossier', 'Statut', esc(p.status))}${tuile('data-heures', 'Temps passé', duree(p.tot + attente))}${tuile('data-dossier', 'Forfait', !q ? '…' : q.price ? euros(q.price) : 'à fixer')}</div>
+      ${relances([p], today()).map(r => `<p class="hint">${esc(r.t.split(' : ')[0])} : ${esc(r.s)}.</p>`).join('')}<button class="btn line block" data-chr="${esc(id)}">${phc?.id === id ? 'Voir le chrono' : 'Démarrer le chrono'}</button>`,
+    bas: !q ? '' : (q.description ? `<details class="pfold"><summary>Demande du client</summary><p>${lignes(q.description)}</p></details>` : '')
+      + `<details class="pfold"><summary>Facturation</summary>${q.price ? `<p class="phj"><small>Acompte ${ACOMPTE} %</small>${euros(X.acompte)} · ${q.depositPaidAt ? 'reçu le ' + frDate(q.depositPaidAt) : 'pas encore reçu'}</p><p class="phj"><small>Solde</small>${euros(X.solde)} · ${q.balancePaidAt ? 'reçu le ' + frDate(q.balancePaidAt) : 'pas encore reçu'}</p>` : '<p class="hint">Fixe un forfait pour calculer l’acompte et le solde.</p>'}${/^https?:\/\//i.test(q.invoiceUrl || '') ? `<p><a href="${esc(q.invoiceUrl)}" target="_blank" rel="noopener noreferrer">Ouvrir le devis ou la facture</a></p>` : ''}<button class="btn line sm" data-dossier="${P}">Modifier</button></details>`
+      + `<details class="pfold"><summary>Journal (${J.length})</summary>${J.map(j => `<button class="phj" data-jnl="${P}" data-j="${esc(j.id)}"><small>${frDate((j.at || '').slice(0, 10))}</small>${lignes(j.text)}</button>`).join('')}<button class="btn line sm" data-jnl="${P}">+ Note au journal</button></details>`,
   };
+}
+/* Chrono client : un seul à la fois, gardé sur l'appareil. Les heures arrêtées passent par une file (`phq`) : sans réseau, rien n'est perdu. */
+let phc = read('phc'), phq = read('phq', []) || [], phqBusy = false;
+const setPhc = c => { phc = c; write('phc', c); ticPhc(); };
+const hms = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+let phPill;
+function ticPhc() {
+  if (!phPill) { if (!phc) return; phPill = document.createElement('button'); phPill.className = 'phpill'; phPill.onclick = () => phcSheet(); document.body.appendChild(phPill); }
+  phPill.hidden = !phc; if (!phc) return;
+  const s = ecoule(phc, Date.now()); phPill.classList.toggle('pz', !phc.t0);
+  phPill.textContent = `${phc.t0 ? '' : 'Pause · '}${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')} · ${phc.nom}`;
+  $$('[data-phc]').forEach(e => { e.textContent = hms(s); });
+}
+setInterval(ticPhc, 1000); setTimeout(ticPhc, 0);
+function lancerPhc(id) {
+  if (phc) { if (phc.id !== id) toast(`Le chrono tourne déjà sur « ${phc.nom} »`); return phcSheet(); }
+  const p = projetsPh().find(p => p.id === id); if (!p) return;
+  setPhc({ id, nom: p.name, t0: Date.now(), acc: 0, jour: today() }); vibrate(); phcSheet();
+}
+function phcSheet() {
+  if (!phc) return;
+  const s = ecoule(phc, Date.now()), pan = layer('Chrono', `<h2 class="pht">${esc(phc.nom)}</h2><div class="timer" data-phc>${hms(s)}</div>
+    ${phc.t0 && s > 4 * 3600 ? '<p class="hint">Plus de 4 h : oublié ? Tu peux corriger la durée en terminant.</p>' : ''}
+    <div class="btns"><button class="btn" id="pF">Terminer</button><button class="btn line" id="pP">${phc.t0 ? 'Pause' : 'Reprendre'}</button></div>`);
+  $('#pP', pan).onclick = () => { setPhc(phc.t0 ? pause(phc, Date.now()) : { ...phc, t0: Date.now() }); phcSheet(); };
+  $('#pF', pan).onclick = () => {
+    setPhc(pause(phc, Date.now()));
+    const pan = layer('Enregistrer le temps', `<h2 class="pht">${esc(phc.nom)}</h2><div class="fld"><label for="pM">Durée (minutes)</label><input id="pM" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.round(phc.acc / 60))}"></div><div class="fld"><label for="pN">Ce que tu as fait</label><textarea id="pN" rows="3" placeholder="Facultatif"></textarea></div>
+      <div class="btns"><button class="btn" id="pO">Enregistrer</button><button class="btn line" id="pR">Reprendre</button></div><div class="btns"><button class="btn bad" id="pX">Jeter ce chrono</button></div>`);
+    $('#pR', pan).onclick = () => { setPhc({ ...phc, t0: Date.now() }); phcSheet(); };
+    $('#pX', pan).onclick = () => { const c = phc; setPhc(null); fermerPh(c.id); undoToast('Chrono jeté', () => setPhc(c)); };
+    $('#pO', pan).onclick = () => {
+      const m = +$('#pM', pan).value; if (!(m > 0 && m <= 1440)) return toast('Durée en minutes, entre 1 et 1440');
+      const durationSeconds = m === Math.max(1, Math.round(phc.acc / 60)) ? Math.max(60, phc.acc) : Math.round(m * 60), c = phc;
+      phq.push({ id: 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), projectId: c.id, date: c.jour, durationSeconds, notes: $('#pN', pan).value.trim() }); write('phq', phq);
+      setPhc(null); vibrate(); viderPhq(true); fermerPh(c.id);
+    };
+  };
+}
+const fermerPh = id => { const n = noteDuProjet(id); n ? openNote(n) : closeLayer(() => render()); };
+async function viderPhq(dire) {
+  if (!phq.length || phqBusy || !ghReady()) return; phqBusy = true; const lot = [...phq];
+  try {
+    let perdu = 0; await suiviMaj(d => { const ok = lot.filter(s => noterTemps(d, { ...s })); perdu = lot.length - ok.length; return ok.length ? { t: 'heures ajoutées' } : { fini: true }; });
+    phq = phq.filter(s => !lot.some(l => l.id === s.id)); write('phq', phq);
+    if (perdu) toast('Le projet de ce chrono n’existe plus : temps non enregistré'); else if (dire) toast('Temps enregistré'); redessiner();
+  } catch (e) { console.warn('heures', e); if (dire) toast('Pas de réseau : le temps est gardé ici et partira tout seul'); }
+  finally { phqBusy = false; }
+}
+const redessiner = () => { if (cur?.path && $('#nMd', ov)) rafraichirCouche?.(); else cur?.ouvre?.(); };
+const projetMem = path => suiviMem?.projects.find(p => p.id === info(path).fm.suivi) || (toast('Pas de réseau : le dossier n’est pas encore chargé'), null);
+// Enregistre dans le suivi depuis une feuille ; en cas d'échec la saisie reste à l'écran
+async function garderPh(b, fn, apres) { b.disabled = true; try { await suiviMaj(d => { if (!fn(d)) throw new Error('introuvable dans le suivi'); return { t: 'dossier modifié' }; }); toast('Enregistré'); apres(); } catch (e) { b.disabled = false; echecSuivi(e); } }
+function heuresSheet(path) {
+  const p = projetMem(path); if (!p) return;
+  const S = suiviMem.sessions.filter(s => s.projectId === p.id).sort((a, b) => b.date.localeCompare(a.date));
+  const pan = layer('Temps passé', `<p class="lead">${duree(S.reduce((a, s) => a + s.durationSeconds, 0))} sur ${esc(info(path).title)}</p><div class="list">${S.map(s => `<button class="row" data-s="${esc(s.id)}"><span class="m"><span class="t">${duree(s.durationSeconds)}</span><span class="s">${frDate(s.date)}${s.notes ? ' · ' + esc(s.notes) : ''}</span></span></button>`).join('') || '<p class="empty">Rien pour l’instant.</p>'}</div><div class="btns"><button class="btn line" id="hN">+ Ajouter du temps</button></div>`);
+  $('#hN', pan).onclick = () => tempsSheet(path); $$('[data-s]', pan).forEach(b => b.onclick = () => tempsSheet(path, S.find(s => s.id === b.dataset.s)));
+}
+function tempsSheet(path, s) {
+  const id = info(path).fm.suivi, retour = () => heuresSheet(path), pan = layer(s ? 'Modifier ce temps' : 'Ajouter du temps', `<div class="ph2"><div class="fld"><label for="tM">Durée (minutes)</label><input id="tM" type="number" inputmode="numeric" min="1" value="${s ? Math.round(s.durationSeconds / 60) : ''}"></div><div class="fld"><label for="tD">Jour</label><input id="tD" type="date" value="${s ? esc(s.date) : today()}"></div></div>
+    <div class="fld"><label for="tN">Ce que tu as fait</label><textarea id="tN" rows="3">${esc(s?.notes || '')}</textarea></div><button class="btn block" id="tO">Enregistrer</button>${s ? '<div class="btns"><button class="btn bad" id="tX">Supprimer</button></div>' : ''}`);
+  const v = { id: s?.id || 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), projectId: id };
+  $('#tO', pan).onclick = e => { const m = +$('#tM', pan).value, j = $('#tD', pan).value; if (!(m > 0 && m <= 1440) || !isISO(j)) return toast('Il faut une durée en minutes et un jour');
+    garderPh(e.currentTarget, d => noterTemps(d, { ...v, date: j, durationSeconds: s && m === Math.round(s.durationSeconds / 60) ? s.durationSeconds : Math.round(m * 60), notes: $('#tN', pan).value.trim() }), retour); };
+  if (s) $('#tX', pan).onclick = e => { if (confirm('Supprimer ce temps ?')) garderPh(e.currentTarget, d => { d.sessions = d.sessions.filter(x => x.id !== s.id); return true; }, retour); };
+}
+function journalSheet(path, jid) {
+  const p = projetMem(path); if (!p) return; const j = p.journal?.find(j => j.id === jid);
+  const pan = layer(j ? 'Note du journal' : 'Nouvelle note', `<div class="fld"><label for="jT">${j ? frDate((j.at || '').slice(0, 10)) : 'Appel, retour client, décision'}</label><textarea id="jT" rows="8">${esc(j?.text || '')}</textarea></div><button class="btn block" id="jO">Enregistrer</button>${j ? '<div class="btns"><button class="btn bad" id="jX">Supprimer</button></div>' : ''}`);
+  const garde = (b, t) => garderPh(b, d => noterJournal(d, p.id, jid, t, new Date().toISOString()), () => openNote(path));
+  $('#jO', pan).onclick = e => { const t = $('#jT', pan).value.trim(); t ? garde(e.currentTarget, t) : toast('La note est vide'); };
+  if (j) $('#jX', pan).onclick = e => { if (confirm('Supprimer cette note du journal ?')) garde(e.currentTarget, ''); };
 }
 // Champs d'un dossier client, partagés par « Nouveau projet » et « Relier à un client »
 function champsDossier(sel, neuf) {
@@ -2976,7 +3055,7 @@ async function relier(path, v) {
   const x = info(path);
   try {
     let id; await suiviMaj(d => {
-      const c = v.client ? majClient(d, v.client) : d.clients.find(c => c.id === v.clientId), p = c && creerProjet(d, { ...v, clientId: c.id, nom: x.title, echeance: x.fm.echeance }, new Date().toISOString());
+      const c = v.client ? majClient(d, v.client) : d.clients.find(c => c.id === v.clientId), p = c && creerProjet(d, { ...v, cerveau: path, clientId: c.id, nom: x.title, echeance: x.fm.echeance }, new Date().toISOString());
       if (!p) throw new Error('client introuvable'); id = p.id; return { t: `projet « ${p.name} » ajouté` };
     });
     setFm(path, { suivi: id }); toast('Projet relié au suivi');
@@ -2987,21 +3066,27 @@ function relierSheet(path) {
   const pan = layer('Relier à un client', `${champsDossier()}<button class="btn block" id="rOk">Relier</button>`), lire = lireDossier(pan);
   $('#rOk', pan).onclick = () => { const v = lire(); if (v.err) return toast(v.err); openNote(path); relier(path, v); };
 }
-function dossierSheet(path) { // statut, forfait, demande : le suivi reste la référence
-  const id = info(path).fm.suivi, q = suiviMem?.projects.find(p => p.id === id); if (!q) return toast('Pas de réseau : le dossier n’est pas encore chargé');
-  const pan = layer('Dossier client', `<div class="ph2"><div class="fld"><label for="oS">Statut</label><select id="oS">${STATUTS_PH.map(s => `<option ${s === q.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="fld"><label for="oP">Forfait (€)</label><input id="oP" inputmode="decimal" value="${q.price ? String(q.price).replace('.', ',') : ''}"></div></div>
-    <div class="fld"><label for="oD">Demande du client</label><textarea id="oD" rows="5">${esc(q.description)}</textarea></div><button class="btn block" id="oOk">Enregistrer</button>`);
-  $('#oOk', pan).onclick = async e => {
-    const b = e.currentTarget, v = {}, st = $('#oS', pan).value, px = $('#oP', pan).value, de = $('#oD', pan).value; b.disabled = true;
-    if (st !== q.status) v.statut = st; if (px !== (q.price ? String(q.price).replace('.', ',') : '')) v.prix = px; if (de.trim() !== (q.description || '').trim()) v.demande = de; // seulement ce qui a changé
-    try { if (Object.keys(v).length) await suiviMaj(d => { const p = majProjet(d, id, v, new Date().toISOString()); if (!p) throw new Error('projet introuvable'); return { t: `« ${p.name} » modifié` }; }); toast('Enregistré'); openNote(path); }
-    catch (err) { b.disabled = false; echecSuivi(err); }
+function dossierSheet(path) { // statut, argent, demande : le suivi reste la référence
+  const q = projetMem(path); if (!q) return; const id = q.id, av = { statut: q.status, prix: q.price ? String(q.price).replace('.', ',') : '', demande: (q.description || '').trim(), facture: q.invoiceUrl || '', acompte: !!q.depositPaidAt, solde: !!q.balancePaidAt };
+  const pan = layer('Dossier client', `<div class="ph2"><div class="fld"><label for="o_statut">Statut</label><select id="o_statut">${STATUTS_PH.map(s => `<option ${s === q.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="fld"><label for="o_prix">Forfait (€)</label><input id="o_prix" inputmode="decimal" value="${av.prix}"></div></div>
+    <label class="phx2"><input type="checkbox" id="o_acompte" ${av.acompte ? 'checked' : ''}> Acompte reçu${q.price ? ` (${euros(parts(q.price).acompte)})` : ''}</label><label class="phx2"><input type="checkbox" id="o_solde" ${av.solde ? 'checked' : ''}> Solde reçu${q.price ? ` (${euros(parts(q.price).solde)})` : ''}</label>
+    <div class="fld"><label for="o_facture">Lien du devis ou de la facture</label><input id="o_facture" type="url" placeholder="https://…" value="${esc(av.facture)}"></div>
+    <div class="fld"><label for="o_demande">Demande du client</label><textarea id="o_demande" rows="8">${esc(q.description)}</textarea></div>
+    <div class="fld"><label for="oQ">Ajouter à la demande</label><select id="oQ"><option value="">Questionnaire ou fiche technique…</option>${Object.entries(QUESTIONNAIRES).map(([k, f]) => `<option value="q:${k}">Questionnaire ${f.label.toLowerCase()}</option>`).join('')}${Object.entries(FICHES).map(([k, f]) => `<option value="f:${k}">Fiche ${f.label.toLowerCase()}</option>`).join('')}</select></div>
+    <button class="btn block" id="oOk">Enregistrer</button>`, { page: true });
+  $('#oQ', pan).onchange = e => { const [t, k] = e.target.value.split(':'), T = $('#o_demande', pan); if (!k) return; T.value = [T.value.trim(), t === 'q' ? QUESTIONNAIRES[k].text : ficheText(k, !T.value.includes('FICHE TECHNIQUE'))].filter(Boolean).join('\n\n'); e.target.value = ''; T.rows = 16; toast('Ajouté à la fin de la demande'); };
+  $('#oOk', pan).onclick = e => {
+    const v = {}; for (const k in av) { const i = $('#o_' + k, pan), n = i.type === 'checkbox' ? i.checked : i.value.trim(); if (n !== av[k]) v[k] = n; } // seulement ce qui a changé
+    if (v.facture && !/^https?:\/\//i.test(v.facture)) return toast('Le lien doit commencer par https://');
+    if (!Object.keys(v).length) return openNote(path);
+    garderPh(e.currentTarget, d => majProjet(d, id, v, new Date().toISOString()), () => openNote(path));
   };
 }
 function clientsSheet() {
   const dessin = () => {
-    const P = ext['data.json']?.d.projects || [], n = id => P.filter(p => p.clientId === id && !['Terminé', 'Sans suite'].includes(p.status)).length;
-    layer('Clients', `<div class="list">${lesClients().map(c => `<button class="row" data-cli="${esc(c.id)}"><span class="m"><span class="t">${esc(nomClient(c))}</span><span class="s">${[societe(c), n(c.id) ? plural(n(c.id), 'projet') + ' en cours' : 'aucun projet en cours'].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join('') || '<p class="empty">Aucun client.</p>'}</div><div class="btns"><button class="btn" id="cN">+ Nouveau client</button></div>`, { page: true, re });
+    const P = projetsPh(), n = id => P.filter(p => p.clientId === id && !['Terminé', 'Sans suite'].includes(p.status)).length;
+    const S = ext['data.json']?.d.sessions || [], K = suiviMem && caisse(suiviMem, today().slice(0, 4));
+    layer('Clients', `${tuilesPh([['Ce mois-ci', duree(S.filter(s => s.d.startsWith(today().slice(0, 7))).reduce((a, s) => a + s.s, 0))], ['Encaissé ' + today().slice(0, 4), K ? euros(K.recu) : '…'], ['À encaisser', K ? euros(K.reste) : '…']])}${relances(P, today()).map(r => { const n = noteDuProjet(r.id); return `<button class="row" ${n ? `data-open="${esc(n)}"` : ''}><span class="m"><span class="t">${esc(r.t)}</span><span class="s">${esc(r.s)}</span></span></button>`; }).join('')}<div class="list">${lesClients().map(c => `<button class="row" data-cli="${esc(c.id)}"><span class="m"><span class="t">${esc(nomClient(c))}</span><span class="s">${[societe(c), n(c.id) ? plural(n(c.id), 'projet') + ' en cours' : 'aucun projet en cours'].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join('') || '<p class="empty">Aucun client.</p>'}</div><div class="btns"><button class="btn" id="cN">+ Nouveau client</button><a class="btn line" href="${PHANT_URL}#gabarits" target="_blank" rel="noopener">Gabarits de grille</a></div>`, { page: true, re });
     $('#cN', ov).onclick = () => clientSheet();
   }, re = { path: '@clients', ouvre: dessin };
   dessin(); phantFrais(() => { if (cur === re) dessin(); });

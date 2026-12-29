@@ -33,7 +33,7 @@ export function majClient(d, v, id) {
 export function creerProjet(d, v, now) {
   if (!txt(v.nom) || !d.clients.some(c => c.id === v.clientId)) return null;
   const type = TYPES_PH[v.type] ? v.type : 'autre', p = { id: rand('p_'), createdAt: now, name: txt(v.nom), clientId: v.clientId, type, types: [type], hasBudget: false, hourBudget: null, hourlyRate: 45, price: prix(v.prix),
-    status: 'Premier contact', statusChangedAt: now, deadline: v.echeance || '', invoiceUrl: '', description: txt(v.demande, 20000), fictif: false, steps: [], links: [], notes: '', journal: [] };
+    status: 'Premier contact', statusChangedAt: now, deadline: v.echeance || '', invoiceUrl: '', description: txt(v.demande, 20000), fictif: false, steps: [], links: [], notes: '', journal: [], ...(v.cerveau ? { cerveau: v.cerveau } : {}) }; // `cerveau` : la note existe déjà, l'automate n'en crée pas
   d.projects.push(p); return p;
 }
 export function majProjet(d, id, v, now) {
@@ -41,5 +41,40 @@ export function majProjet(d, id, v, now) {
   if (STATUTS_PH.includes(v.statut) && v.statut !== p.status) { p.status = v.statut; p.statusChangedAt = now; }
   if ('prix' in v) p.price = prix(v.prix);
   if ('demande' in v) p.description = txt(v.demande, 20000);
+  if ('facture' in v) p.invoiceUrl = /^https?:\/\//i.test(txt(v.facture, 500)) ? txt(v.facture, 500) : '';
+  if ('acompte' in v) p.depositPaidAt = v.acompte ? jourDe(now) : '';
+  if ('solde' in v) { p.balancePaidAt = v.solde ? jourDe(now) : ''; if (v.solde && p.status === 'Livré') { p.status = 'Terminé'; p.statusChangedAt = now; } }
   return p;
+}
+
+const jourDe = iso => new Date(iso).toLocaleDateString('sv-SE'); // jour local, pas UTC
+export const ACOMPTE = 40; // % du forfait
+export const parts = prix => { const a = Math.round((prix || 0) * ACOMPTE) / 100; return { acompte: a, solde: Math.round(((prix || 0) - a) * 100) / 100 }; };
+// Chrono : c = { id, nom, t0 (ms, ou null en pause), acc (secondes), jour }
+export const ecoule = (c, ms) => !c ? 0 : c.acc + (c.t0 ? Math.max(0, Math.floor((ms - c.t0) / 1000)) : 0);
+export const pause = (c, ms) => ({ ...c, acc: ecoule(c, ms), t0: null });
+// Heures : même id = même session, donc renvoyer deux fois un envoi en attente ne compte pas double
+export function noterTemps(d, v) {
+  if (!d.projects.some(p => p.id === v.projectId) || !(v.durationSeconds > 0)) return null;
+  const s = (d.sessions = d.sessions || []).find(s => s.id === v.id); if (s) return Object.assign(s, v);
+  const n = { id: rand('s_'), stepId: '', category: 'Production', notes: '', ...v }; d.sessions.unshift(n); return n;
+}
+// Journal : sans jid = nouvelle note ; texte vide = note retirée
+export function noterJournal(d, pid, jid, texte, now) {
+  const p = d.projects.find(p => p.id === pid); if (!p) return null;
+  const t = txt(texte, 20000), J = p.journal = p.journal || [], i = J.findIndex(j => j.id === jid);
+  if (jid && i < 0) return null; if (!t) { if (i >= 0) J.splice(i, 1); } else if (i >= 0) J[i].text = t; else J.unshift({ id: rand('j_'), at: now, text: t });
+  return p;
+}
+// Relances, avec les mêmes délais que le suivi. P : projets allégés { id, name, status, depuis, paye }
+export const relances = (P, jour) => P.flatMap(p => {
+  const n = p.depuis ? Math.round((Date.parse(jour) - Date.parse(p.depuis)) / 864e5) : 0;
+  return p.status === 'Devis envoyé' && n >= 10 ? [{ id: p.id, t: `Relancer le devis : ${p.name}`, s: `envoyé il y a ${n} jours` }] : p.status === 'Livré' && !p.paye && n >= 15 ? [{ id: p.id, t: `Solde à vérifier : ${p.name}`, s: `livré il y a ${n} jours` }] : [];
+});
+// Encaissé dans l'année et reste à encaisser (projets avec forfait, hors entraînement et sans suite)
+export function caisse(d, an) {
+  let recu = 0, reste = 0;
+  for (const p of d.projects) { if (p.fictif || !p.price) continue; const x = parts(p.price);
+    for (const [m, at] of [[x.acompte, p.depositPaidAt || p.balancePaidAt], [x.solde, p.balancePaidAt]]) if (at) { if (at.startsWith(an)) recu += m; } else if (!['Premier contact', 'Devis envoyé', 'Sans suite'].includes(p.status)) reste += m; }
+  const c = n => Math.round(n * 100) / 100; return { recu: c(recu), reste: c(reste) };
 }
