@@ -784,7 +784,7 @@ let view = VIEWS[UI.view] ? UI.view : 'today', todoMode = UI.todoMode || 'date';
 let sphere = UI.sphere || '', projFilter = 'actif', showDone = false, nq = '';
 const saveUI = () => { UI.view = view; UI.sphere = sphere; UI.todoMode = todoMode; write('ui', UI); };
 const inS = x => !sphere || x.dom === sphere;
-const inS2 = t => inS(t.note);
+const inS2 = t => inS(t.note) || (!t.note.dom && t.note.kind === 'boite'); // une tâche tout juste ajoutée (Boîte, sans domaine) ne disparaît pas quand une sphère est choisie
 const inF = t => inS2(t) || !t.note.dom; // victoires : une tâche cochée dans la Boîte (note sans domaine) compte dans toutes les sphères
 let TK = [];
 const rsay = t => `<p class="rsay"><span class="rn">${runeSvg('raidho')}</span><span>${esc(t)}</span></p>`;
@@ -802,6 +802,7 @@ function taskSheet(t) {
     <span class="sub">Échéance</span>${dueChips('tsDue', t.due)}
     <div class="fld" style="margin-top:12px"><label for="tsR">Rappel ⏰ (heure, le jour de l’échéance ou aujourd’hui)</label><input id="tsR" type="time" value="${t.rem ? t.rem.slice(11, 16) : ''}"></div>
     <p class="hint">Dans <a href="#" data-open="${esc(t.path)}">« ${esc(t.note.title)} »</a></p>
+    <div class="fld"><label for="tsTo">Ranger dans…</label><select id="tsTo"><option value="">${t.note.kind === 'boite' ? 'Reste dans la Boîte' : 'Ne pas déplacer'}</option>${targetOptions()}</select></div>
     <div class="btns"><button class="btn" id="tsOk">Enregistrer</button><button class="btn line" id="tsTh">🧵 Ouvrir le fil</button></div>
     <div class="btns" style="margin-top:4px"><button class="btn bad" id="tsDel">Supprimer la tâche</button></div>`);
   const getDue = dueGroup(pan, 'tsDue');
@@ -812,6 +813,13 @@ function taskSheet(t) {
     const hr = $('#tsR', pan).value, keep = [...rest.matchAll(/([✅⏳🛫]\s*\d{4}-\d{2}-\d{2}|🆔\s*[\w-]+|🔁\s*\S+)/gu)].map(x => x[0]);
     if (hr) keep.unshift(`⏰ ${due || t.rem.slice(0, 10) || today()} ${hr}`);
     L[i] = `${m[1]}- [${m[2]}] ${txt}${due ? ' 📅 ' + due : ''}${keep.length ? ' ' + keep.join(' ') : ''}`;
+    const to = $('#tsTo', pan).value;
+    if (to && to !== t.path && notes[to]) { // rangement en un geste : la ligne (et son fil) passe dans la note choisie ; une note de la Boîte laissée vide disparaît
+      const ligne = L[i]; L.splice(i, 1);
+      appendTo(to, { text: ligne, task: true });
+      if (t.note.kind === 'boite' && !parse(L.join('\n')).body.trim()) deleteNote(t.path); else saveNote(t.path, L.join('\n'));
+      vibrate(); toast(`Rangée dans « ${titleOf(to)} »`); closeLayer(() => render()); return render();
+    }
     saveNote(t.path, L.join('\n')); vibrate(); toast('Tâche modifiée'); closeLayer(() => render()); render();
   };
   $('#tsTh', pan).onclick = () => openThread(t.path, t.line, t.raw);
@@ -1277,7 +1285,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.68.2</p>
+      <p class="foot">Cerveau · v2.69.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2712,7 +2720,7 @@ const GOTO = [
   ['Revue de la semaine', 'review', () => review()],
 ];
 function search() {
-  const pan = layer('Aller à', `<label class="search">${ico('search')}<input id="sQ" placeholder="Titre d’une note, ou commande…" autocomplete="off" enterkeyhint="go"></label><div id="sR"></div>`);
+  const pan = layer('Aller à', `<label class="search">${ico('search')}<input id="sQ" placeholder="Une note, une tâche, une commande…" autocomplete="off" enterkeyhint="go"></label><div id="sR"></div>`);
   const q = $('#sQ', pan), out = $('#sR', pan);
   let acts = [];
   const row = (i, icon, t, s) => `<button class="row" data-qa="${i}"><span class="gl">${ico(icon, 16)}</span><span class="m"><span class="t">${esc(t)}</span><span class="s">${s}</span></span></button>`;
@@ -2722,7 +2730,9 @@ function search() {
     const named = cor ? [] : L.filter(x => norm(x.title).includes(k)), inText = L.filter(x => !named.includes(x));
     const cmds = GOTO.filter(c => norm(c[0]).includes(k));
     acts = cmds.map(c => c[2]);
-    let h = named.map(ligne).join('') + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
+    const W = norm(cor || v).split(/\s+/).filter(Boolean), TT = k ? buildIndex().tasks.filter(t => !t.done && W.every(w => norm(t.text + ' ' + t.note.title).includes(w))).slice(0, 6) : []; // les tâches ouvertes se retrouvent directement, pas seulement leur note
+    const tl = TT.map(t => { acts.push(() => taskSheet(t)); return row(acts.length - 1, 'task', plain(t.text), esc(t.note.title) + (t.due ? ' · ' + dueLabel(t.due) : ' · sans date')); }).join('');
+    let h = named.map(ligne).join('') + tl + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
     if (k && !named.some(x => norm(x.title) === k)) { acts.push(() => editNote(null, { title: v })); h += row(acts.length - 1, 'plus', `Créer « ${v} »`, 'Nouvelle note'); }
     // Entrée : 1re note au titre proche, sinon commande, sinon création
     out.innerHTML = `<div class="list">${h}</div>` + (inText.length ? hudm(cor ? `Proche : ${esc(cor)}` : 'Aussi trouvé', `<b>${z3(inText.length)}</b>`) + `<div class="list">${inText.map(ligne).join('')}</div>` : '');
