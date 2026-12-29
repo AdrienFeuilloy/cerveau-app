@@ -46,7 +46,7 @@ setInterval(() => { const c = document.querySelector('[data-clock]'); if (c) c.t
 const vibrate = () => { try { navigator.vibrate?.(8); } catch { } };
 
 const ICON = {
-  rune: '<path d="M7 3v18M7 3l10 6.5L7 16l10.5 5"/>', sowilo: '<path d="M17 3 8 11.5l8 1L7 21"/>', berkano: '<path d="M7 3v18M7 3l9 4.5L7 12l9 4.5L7 21"/>', othala: '<path d="M12 3l6 6-6 6-6-6zM12 15l-6 6M12 15l6 6"/>',
+  rune: '<path d="M7 3v18M7 3l10 6.5L7 16l10.5 5"/>', sowilo: '<path d="M17 3 8 11.5l8 1L7 21"/>', berkano: '<path d="M7 3v18M7 3l9 4.5L7 12l9 4.5L7 21"/>', dagaz: '<path d="M5 4v16L19 4v16z"/>', ansuz: '<path d="M8 3v18M8 3l9 5.5M8 9.5l9 5.5"/>', othala: '<path d="M12 3l6 6-6 6-6-6zM12 15l-6 6M12 15l6 6"/>',
   cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
   inbox: '<path d="M4 13l2.2-7.4A1.5 1.5 0 0 1 7.6 4.5h8.8a1.5 1.5 0 0 1 1.4 1.1L20 13v5.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 13h4.5l1.5 2.5h4l1.5-2.5H20"/>',
@@ -61,7 +61,6 @@ const ICON = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   journal: '<path d="M6 4h11a1 1 0 0 1 1 1v15H7a1 1 0 0 1-1-1z"/><path d="M6 17h12M10 8h5"/>',
   net: '<circle cx="6" cy="7" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="17.5" r="2.5"/><path d="M7.2 8.7 10.6 15.4M16.9 7.7 13.3 15.3M8 6.8l8-.6"/>',
-  flag: '<path d="M6 21V4h12l-3 4 3 4H6"/>', bars: '<path d="M5.5 20v-7M12 20V5M18.5 20V10"/>',
   review: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/>',
   chat: '<path d="M5 5.5h14a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-7l-4.5 3.5V17H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/><path d="M9 11.2h.01M12 11.2h.01M15 11.2h.01"/>',
   home: '<path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
@@ -1299,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.82.0</p>
+      <p class="foot">Cerveau · v2.82.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1396,7 +1395,7 @@ function vToday(I, lateAll) {
   W.maint = { n: 'Et maintenant ?', h: `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b>'}</span></button>` };
   W.ajout = { n: 'Ajouter une tâche', h: ajoutHTML(I) };
   const rac = (act, ic, nom, plus = '') => `<button class="rchip" data-act="${act}" aria-label="${nom}" title="${nom}">${ico(ic, 22)}${plus}</button>`;
-  W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips">${rac('presque', 'flag', `Presque finis : ${nin.length}`, nin.length ? `<b>${nin.length}</b>` : '')}${rac('delicat', 'chat', 'Message délicat')}${rac('recap', 'bars', mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour')}${rac('journal', 'journal', 'Journal du jour')}${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer" aria-label="Musique" title="Musique"><span aria-hidden="true">♪</span></a>` : ''}</div>` };
+  W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips">${rac('presque', 'berkano', `Presque finis : ${nin.length}`, nin.length ? `<b>${nin.length}</b>` : '')}${rac('delicat', 'othala', 'Message délicat')}${rac('recap', 'dagaz', mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour')}${rac('journal', 'ansuz', 'Journal du jour')}${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer" aria-label="Musique" title="Musique"><span aria-hidden="true">♪</span></a>` : ''}</div>` };
   W.n_faire = { n: TUILES.n_faire[0], h: stat('data-go="taches"', 'À faire', nT, late.length ? `dont ${late.length} en retard` : nT ? 'rien en retard' : 'journée libre', late.length, mot(late.length ? 'retard' : nT ? 'faire' : 'libre')) };
   const rdv = prochainRdv();
   W.n_rdv = { n: TUILES.n_rdv[0], h: stat('data-go="agenda"', 'Prochain rendez-vous', rdv ? rdv.h : '—', rdv ? esc(rdv.t) : ext['JSON_AGENDA.json'] ? 'plus rien à venir' : 'agenda non relié') };
