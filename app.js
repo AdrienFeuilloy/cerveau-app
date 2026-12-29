@@ -11,6 +11,7 @@ import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { DOSSIER as CARTES, motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
+import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet } from './phant.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -307,6 +308,7 @@ function hydrate(root) {
 /* ---------- Ce que les autres applis rangent dans le même dépôt : lu, jamais modifié ----------
    JSON_VIOLETTE.json : menu de la semaine · data.json : projets PhantStudio · JSON_AGENDA.json : agenda (titres chiffrés)
    Seul le strict nécessaire est gardé sur l'appareil (pas d'adresses, pas de montants). */
+const EXT_V = 2; // à augmenter quand slimExt garde autre chose
 const EXT_FILES = ['JSON_VIOLETTE.json', 'data.json', 'JSON_AGENDA.json'];
 const VIOLETTE_URL = 'https://adrienfeuilloy.github.io/gestion-hub/violette.html', PHANT_URL = 'https://adrienfeuilloy.github.io/phant-suivi/';
 const HUB = 'https://adrienfeuilloy.github.io/gestion-hub/';
@@ -315,8 +317,8 @@ let ext = read('ext', {}) || {};
 function slimExt(f, d) {
   if (f === 'JSON_VIOLETTE.json') return { plans: d.weeklyMealPlans || {}, meals: d.settings?.meals || {} };
   if (f === 'data.json') { const fictif = new Set((d.projects || []).filter(p => p.fictif).map(p => p.id)); return { // projets d'entraînement du suivi : hors compteurs
-    clients: (d.clients || []).map(c => ({ id: c.id, n: [c.firstname, c.lastname].filter(Boolean).join(' '), co: c.company || '' })),
-    projects: (d.projects || []).filter(p => !p.fictif).map(p => ({ id: p.id, name: p.name, clientId: p.clientId, status: p.status || '', deadline: p.deadline || '' })),
+    clients: (d.clients || []).filter(c => !c.fictif).map(c => ({ id: c.id, n: [c.firstname, c.lastname].filter(Boolean).join(' '), co: c.company || '' })),
+    projects: (d.projects || []).filter(p => !p.fictif).map(p => ({ id: p.id, name: p.name, clientId: p.clientId, status: p.status || '', deadline: p.deadline || '', tot: (d.sessions || []).reduce((a, x) => a + (x.projectId === p.id ? x.durationSeconds || 0 : 0), 0) })),
     sessions: (d.sessions || []).filter(x => x.date >= addDays(today(), -40) && !fictif.has(x.projectId)).map(x => ({ p: x.projectId, d: x.date, s: x.durationSeconds || 0 })),
   }; }
   if (f === 'JSON_AGENDA.json') return { salt: d.salt, iter: d.iter, events: d.events || [], at: d.updatedAt || '' };
@@ -327,8 +329,8 @@ async function pullExt(shas) {
   for (const f of EXT_FILES) {
     const sha = shas[f];
     if (!sha) { if (ext[f]) { delete ext[f]; changed = true; } continue; }
-    if (ext[f]?.sha === sha) continue;
-    try { const j = await gh(`/git/blobs/${sha}`); ext[f] = { sha, d: slimExt(f, JSON.parse(b64d(j.content))) }; changed = true; if (f === 'JSON_AGENDA.json') calPlain = {}; }
+    if (ext[f]?.sha === sha && ext[f].v === EXT_V) continue;
+    try { const j = await gh(`/git/blobs/${sha}`); ext[f] = { sha, v: EXT_V, d: slimExt(f, JSON.parse(b64d(j.content))) }; changed = true; if (f === 'JSON_AGENDA.json') calPlain = {}; }
     catch (e) { console.warn('lecture', f, e); }
   }
   if (changed) write('ext', ext);
@@ -741,7 +743,8 @@ addEventListener('popstate', () => {
     let p; while (pile.length && pile.length + 1 > d) p = pile.pop();
     keepDraft(); const f = ovClose; ovClose = null; f?.(); cur = null; // enregistre l'éditeur avant de relire la note
     if (d) {
-      if (p && notes[p.path]) p.raw == null ? openNote(p.path) : openThread(p.path, p.line, p.raw);
+      if (p?.ouvre) p.ouvre();
+      else if (p && notes[p.path]) p.raw == null ? openNote(p.path) : openThread(p.path, p.line, p.raw);
       if (!cur) return history.back(); // note supprimée entre-temps : un cran de plus
       $('.pb', ov).scrollTop = p.top;
     } else doClose();
@@ -1288,7 +1291,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.76.0</p>
+      <p class="foot">Cerveau · v2.77.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1514,7 +1517,7 @@ function vAFaire(I) {
         <div class="list">${o.length ? o.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(t => taskRow(t, false)).join('') : `<p class="empty sm">${kind === 'projet' ? 'Plus rien à faire : projet terminé ?' : 'Rien en cours.'}</p>`}</div></div>`;
     };
     h += act.length ? pjGrid('@pj', projetsRacine(act, I), p => pjTile(p, I, { col: sc(p.dom) })) : `<p class="empty">Aucun projet en cours.</p>`;
-    h += `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button><button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>`;
+    h += `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button>${!sphere || sphere === 'PhantStudio' ? '<button class="btn line" data-act="clients">Clients</button>' : ''}<button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>`;
     const D = I.doms.filter(x => inS(x) && tasksOf(x).some(t => !t.done)).sort(byTitle);
     if (D.length) h += lbl('Domaines · ce qui revient') + D.map(x => block(x, 'domaine')).join('');
     const loose = op.filter(t => !['projet', 'domaine'].includes(t.note.kind));
@@ -1576,7 +1579,7 @@ function vNotes(I) {
   const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
   h += filAriane();
   if (ndir === '@astuces') return h + tags.map(t => lbl('#' + t) + liste(T.filter(x => tagsOf(x).includes(t)))).join('') + (none.length ? (tags.length ? lbl('Sans tag') : '') + liste(none) : '');
-  return h + (X.length ? liste(X) : '<p class="empty">Rien ici.</p>') + (ndir === '@projets' ? `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button><button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>` : '');
+  return h + (X.length ? liste(X) : '<p class="empty">Rien ici.</p>') + (ndir === '@projets' ? `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button>${!sphere || sphere === 'PhantStudio' ? '<button class="btn line" data-act="clients">Clients</button>' : ''}<button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>` : '');
 }
 /* ---------- Notes en tuiles (bento) : dossiers, sous-dossiers, taille et place au choix ---------- */
 // Une tuile = un id : clé de dossier, « n:chemin » (note), « p:chemin » (raccourci épinglé), « @nom » (boîte, projets, astuces…).
@@ -2061,7 +2064,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -2083,6 +2086,8 @@ document.addEventListener('click', e => {
   const ni = e.target.closest('[data-newin]'); if (ni) return editNote(null, { kind: 'ressource', sub: ni.dataset.newin, fm: { domaine: sphere || undefined } });
   const bk = e.target.closest('.doc[data-bp] [data-tl]'); // Boîte : cocher une tâche sans ouvrir la note
   if (bk) { const p = bk.closest('[data-bp]').dataset.bp, raw = info(p)?.body.split('\n')[+bk.dataset.tl]; if (raw && toggleLine(p, -1, raw)) ping(bk); return render(); }
+  const pc = e.target.closest('[data-cli]'); if (pc) { e.preventDefault(); return openClient(pc.dataset.cli); }
+  const pd = e.target.closest('[data-dossier]'); if (pd) return dossierSheet(pd.dataset.dossier);
   const cl = e.target.closest('[data-classify]'); if (cl) return classify(cl.dataset.classify, false);
   const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openNote(op.dataset.open); }
 });
@@ -2362,7 +2367,8 @@ function projetTop(x) {
   const cle = t => t.path + '|' + t.text, T = semaineTasks(x, subs);
   const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<a href="#" class="spc" data-open="${esc(t.sp.path)}" style="background:${col(t.sp)}">${esc(t.sp.title)}</a>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : daysTo(t.due) <= 1 ? ' soon' : ''}"><b>${esc(dueLabel(t.due))}</b> · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
   const sub = !x.parent && x.fm.statut !== 'terminé' ? '<button class="spadd" id="nSub">+ Sous-projet</button>' : '';
-  return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + pjGrid('@sp:' + x.path, subs, p => pjTile(p, buildIndex(), { own: true, col: col(p) })) : '') + sub;
+  const ph = phantBloc(x);
+  return cd + ph.haut + wk + ph.bas + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + pjGrid('@sp:' + x.path, subs, p => pjTile(p, buildIndex(), { own: true, col: col(p) })) : '') + sub;
 }
 function sousProjetSheet(path) {
   const x = info(path), pan = layer('Nouveau sous-projet', `<div class="fld"><label for="spN">Nom</label><input id="spN" placeholder="Ex. Site, Logo, Papeterie…" autocomplete="off"></div><button class="btn block" id="spOk">Créer dans « ${esc(x.title)} »</button>`);
@@ -2430,12 +2436,13 @@ function openNote(path) {
     <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}${isProj ? ' pdoc' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${isProj ? `<div class="bl">${back.length ? `<details><summary>${back.length} note${back.length > 1 ? 's la citent' : ' la cite'}</summary><div class="list">${back.map(y => noteRow(y)).join('')}</div></details>` : '<span class="hint">Aucune note ne la cite</span>'}<button class="btn line sm" data-neuron>◎ Voir le neurone</button></div>` : back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
-    ${isProj ? `<div class="btns pact"><button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>${x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}<button class="btn line" id="nMore" aria-label="Plus d’actions" aria-expanded="false">⋯</button></div><div class="pmenu" id="nMenu" hidden><button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${cfg.aiKey ? `<button class="btn line" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn bad" id="nDel">Supprimer…</button></div><p class="path">${esc(path)}</p>` : `<div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
+    ${isProj ? `<div class="btns pact"><button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>${x.dom === 'PhantStudio' && !x.fm.suivi ? '<button class="btn line" id="nCli">Relier à un client</button>' : ''}${x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}<button class="btn line" id="nMore" aria-label="Plus d’actions" aria-expanded="false">⋯</button></div><div class="pmenu" id="nMenu" hidden><button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${cfg.aiKey ? `<button class="btn line" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn bad" id="nDel">Supprimer…</button></div><p class="path">${esc(path)}</p>` : `<div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
     <p class="path">${esc(path)}</p>`}`, { page: true, re: { path }, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
   const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
+  const redraw0 = () => { const o = $$('#nMd details', pan).map(d => d.open), y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); $$('#nMd details', pan).forEach((d, i) => { if (o[i]) d.open = true; }); };
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); render(); };
   bindQz($('#nMd', pan), path, redraw);
   $('#nMd', pan).addEventListener('click', e => {
@@ -2452,7 +2459,7 @@ function openNote(path) {
     quickAdd(path, r, v, 'case'); vibrate(); redraw();
     [...pan.querySelectorAll('.rayf')].find(g => g.dataset.ray === r)?.firstElementChild.focus();
   });
-  rafraichirCouche = () => { if (pan.isConnected) redraw(); else rafraichirCouche = null; };
+  rafraichirCouche = () => { if ($('#nMd', pan)) redraw(); else rafraichirCouche = null; };
   $('#nMd', pan).addEventListener('click', e => { // tuiles de sous-projets : organiser, réglages, retour à l'ordre d'origine
     const o = e.target.closest('[data-pedit]'), f = e.target.closest('[data-fmenu]'), r = e.target.closest('[data-praz]');
     if (o) { pedit = !pedit; return redraw(); } if (f) return tileSheet(f.dataset.fmenu);
@@ -2513,6 +2520,8 @@ function openNote(path) {
   on('#nChat', () => chat('', path));
   on('#nGrill', () => chat(`Questionne-moi sur « ${x.title} » pour éprouver ce qu’il y a dedans : une seule question à la fois, avec ta réponse conseillée, et ne passe à la suivante qu’après ma réponse. Quand plus aucun point n’est flou, propose de ranger le résumé de mes réponses dans ma Boîte.`, path));
   on('#nSub', () => sousProjetSheet(path));
+  on('#nCli', () => relierSheet(path));
+  if (isProj && x.fm.suivi) phantFrais(() => { if (same(cur, { path }) && $('#nMd', pan)) redraw0(); });
   on('#nMore', e => { const m = $('#nMenu', pan); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', String(!m.hidden)); });
   on('[data-neuron]', () => leaveLayers(() => openNet(path)));
   on('#nEnd', () => { setFm(path, { statut: 'terminé', fini: today() }); const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); vibrate(); toast('Bravo ! Projet rangé dans les archives'); render(); openNote(np); });
@@ -2751,7 +2760,7 @@ function blockSheet(path, el) {
 }
 
 /* ---------- Écrire / modifier ---------- */
-function newProject() { editNote(null, { kind: 'projet', fm: { type: 'projet', statut: 'actif', domaine: sphere || undefined }, body: PROJ_BODY }); }
+function newProject(client) { editNote(null, { kind: 'projet', client, fm: { type: 'projet', statut: 'actif', domaine: client ? 'PhantStudio' : sphere || undefined }, body: PROJ_BODY }); }
 function editNote(path, preset = {}) {
   const isNew = !path || !notes[path];
   const x = isNew ? { path: null, title: preset.title || '', kind: preset.kind || 'ressource', fm: { cree: today(), ...(preset.fm || {}) }, order: [], body: preset.body || '' } : info(path);
@@ -2762,15 +2771,16 @@ function editNote(path, preset = {}) {
     ${isNew && !preset.kind ? `<div class="chips" id="eK">${['ressource', 'projet', 'domaine', 'boite'].map(k => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-v="${k}">${KIND(k).short}</button>`).join('')}</div>` : ''}
     ${domChips('eS', x.fm.domaine || '')}
     <div id="eP" style="margin-top:8px">${kind === 'projet' ? projFields() : ''}</div>
+    ${isNew ? '<div id="eC"></div>' : ''}
     <div class="tool"><button type="button" data-t="task">[ ] tâche</button><button type="button" data-t="due">date</button><button type="button" data-t="h">## titre</button><button type="button" data-t="li">- liste</button><button type="button" data-t="link">[[lien]]</button><button type="button" data-t="carte">carte</button><button type="button" data-t="b">**gras**</button><button type="button" data-t="mk">==surligner==</button><button type="button" data-t="file">📎 fichier</button></div>
     <textarea class="ed" id="eB" placeholder="Écris ici. « - [ ] » crée une tâche, « [[Titre]] » un lien vers une autre note.">${esc(x.body)}</textarea>
-    <div class="btns"><button class="btn" id="eOk">Enregistrer</button></div>`, { page: true, onClose: () => { if (!saved && changed()) { commit(); toast('Enregistrée'); render(); } } });
+    <div class="btns"><button class="btn" id="eOk">Enregistrer</button></div>`, { page: true, onClose: () => { if (!saved && changed()) { const v = cli?.(), p = commit(); toast('Enregistrée'); render(); if (v && !v.err) relier(p, v); } } });
   const ta = $('#eB', pan), tIn = $('#eT', pan), pBox = $('#eP', pan), getS = chipGroup(pan, 'eS'); // références gardées : le calque est vidé avant onClose
   const st = () => $('#eSt', pBox)?.value, ech = () => $('#eEch', pBox)?.value;
   const fit = () => { tIn.style.height = 'auto'; tIn.style.height = tIn.scrollHeight + 'px'; }; // titre sur plusieurs lignes si besoin
   tIn.oninput = () => { if (/\n/.test(tIn.value)) tIn.value = tIn.value.replace(/\n/g, ' '); fit(); }; tIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); } }; requestAnimationFrame(fit);
   const snap = () => JSON.stringify([tIn.value.trim(), getS(), ta.value, st() ?? '', ech() ?? '']), initial = snap();
-  const changed = () => { const t = tIn.value.trim(), b = ta.value; if (isNew && !t && !b.trim()) return false; if (isNew && kind === 'projet' && !t && b === PROJ_BODY) return false; return snap() !== initial; };
+  const changed = () => { const t = tIn.value.trim(), b = ta.value; if (isNew && !t && !b.trim()) return false; if (isNew && kind === 'projet' && !t && (b === PROJ_BODY || b === modele)) return false; return snap() !== initial; };
   if ($('#eK', pan)) chipGroup(pan, 'eK', v => { kind = v; pBox.innerHTML = v === 'projet' ? projFields() : ''; if (v === 'projet' && !ta.value.trim()) ta.value = PROJ_BODY; if (v !== 'projet' && ta.value === PROJ_BODY) ta.value = ''; });
   const commit = () => { const p = commit0(); majCartes(liens, titleOf(p)); return p; };
   function commit0() {
@@ -2791,6 +2801,19 @@ function editNote(path, preset = {}) {
     if (title !== x.title && notes[path]) p = moveNote(path, uniquePath(folderOf(path), title, path));
     return saveNote(p, fin);
   }
+  // Nouveau projet PhantStudio : interne, ou pour un client (champs du suivi). Le dossier du suivi est créé après la note : sans réseau, rien n'est perdu.
+  const cBox = $('#eC', pan); let cli = null, modele = '';
+  const majCli = () => {
+    if (!cBox) return; const ok = kind === 'projet' && $('#eS .on', pan)?.dataset.v === 'PhantStudio';
+    if (ok === !!cBox.innerHTML) return;
+    if (!ok) { cBox.innerHTML = ''; cli = null; return voir(); }
+    cBox.innerHTML = `<div class="chips" id="eM" style="margin:4px 0 12px"><button type="button" class="chip" data-v="1">Pour un client</button><button type="button" class="chip on" data-v="">Projet interne</button></div><div id="eD"></div>`;
+    const choix = v => { const D = $('#eD', cBox); if (!v) { D.innerHTML = ''; cli = null; if (ta.value === modele) ta.value = PROJ_BODY; } else { D.innerHTML = champsDossier(preset.client, true); cli = lireDossier(D); etapes(); $('#dT', D).onchange = etapes; } voir(); };
+    const etapes = () => { if (!ta.value.trim() || ta.value === PROJ_BODY || ta.value === modele) ta.value = modele = corpsProjet($('#dT', cBox).value); };
+    chipGroup(cBox, 'eM', choix); if (preset.client) $('#eM [data-v="1"]', cBox).click();
+  };
+  const voir = () => { const h = !!cli && ta.value === modele; $('.tool', pan).hidden = h; ta.hidden = h; $('#eOk', pan).textContent = cli ? 'Créer le projet' : 'Enregistrer'; };
+  $('#eS', pan).addEventListener('click', majCli); $('#eK', pan)?.addEventListener('click', majCli);
   const linePre = pre => { const s = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1; ta.value = v.slice(0, ls) + pre + v.slice(ls); ta.selectionStart = ta.selectionEnd = s + pre.length; ta.focus(); };
   const wrap = (a, b) => { const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value; ta.value = v.slice(0, s) + a + v.slice(s, e) + b + v.slice(e); ta.selectionStart = s + a.length; ta.selectionEnd = e + a.length; ta.focus(); };
   $$('[data-t]', pan).forEach(b => b.onclick = () => ({ task: () => linePre('- [ ] '), li: () => linePre(x.fm.type === 'liste' ? '- [ ] ' : '- '), h: () => linePre('## '), link: () => wrap('[[', ']]'), carte: () => carteDe(), b: () => wrap('**', '**'), mk: () => wrap('==', '=='), due: () => wrap(` 📅 ${addDays(today(), 1)}`, ''), file: () => pickFiles(attach) })[b.dataset.t]());
@@ -2810,7 +2833,12 @@ function editNote(path, preset = {}) {
     ta.value = v.slice(0, s) + '\n' + next + v.slice(s); ta.selectionStart = ta.selectionEnd = s + 1 + next.length;
   });
   ta.onkeydown = e => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#eOk', pan).click(); } };
-  $('#eOk', pan).onclick = () => { const p = commit(); render(); openNote(p); };
+  $('#eOk', pan).onclick = () => {
+    if (!cli) { const p = commit(); render(); return openNote(p); }
+    const v = cli(); if (v.err) return toast(v.err); if (!cleanTitle(tIn.value)) { tIn.focus(); return toast('Donne un nom au projet'); }
+    const p = commit(); render(); openNote(p); relier(p, v);
+  };
+  majCli();
   if (isNew && !path) setTimeout(() => tIn.focus(), 120);
 }
 
@@ -2880,6 +2908,7 @@ const GOTO = [
   ['Capturer', 'inbox', () => capture()],
   ['Vue réseau', 'net', () => leaveLayers(() => openNet())],
   ['Nouveau projet', 'proj', () => newProject()],
+  ['Clients PhantStudio', 'palette', () => clientsSheet()],
   ['Revue de la semaine', 'review', () => review()],
 ];
 function search() {
@@ -2903,6 +2932,112 @@ function search() {
   out.onclick = e => { const b = e.target.closest('[data-qa]'); if (b) { e.preventDefault(); e.stopPropagation(); acts[+b.dataset.qa]?.(); } };
   q.oninput = draw; draw(); setTimeout(() => q.focus(), 120);
   q.onkeydown = e => { if (e.key === 'Enter' && q.value.trim()) { e.preventDefault(); $('.list button', out)?.click(); } };
+}
+
+/* ---------- Projets clients PhantStudio : page projet, fiche client, créations ----------
+   Une note projet avec « suivi: p_xxx » est reliée à un projet du suivi (data.json). Nom, statut et heures viennent de `ext` (gardé sur l'appareil) ;
+   forfait, demande, journal et coordonnées sont lus à l'ouverture et restent en mémoire vive (`suiviMem`), jamais stockés. */
+let suiviMem = null;
+function suiviVu(d, sha) { suiviMem = d; if (sha) { ext['data.json'] = { sha, v: EXT_V, d: slimExt('data.json', d) }; write('ext', ext); } }
+const phantFrais = fait => { if (ghReady()) suiviGet().then(({ sha, d }) => { suiviVu(d, sha); fait(); }).catch(e => console.warn('suivi', e)); };
+const noteDuProjet = id => buildIndex().idx.find(x => x.fm.suivi === id)?.path;
+const extClient = id => { const c = ext['data.json']?.d.clients.find(c => c.id === id); return c && { id, firstname: c.n, lastname: '', company: c.co }; };
+const leClient = id => suiviMem?.clients.find(c => c.id === id) || extClient(id);
+const lesClients = () => (suiviMem?.clients.filter(c => !c.fictif) || (ext['data.json']?.d.clients || []).map(c => extClient(c.id))).sort((a, b) => nomClient(a).localeCompare(nomClient(b), 'fr'));
+const lignes = t => esc(t).replace(/\n{2,}/g, '\n').replace(/\n/g, '<br>');
+const tuilesPh = L => `<div class="phg">${L.map(([l, v]) => `<span class="phk"><small>${l}</small><b>${v}</b></span>`).join('')}</div>`;
+const echecSuivi = e => toast(navigator.onLine ? 'Pas enregistré : ' + e.message : 'Pas de réseau : rien n’a été enregistré');
+function phantBloc(x) {
+  const id = x.fm.suivi, p = id && ext['data.json']?.d.projects.find(p => p.id === id); if (!p) return { haut: '', bas: '' };
+  const q = suiviMem?.projects.find(p => p.id === id), c = leClient(p.clientId), J = [...(q?.journal || [])].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  return {
+    haut: `<div class="phc"><span class="phm">Client</span><a href="#" data-cli="${esc(p.clientId)}"><b>${esc(nomClient(c))}</b> ›</a>${societe(c) ? `<span>${esc(societe(c))}</span>` : ''}</div>
+      <button class="phb" data-dossier="${esc(x.path)}" aria-label="Modifier le statut et le forfait">${tuilesPh([['Statut', esc(p.status)], ['Temps passé', duree(p.tot)], ['Forfait', !q ? '…' : q.price ? euros(q.price) : 'à fixer']])}</button>`,
+    bas: (q?.description ? `<details class="pfold"><summary>Demande du client</summary><p>${lignes(q.description)}</p></details>` : '')
+      + (J.length ? `<details class="pfold"><summary>Journal (${J.length})</summary>${J.map(j => `<p class="phj"><small>${frDate((j.at || '').slice(0, 10))}</small>${lignes(j.text)}</p>`).join('')}</details>` : ''),
+  };
+}
+// Champs d'un dossier client, partagés par « Nouveau projet » et « Relier à un client »
+function champsDossier(sel, neuf) {
+  const C = lesClients();
+  return `<div class="fld"><label for="dC">Client</label><select id="dC">${C.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(nomClient(c))}${societe(c) ? ' · ' + esc(societe(c)) : ''}</option>`).join('')}<option value="+" ${C.length ? '' : 'selected'}>+ Nouveau client</option></select></div>
+    <div id="dN" hidden><div class="ph2"><div class="fld"><label for="dF">Prénom</label><input id="dF" autocomplete="off"></div><div class="fld"><label for="dL">Nom</label><input id="dL" autocomplete="off"></div></div><div class="fld"><label for="dE">Entreprise</label><input id="dE" placeholder="Facultatif" autocomplete="off"></div></div>
+    <div class="fld"><label for="dP">Forfait (€)</label><input id="dP" inputmode="decimal" placeholder="Facultatif" autocomplete="off"></div>
+    <div class="fld"><label for="dD">Demande du client</label><textarea id="dD" rows="3" placeholder="Colle son message, tel quel"></textarea></div>
+    ${neuf ? `<div class="fld"><label for="dT">Étapes de départ</label><select id="dT">${Object.entries(TYPES_PH).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select></div>` : ''}`;
+}
+function lireDossier(D) {
+  const v = k => $('#d' + k, D)?.value.trim() || '', maj = () => { $('#dN', D).hidden = v('C') !== '+'; };
+  $('#dC', D).onchange = maj; maj();
+  return () => { const nv = v('C') === '+', o = { clientId: nv ? '' : v('C'), client: nv && { firstname: v('F'), lastname: v('L'), company: v('E') }, prix: v('P'), demande: v('D'), type: v('T') }; return nv && !v('F') && !v('L') && !v('E') ? { err: 'Un prénom ou une entreprise suffit, mais il en faut un' } : o; };
+}
+// Crée le projet (et au besoin le client) dans le suivi, puis relie la note
+async function relier(path, v) {
+  const x = info(path);
+  try {
+    let id; await suiviMaj(d => {
+      const c = v.client ? majClient(d, v.client) : d.clients.find(c => c.id === v.clientId), p = c && creerProjet(d, { ...v, clientId: c.id, nom: x.title, echeance: x.fm.echeance }, new Date().toISOString());
+      if (!p) throw new Error('client introuvable'); id = p.id; return { t: `projet « ${p.name} » ajouté` };
+    });
+    setFm(path, { suivi: id }); toast('Projet relié au suivi');
+  } catch (e) { echecSuivi(e); setTimeout(() => toast('Le projet est gardé : ⋯ puis « Relier à un client »'), 3000); }
+  render(); if (same(cur, { path })) openNote(path);
+}
+function relierSheet(path) {
+  const pan = layer('Relier à un client', `${champsDossier()}<button class="btn block" id="rOk">Relier</button>`), lire = lireDossier(pan);
+  $('#rOk', pan).onclick = () => { const v = lire(); if (v.err) return toast(v.err); openNote(path); relier(path, v); };
+}
+function dossierSheet(path) { // statut, forfait, demande : le suivi reste la référence
+  const id = info(path).fm.suivi, q = suiviMem?.projects.find(p => p.id === id); if (!q) return toast('Pas de réseau : le dossier n’est pas encore chargé');
+  const pan = layer('Dossier client', `<div class="ph2"><div class="fld"><label for="oS">Statut</label><select id="oS">${STATUTS_PH.map(s => `<option ${s === q.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="fld"><label for="oP">Forfait (€)</label><input id="oP" inputmode="decimal" value="${q.price ? String(q.price).replace('.', ',') : ''}"></div></div>
+    <div class="fld"><label for="oD">Demande du client</label><textarea id="oD" rows="5">${esc(q.description)}</textarea></div><button class="btn block" id="oOk">Enregistrer</button>`);
+  $('#oOk', pan).onclick = async e => {
+    const b = e.currentTarget, v = {}, st = $('#oS', pan).value, px = $('#oP', pan).value, de = $('#oD', pan).value; b.disabled = true;
+    if (st !== q.status) v.statut = st; if (px !== (q.price ? String(q.price).replace('.', ',') : '')) v.prix = px; if (de.trim() !== (q.description || '').trim()) v.demande = de; // seulement ce qui a changé
+    try { if (Object.keys(v).length) await suiviMaj(d => { const p = majProjet(d, id, v, new Date().toISOString()); if (!p) throw new Error('projet introuvable'); return { t: `« ${p.name} » modifié` }; }); toast('Enregistré'); openNote(path); }
+    catch (err) { b.disabled = false; echecSuivi(err); }
+  };
+}
+function clientsSheet() {
+  const dessin = () => {
+    const P = ext['data.json']?.d.projects || [], n = id => P.filter(p => p.clientId === id && !['Terminé', 'Sans suite'].includes(p.status)).length;
+    layer('Clients', `<div class="list">${lesClients().map(c => `<button class="row" data-cli="${esc(c.id)}"><span class="m"><span class="t">${esc(nomClient(c))}</span><span class="s">${[societe(c), n(c.id) ? plural(n(c.id), 'projet') + ' en cours' : 'aucun projet en cours'].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join('') || '<p class="empty">Aucun client.</p>'}</div><div class="btns"><button class="btn" id="cN">+ Nouveau client</button></div>`, { page: true, re });
+    $('#cN', ov).onclick = () => clientSheet();
+  }, re = { path: '@clients', ouvre: dessin };
+  dessin(); phantFrais(() => { if (cur === re) dessin(); });
+}
+function openClient(id) {
+  const dessin = () => {
+    const c = leClient(id); if (!c) return toast('Client introuvable');
+    const P = (suiviMem || ext['data.json']?.d)?.projects.filter(p => p.clientId === id) || [], tot = new Map((ext['data.json']?.d.projects || []).map(p => [p.id, p.tot])), I = buildIndex(), N = I.idx.filter(x => P.some(p => p.id === x.fm.suivi)), seuls = P.filter(p => !N.some(x => x.fm.suivi === p.id));
+    const act = P.filter(p => !['Terminé', 'Sans suite'].includes(p.status)), tel = String(c.phone || '').replace(/[^\d+]/g, ''), f = P.reduce((a, p) => a + (p.price || 0), 0), co = [['Téléphone', c.phone], ['E-mail', c.email], ['Adresse', c.address], ['Livraison', c.deliveryAddress]].filter(l => l[1]);
+    const pan = layer('', `${hudm('Fichier ▸ Client', 'PhantStudio')}<div class="ntitle">${esc(nomClient(c))}</div><div class="nmeta">${societe(c) ? `<span>${esc(societe(c))}</span>` : ''}<span>${act.length ? plural(act.length, 'projet') + ' en cours' : 'aucun projet en cours'}</span></div>
+      ${suiviMem ? `<div class="btns phx">${tel ? `<a class="btn" href="tel:${tel}">Appeler</a><a class="btn line" href="sms:${tel}">Message</a>` : '<button class="btn line" data-edc="phone">+ Téléphone</button>'}${c.email ? `<a class="btn line" href="mailto:${esc(encodeURIComponent(c.email).replace(/%40/g, '@'))}">E-mail</a>` : '<button class="btn line" data-edc="email">+ E-mail</button>'}</div>` : '<p class="hint">Coordonnées en cours de lecture (il faut du réseau).</p>'}
+      ${tuilesPh([['En cours', plural(act.length, 'projet')], ['Temps passé', duree(P.reduce((a, p) => a + (tot.get(p.id) || 0), 0))], ['Forfaits', !suiviMem ? '…' : f ? euros(f) : 'à fixer']])}
+      <h3 class="wkh">Projets<span>${P.length}</span></h3>${N.length ? `<div class="bento">${N.map(x => pjTile(x, I, { own: true, col: sc('PhantStudio') })).join('')}</div>` : ''}${seuls.length ? `<div class="list">${seuls.map(p => `<div class="row"><span class="m"><span class="t">${esc(p.name)}</span><span class="s">${esc(p.status)} · dans le suivi seulement</span></span></div>`).join('')}</div>` : ''}
+      <button class="spadd" id="cP">+ Projet pour ${esc(c.firstname || nomClient(c))}</button>
+      ${suiviMem ? `<details class="pfold"><summary>Coordonnées</summary>${co.map(([l, v]) => `<p class="phj"><small>${l}</small>${lignes(v)}</p>`).join('') || '<p class="empty">Rien pour l’instant.</p>'}</details><details class="pfold"><summary>Ce que je sais</summary><p>${c.memo ? lignes(c.memo) : 'Comment vous vous êtes connus, ses goûts, ses doutes, ses mots.'}</p></details><div class="btns"><button class="btn line" data-edc="firstname">Modifier la fiche</button></div>` : ''}`, { page: true, re });
+    $('#cP', pan).onclick = () => newProject(id);
+    $$('[data-edc]', pan).forEach(b => b.onclick = () => clientSheet(id, b.dataset.edc));
+  }, re = { path: '@client:' + id, ouvre: dessin };
+  dessin(); phantFrais(() => { if (cur === re && !$$('details[open]', ov).length) dessin(); });
+}
+function clientSheet(id, foc) {
+  const c = id ? leClient(id) : {}, f = (k, l, a = '') => `<div class="fld"><label for="c_${k}">${l}</label><input id="c_${k}" value="${esc(c[k] || '')}" autocomplete="off" ${a}></div>`, zone = (k, l) => `<div class="fld"><label for="c_${k}">${l}</label><textarea id="c_${k}" rows="3">${esc(c[k] || '')}</textarea></div>`;
+  const pan = layer(id ? 'Modifier la fiche' : 'Nouveau client', `<div class="ph2">${f('firstname', 'Prénom')}${f('lastname', 'Nom')}</div>${f('company', 'Entreprise', 'placeholder="Facultatif"')}${f('phone', 'Téléphone', 'type="tel" placeholder="Facultatif"')}${f('email', 'E-mail', 'type="email" placeholder="Facultatif"')}
+    <details class="pfold" ${c.address || c.deliveryAddress || c.memo ? 'open' : ''}><summary>Adresses et mémo</summary>${zone('address', 'Adresse de facturation')}${zone('deliveryAddress', 'Adresse de livraison (si différente)')}${zone('memo', 'Ce que je sais')}</details>
+    <div class="btns"><button class="btn" data-ok="">${id ? 'Enregistrer' : 'Créer le client'}</button>${id ? '' : '<button class="btn line" data-ok="1">Créer et ouvrir un projet</button>'}</div>${id ? '' : '<p class="hint">Un prénom ou une entreprise suffit.</p>'}`, { page: true });
+  setTimeout(() => $('#c_' + (foc || 'firstname'), pan)?.focus(), 150);
+  $$('[data-ok]', pan).forEach(b => b.onclick = async () => {
+    const v = {}; for (const k of ['firstname', 'lastname', 'company', 'phone', 'email', 'address', 'deliveryAddress', 'memo']) { const n = $('#c_' + k, pan).value.trim(); if (n !== (c[k] || '')) v[k] = n; }
+    if (!['firstname', 'lastname', 'company'].some(k => $('#c_' + k, pan).value.trim())) return toast('Un prénom ou une entreprise suffit, mais il en faut un');
+    if (!Object.keys(v).length) return openClient(id);
+    $$('[data-ok]', pan).forEach(x => { x.disabled = true; });
+    try {
+      let nid; await suiviMaj(d => { const n = majClient(d, v, id); if (!n) throw new Error('client introuvable'); nid = n.id; return { t: `client « ${nomClient(n)} » ${id ? 'modifié' : 'ajouté'}` }; });
+      toast(id ? 'Fiche enregistrée' : 'Client créé'); b.dataset.ok ? newProject(nid) : openClient(nid);
+    } catch (e) { $$('[data-ok]', pan).forEach(x => { x.disabled = false; }); echecSuivi(e); }
+  });
 }
 
 /* ---------- Parler à Runa (API Claude, appelée depuis cet appareil avec ta clé) ----------
@@ -2944,6 +3079,15 @@ ${open || '(aucune)'}`;
 }
 // Suivi PhantStudio (data.json, même dépôt) : lu et complété avec le jeton de Cerveau, un seul enregistrement ajouté à la fois, jamais le fichier réécrit autrement.
 const SUIVI_F = 'data.json';
+// fn(d) modifie les données et renvoie { t, see } (ou { err }) ; 2e essai si l'appli Phant a écrit entre-temps (sha périmé)
+async function suiviMaj(fn) {
+  for (let essai = 0; ; essai++) {
+    const { sha, d } = await suiviGet(), r = fn(d); if (!r || r.err || r.fini) return r; // fini : rien à écrire dans le suivi
+    d.updatedAt = new Date().toISOString();
+    try { const w = await gh('/contents/' + SUIVI_F, { method: 'PUT', body: { message: 'Suivi : ' + r.t, content: btoa(unescape(encodeURIComponent(JSON.stringify(d, null, 2)))), branch: cfg.branch, sha } }); suiviVu(d, w?.content?.sha); return r; }
+    catch (e) { if (e.status !== 409 && e.status !== 422 || essai) throw e; }
+  }
+}
 async function suiviGet() { const f = await gh(`/contents/${SUIVI_F}?ref=${encodeURIComponent(cfg.branch)}`); return { sha: f.sha, d: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g, '')), c => c.charCodeAt(0)))) }; }
 function suiviProjet(d, nom) {
   const n = norm(nom || ''), L = (d.projects || []).filter(p => norm(p.name) === n), M = L.length ? L : (d.projects || []).filter(p => norm(p.name).includes(n));
@@ -2963,20 +3107,20 @@ async function suiviEcrire(a) {
   const iso = /^\d{4}-\d{2}-\d{2}$/, date = String(a.date || '').trim();
   if (date && !iso.test(date)) return { t: 'Date attendue : AAAA-MM-JJ.', err: true };
   const id = pre => pre + Math.random().toString(36).slice(2, 10);
-  for (let essai = 0; essai < 2; essai++) { // 2e essai si l'appli Phant a écrit entre-temps (sha périmé)
-    const { sha, d } = await suiviGet(), { p, err } = suiviProjet(d, a.projet); if (err) return { t: err, err: true };
-    let msg, see;
+  return suiviMaj(d => {
+    const { p, err } = suiviProjet(d, a.projet); if (err) return { t: err, err: true };
     if (a.action === 'etape') {
-      const label = String(a.libelle || '').trim().slice(0, 90); if (!label) return { t: 'Libellé manquant.', err: true };
-      (p.steps = p.steps || []).push({ id: id('st_'), label, date, done: false }); msg = `Étape ajoutée à « ${p.name} » : ${label}`; see = `a ajouté l’étape « ${label} » à « ${p.name} » (suivi)`;
-    } else if (a.action === 'heure') {
+      const label = String(a.libelle || '').replace(/\s+/g, ' ').trim().slice(0, 90); if (!label) return { t: 'Libellé manquant.', err: true };
+      const n = noteDuProjet(p.id); // projet relié : la tâche va dans la note, l'automate en fait une étape
+      if (n) { appendTo(n, { text: `- [ ] ${label}`, task: true, due: date }); render(); return { t: `Tâche ajoutée à la note de « ${p.name} » : ${label}`, see: `a ajouté « ${label} » à « ${p.name} »`, path: n, fini: true }; }
+      (p.steps = p.steps || []).push({ id: id('st_'), label, date, done: false }); return { t: `Étape ajoutée à « ${p.name} » : ${label}`, see: `a ajouté l’étape « ${label} » à « ${p.name} » (suivi)` };
+    }
+    if (a.action === 'heure') {
       const min = Number(a.minutes); if (!(min > 0 && min <= 1440)) return { t: 'Minutes invalides (1 à 1440).', err: true };
-      (d.sessions = d.sessions || []).push({ id: id('s_'), projectId: p.id, stepId: '', date: date || today(), durationSeconds: Math.round(min * 60), category: 'Production', notes: '' }); msg = `${min} min ajoutées à « ${p.name} »`; see = `a noté ${min} min sur « ${p.name} » (suivi)`;
-    } else return { t: 'Action inconnue.', err: true };
-    d.updatedAt = new Date().toISOString();
-    try { await gh('/contents/' + SUIVI_F, { method: 'PUT', body: { message: 'Suivi : ' + msg, content: btoa(unescape(encodeURIComponent(JSON.stringify(d, null, 2)))), branch: cfg.branch, sha } }); return { t: msg + '.', see }; }
-    catch (e) { if (e.status !== 409 && e.status !== 422 || essai) throw e; }
-  }
+      (d.sessions = d.sessions || []).push({ id: id('s_'), projectId: p.id, stepId: '', date: date || today(), durationSeconds: Math.round(min * 60), category: 'Production', notes: '' }); return { t: `${min} min ajoutées à « ${p.name} »`, see: `a noté ${min} min sur « ${p.name} » (suivi)` };
+    }
+    return { t: 'Action inconnue.', err: true };
+  });
 }
 async function aiTool(name, a) {
   if (name === 'suivi_lire') return suiviLire(a).catch(e => ({ t: 'Suivi illisible : ' + e.message, err: true }));

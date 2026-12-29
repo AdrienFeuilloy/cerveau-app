@@ -959,3 +959,11 @@ details.pfold>summary{font-size:17px}details.pfold[open]>summary{margin-bottom:6
 .nt{overflow:hidden}.nt b.miss{color:var(--mut);font-style:italic}
 .nt .nth,.nt b{min-width:0}.nt b{word-break:break-word}
 .nt b{flex:1;overflow-wrap:anywhere}.nact{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.nact .nthand,.nact .nmv{position:static;padding:4px 8px}
+
+/* Projets clients PhantStudio (v2.77.0) */
+.phc{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:12px 0 8px;font-size:14px;color:var(--ink2)}.phc a{color:var(--acc);text-decoration:none;padding:6px 0}.phc b{font:600 18px var(--serif,Georgia,serif);color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}
+.phm{font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.phb{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.phg{display:grid;grid-template-columns:1.5fr 1fr .8fr;gap:8px;margin-bottom:6px}.phk{display:block;min-width:0;background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:9px 11px}.phk small{display:block;font:10.5px var(--mono);color:var(--mut);margin-bottom:3px}.phk b{display:block;font:600 15px/1.2 var(--serif,Georgia,serif);color:var(--ink);overflow-wrap:anywhere}
+.phj small{display:block;font:11px var(--mono);color:var(--mut)}.ph2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.phx{margin:14px 0}.phx a.btn{text-align:center;text-decoration:none}
+.tool[hidden],.ed[hidden]{display:none}
