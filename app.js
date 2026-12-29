@@ -855,13 +855,12 @@ function persoHTML() {
   const v = ext['JSON_VIOLETTE.json']?.d, t = today(), LB = { breakfast: 'Matin', lunch: 'Midi', snack: 'Goûter', dinner: 'Soir', fresh: 'Frais' };
   const p = v?.plans[['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()]] || {};
   const meals = Object.keys(LB).filter(k => (p[k] || []).length).map(k => `<span class="vm"><i>${LB[k]}</i>${esc(p[k].map(x => x.name).join(', '))}</span>`).join('');
-  const hr = d => { const w = travail(d); return w ? (w.off ? (w.nom ? `repos (${w.nom})` : 'jour off') : `${w[0]} → pause midi ${w[1]}`) : ''; };
+  const hr = d => { const w = travail(d); return w ? (w.off ? (w.nom ? `repos (${w.nom})` : 'jour off') : `${w[0]} · pause ${w[1]}`) : ''; };
   let n = 0; while (n < 7 && !hr(addDays(t, n))) n++;
   const work = n === 0 ? hr(t) : n < 7 ? `pas aujourd’hui · ${frDate(addDays(t, n), { weekday: 'long' })} ${hr(addDays(t, n))}` : '';
   if (!meals && !v && !work) return '';
-  return `<details class="perso"${UI.perso ? ' open' : ''}><summary><i class="dot"></i>Violette et travail</summary><div class="box2">`
-    + (v ? `<div class="l"><i>Violette</i><span class="pl-b">${meals || '<span class="vm">Pas de menu prévu</span>'}</span></div>` : '')
-    + (work ? `<div class="l"><i>Travail</i><span>${esc(work)}</span></div>` : '') + `</div></details>`;
+  return `<div class="perso"><div class="psh">${v ? '<b><i class="dot"></i>Violette</b>' : ''}${work ? `<span><i>Travail</i>${esc(work)}</span>` : ''}</div>`
+    + (v ? `<div class="psm">${meals || '<span class="vm">Pas de menu prévu</span>'}</div>` : '') + `</div>`;
 }
 function todayPills() {
   const out = [];
@@ -1297,7 +1296,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.80.0</p>
+      <p class="foot">Cerveau · v2.81.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1384,16 +1383,16 @@ function vToday(I, lateAll) {
     : revDue ? `Tout est calme. C'est <em>le bon moment pour la revue</em> de la semaine.`
     : esc(ditA('calme', 0));
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inF(t)).length, nin = presque(ninetyItems(I));
-  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 12)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') + ' aujourd’hui' : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · niveau ${sedNiv()}` : ''}</span></div>`;
+  const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 10)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · niveau ${sedNiv()}` : ''}</span></div>`;
   const pose = humeurPose({ late: late.length, done: I.tasks.filter(t => t.done && t.doneAt === today()).length });
   const runa = `<div class="runa"><div class="rune" data-act="doux" role="button" tabindex="0" aria-pressed="${estDoux()}" aria-label="Mode discret">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p></div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
   tphGet();
   const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
   W.runa = { n: 'Runa', h: runa };
-  W.maint = { n: 'Et maintenant ?', h: `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b><small>Une seule chose, formulée en défi.</small>'}</span></button>` };
+  W.maint = { n: 'Et maintenant ?', h: `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b>'}</span></button>` };
   W.ajout = { n: 'Ajouter une tâche', h: ajoutHTML(I) };
-  W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque finis${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message délicat</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour'}</button><button class="rchip" data-act="accueil"><span aria-hidden="true">♪</span>Mon accueil</button>${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">♪</span>Musique</a>` : ''}</div>` };
+  W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips"><button class="rchip" data-act="presque">${runeSvg('berkano')}Presque${nin.length ? `<b>${nin.length}</b>` : ''}</button><button class="rchip" data-act="delicat">${runeSvg('othala')}Message</button><button class="rchip hot" data-act="recap">${ico('review', 15)}${mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap soir' : 'Récap'}</button><button class="rchip" data-act="accueil"><span aria-hidden="true">♪</span>Accueil</button>${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">♪</span>Musique</a>` : ''}</div>` };
   W.vic = { n: 'Victoires', h: vic };
   W.n_faire = { n: TUILES.n_faire[0], h: stat('data-go="taches"', 'À faire', nT, late.length ? `dont ${late.length} en retard` : nT ? 'rien en retard' : 'journée libre', late.length, mot(late.length ? 'retard' : nT ? 'faire' : 'libre')) };
   const rdv = prochainRdv();
@@ -1438,6 +1437,8 @@ function vToday(I, lateAll) {
 // Réglages sur l'appareil : UI.tod (voir tuiles.js). Organiser = glisser (appui long) ou ⋯ › ↑ ↓.
 let tedit = false;
 const tod_ = () => (UI.tod ||= {});
+// Une seule fois : « Violette et travail » remonte sous Runa, même si l'accueil a déjà été réorganisé
+if (!UI.persoHaut) { if (UI.tod?.ord) { const l = ordre(UI.tod).filter(i => i !== 'perso'); l.splice(l.indexOf('runa') + 1, 0, 'perso'); UI.tod.ord = l; } UI.persoHaut = 1; write('ui', UI); }
 const wNom = id => epingle(id) ? titleOf(id.slice(2)) : TUILES[id]?.[0] || id;
 const wLarg = id => largeur(id, UI.tod?.l), wVisible = id => visible(id, UI.tod?.v);
 function prochainRdv() {
@@ -1840,7 +1841,6 @@ function bindView() {
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
   $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); plier(); });
   $$('details.para').forEach(d => d.ontoggle = () => { UI.open[d.dataset.k] = d.open; saveUI(); plier(); });
-  $$('details.perso').forEach(d => d.ontoggle = () => { UI.perso = d.open; saveUI(); if (!d.isConnected) render(); }); // écran redessiné entre-temps : on le redessine avec le bon état
   $('#nqNew')?.addEventListener('click', () => editNote(null, { title: nq.trim() }));
   const qi = $('#nq'); if (qi) qi.oninput = () => { nq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; track(); render(); const n = $('#nq'); n.focus(); n.setSelectionRange(p, p); }, 250); };
   const qT = $('#qT'); if (qT) {

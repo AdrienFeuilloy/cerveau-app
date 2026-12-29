@@ -4,13 +4,13 @@ import { ranger } from './dossiers.js';
 
 // id → [nom, largeur par défaut (f = pleine, h = demi), visible par défaut (0 = proposée mais masquée)]
 export const TUILES = {
-  runa: ['Runa', 'f'], maint: ['Et maintenant ?', 'f'], ajout: ['Ajouter une tâche', 'f'], acces: ['Raccourcis de Runa', 'f'], vic: ['Victoires', 'f'],
+  runa: ['Runa', 'f'], perso: ['Violette et travail', 'f'], maint: ['Et maintenant ?', 'f'], ajout: ['Ajouter une tâche', 'f'], acces: ['Raccourcis de Runa', 'f'], vic: ['Victoires', 'f'],
   n_faire: ['Chiffre : à faire', 'h'], n_rdv: ['Chiffre : prochain rendez-vous', 'h'], n_boite: ['Chiffre : boîte', 'h'], n_presque: ['Chiffre : presque finis', 'h'],
   n_semaine: ['Chiffre : cette semaine', 'h', 0], n_fait: ['Chiffre : faites aujourd’hui', 'h', 0],
   g_courbe: ['Courbe : tâches faites en 14 jours', 'h'], prog: ['Progression du jour', 'h'], g_semaine: ['Barres : charge de la semaine', 'f'],
   g_domaines: ['Anneau : répartition par domaine', 'h', 0], g_projets: ['Avancement des projets', 'h', 0],
   taches: ['À faire aujourd’hui', 'f'], agenda: ['Agenda du jour', 'f'], sansdate: ['Une tâche sans date', 'f'],
-  perso: ['Violette et travail', 'f'], pills: ['PhantStudio et applis', 'f'], duo: ['Journal et revue', 'f'], asks: ['Pour l’assistant', 'f'],
+  pills: ['PhantStudio et applis', 'f'], duo: ['Journal et revue', 'f'], asks: ['Pour l’assistant', 'f'],
 };
 // Tuiles sans cadre propre (elles ont déjà leur style) : pas de couleur à choisir
 export const NUES = new Set(['runa', 'maint', 'ajout', 'acces', 'vic']);
