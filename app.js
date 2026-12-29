@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.73.3</p>
+      <p class="foot">Cerveau · v2.73.4</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2336,6 +2336,12 @@ function tilesHTML(x, S, col) {
     .sort((a, b) => a.fini - b.fini || b.late - a.late || (a.y.fm.echeance || '9').localeCompare(b.y.fm.echeance || '9') || byTitle(a.y, b.y));
   return R.length ? `<div class="stiles">${R.map(({ y, ts, d, nx, late, fini }) => `<button class="stile${fini ? ' fini' : ''}" data-open="${esc(y.path)}" style="--c:${col(y)}"><b>${esc(y.title)}${fini ? ' ✓' : ''}</b><span class="n">${d} / ${ts.length} faites</span><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="s">${late ? `<em class="late">${late} en retard</em> · ` : ''}${fini ? 'Terminé' : nx ? esc(sansEtiq(nx.text)) : 'Aucune tâche'}</span><span class="e">${!fini && nx?.due ? 'prochaine : ' + esc(dueLabel(nx.due)) + ' · ' : ''}${isISO(y.fm.echeance) ? 'fin ' + esc(frDate(y.fm.echeance, { day: 'numeric', month: 'short' })) : 'sans échéance'}</span></button>`).join('')}</div>` : '';
 }
+const semaineCle = t => t.path + '|' + t.text;
+function semaineTasks(x, subs) { // tâches ouvertes du projet et de ses sous-projets jusqu'à lundi, dans l'ordre rangé à la main
+  const lim = lundiProchain(), ord = (read('ordp', {}) || {})[x.path] || [], rg = t => { const i = ord.indexOf(semaineCle(t)); return i < 0 ? 1e4 : i; };
+  return [x, ...subs].flatMap(y => tasksOf(y).map(t => ({ ...t, sp: y === x ? null : y }))).filter(t => !t.done && t.due && t.due <= lim && !(t.start > today()))
+    .sort((a, b) => rg(a) - rg(b) || a.due.localeCompare(b.due) || a.line - b.line);
+}
 function projetTop(x) {
   if (x.kind !== 'projet') return '';
   const subs = subsOf(x), sorted = [...subs].sort(byTitle), col = y => SPC[sorted.indexOf(y) % SPC.length], e = x.fm.echeance;
@@ -2344,9 +2350,7 @@ function projetTop(x) {
     const n = daysTo(e), tot = isISO(x.fm.cree) ? Math.max(1, daysTo(e) - daysTo(x.fm.cree)) : 0, pct = tot ? Math.min(100, Math.max(0, Math.round((tot - n) * 100 / tot))) : 0;
     cd = `<div class="jal"><b>${Math.abs(n)}</b><div><small>${n < 0 ? `jour${n < -1 ? 's' : ''} de retard` : n === 0 ? 'c’est aujourd’hui' : `jour${n > 1 ? 's' : ''} avant le ${esc(frDate(e, { day: 'numeric', month: 'long' }))}`}</small><span class="bar"><i style="width:${pct}%"></i></span></div></div>`;
   }
-  const lim = lundiProchain(), cle = t => t.path + '|' + t.text, ord = (read('ordp', {}) || {})[x.path] || [], rg = t => { const i = ord.indexOf(cle(t)); return i < 0 ? 1e4 : i; };
-  const T = [x, ...subs].flatMap(y => tasksOf(y).map(t => ({ ...t, sp: y === x ? null : y }))).filter(t => !t.done && t.due && t.due <= lim && !(t.start > today()))
-    .sort((a, b) => rg(a) - rg(b) || a.due.localeCompare(b.due) || a.line - b.line);
+  const cle = t => t.path + '|' + t.text, T = semaineTasks(x, subs);
   const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<a href="#" class="spc" data-open="${esc(t.sp.path)}" style="background:${col(t.sp)}">${esc(t.sp.title)}</a>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : daysTo(t.due) <= 1 ? ' soon' : ''}"><b>${esc(dueLabel(t.due))}</b> · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
   const sub = !x.parent && x.fm.statut !== 'terminé' ? '<button class="spadd" id="nSub">+ Sous-projet</button>' : '';
   return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + tilesHTML(x, subs, col) : '') + sub;
@@ -2370,6 +2374,8 @@ function tacheEnSousProjet(t, L, i) {
 }
 function docHTML(x) {
   let h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
+  const vues = new Set(semaineTasks(x, subsOf(x)).filter(t => t.path === x.path).map(t => t.line)); // déjà dans « À faire d'ici lundi » : pas redites dans la liste
+  h = h.replace(/<div class="task [^>]*><button class="ck" data-tl="(\d+)".*?<\/span><\/div>/g, (m, i) => vues.has(+i) ? '' : m);
   // Projet : seuls l'objectif et les tâches restent ouverts, le reste (décisions, notes…) est replié ; une section qui contient des tâches reste ouverte
   const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), H = /^<h[34] [^>]*>(.*?)<\/h[34]>/;
   const out = S.map(p => { const m = H.exec(p); if (!m || p.includes('<div class="task ') || /^(objectif|tâches?)$/i.test(m[1].replace(/<[^>]+>/g, '').trim())) return p; return `<details class="pfold"><summary>${m[1]}</summary>${p.slice(m[0].length)}</details>`; });
