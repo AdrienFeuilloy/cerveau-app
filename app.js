@@ -10,6 +10,7 @@ import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi,
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { DOSSIER as CARTES, motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
+import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -1287,7 +1288,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.74.1</p>
+      <p class="foot">Cerveau · v2.75.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1529,7 +1530,7 @@ function vAFaire(I) {
 }
 // Projets en pause ou terminés (rarement utiles : rangés dans un panneau à part)
 // Tuiles de projets modulables (v2.74.0) : mêmes réglages que les dossiers de Notes (glisser, taille, couleur, masquer). Clés : UI.ord[clé], UI.bento['j:chemin'], UI.cache.
-let pedit = false, rafraichirCouche = null;
+let pedit = false, rafraichirCouche = null, nbEdit = false, nbKeep = false, nbPath = ''; const nbShut = new Set();
 function pjTile(p, I, { own, col, big }) {
   const id = 'j:' + p.path, subs = own ? [] : subsOf(p, I), ts = [p, ...subs].flatMap(tasksOf), td = today(), e = p.fm.echeance;
   const o = ts.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), d = ts.length - o.length, retard = o.filter(t => t.due && t.due < td).length;
@@ -2380,13 +2381,23 @@ function tacheEnSousProjet(t, L, i) {
   closeLayer(() => render()); render(); openNote(np);
   undoToast(`« ${titleOf(np)} » est un sous-projet`, () => { deleteNote(np); saveNote(t.path, old); render(); });
 }
+function notesHTML(x, s, off) { // section « Notes » d'un projet : une tuile par note, rangées en dossiers (sous-titres « ### »)
+  const C = s.items.map(z => z.cible), pre = C.length > 1 && C.every(c => c.includes(' - ')) && C.every(c => c.split(' - ')[0] === C[0].split(' - ')[0]) ? C[0].split(' - ')[0] + ' - ' : '';
+  const tuile = z => { const fp = findByTitle(z.cible), y = fp && notes[fp] ? info(fp) : null, t = esc(pre ? z.cible.slice(pre.length) : z.cible);
+    return `<div class="nt" data-nl="${z.i + off}" data-wl="${esc(z.cible)}"><span class="nth">${dot(y?.dom)}<b class="${fp ? '' : 'miss'}">${t}</b></span>${z.texte ? `<small>${esc(plain(z.texte).replace(/\s*\(\d{4}-\d{2}-\d{2}\)\s*$/, ''))}</small>` : ''}${nbEdit ? `<span class="nact"><span class="nthand" aria-label="Glisser vers un dossier">⠿</span><button class="nmv" data-nbmv="${z.i + off}" aria-label="Déplacer">⋯</button></span>` : ''}</div>`; };
+  const grille = d => { const l = s.items.filter(z => z.dossier === d); return `<div class="nbg" data-dir="${esc(d)}">${l.map(tuile).join('') || (nbEdit ? '<p class="nbvide">Glisse une note ici</p>' : '')}</div>`; };
+  const fermé = d => nbShut.has(x.path + '|' + d);
+  return `<div class="nbx${nbEdit ? ' nbed' : ''}"><div class="nbt"><button class="spc2" data-nbedit>${nbEdit ? '✓ Terminé' : '✎ Organiser'}</button>${nbEdit ? '<button class="spc2" data-nbnew>+ Dossier</button>' : ''}</div>${s.items.some(z => !z.dossier) || nbEdit ? grille('') : ''}${s.dossiers.map(d => `<section class="nbf" data-dir="${esc(d)}"><div class="nbh"><button data-nbf="${esc(d)}">${fermé(d) ? '▸' : '▾'} ${esc(d)}<span>${s.items.filter(z => z.dossier === d).length}</span></button>${nbEdit ? `<button class="nmv" data-nbfm="${esc(d)}" aria-label="Dossier">⋯</button>` : ''}</div>${fermé(d) ? '' : grille(d)}</section>`).join('')}</div>`;
+}
 function docHTML(x) {
-  let h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
+  const off = notes[x.path].text.split('\n').length - x.body.split('\n').length, ns = x.kind === 'projet' ? lireNotes(x.body) : null; let body = x.body;
+  if (ns) { const L = body.split('\n'); for (let i = ns.debut + 1; i < ns.fin; i++) L[i] = i === ns.debut + 1 ? '§§NB§§' : ''; body = L.join('\n'); }
+  let h = md(noCpt(body), off); if (ns) h = h.replace(/<p[^>]*>§§NB§§<\/p>/, notesHTML(x, ns, off)); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
   const vues = new Set(semaineTasks(x, subsOf(x)).filter(t => t.path === x.path).map(t => t.line)); // déjà dans « À faire d'ici lundi » : pas redites dans la liste
   h = h.replace(/<div class="task [^>]*><button class="ck" data-tl="(\d+)".*?<\/span><\/div>/g, (m, i) => vues.has(+i) ? '' : m);
   // Projet : seuls l'objectif et les tâches restent ouverts, le reste (décisions, notes…) est replié ; une section qui contient des tâches reste ouverte
   const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), H = /^<h[34] [^>]*>(.*?)<\/h[34]>/;
-  const out = S.map(p => { const m = H.exec(p); if (!m || p.includes('<div class="task ') || /^(objectif|tâches?)$/i.test(m[1].replace(/<[^>]+>/g, '').trim())) return p; return `<details class="pfold"><summary>${m[1]}</summary>${p.slice(m[0].length)}</details>`; });
+  const out = S.map(p => { const m = H.exec(p); if (!m || p.includes('<div class="task ') || (nbKeep && p.includes('class="nbx')) || /^(objectif|tâches?)$/i.test(m[1].replace(/<[^>]+>/g, '').trim())) return p; return `<details class="pfold"><summary>${m[1]}</summary>${p.slice(m[0].length)}</details>`; });
   const k = S.findIndex(p => /^<h[34] [^>]*>(?:<[^>]+>)*objectif/i.test(p));
   out.splice(k >= 0 ? k + 1 : 0, 0, projetTop(x)); return out.join('');
 }
@@ -2397,7 +2408,7 @@ function qaHTML(x) {
 }
 function openNote(path) {
   if (!notes[path]) return toast('Note introuvable');
-  pedit = false;
+  pedit = false; if (nbPath !== path) { nbEdit = false; nbKeep = false; nbPath = path; } // les feuilles (déplacer, nommer) rouvrent la note : on garde le mode Organiser
   if (kindOf(path) === 'fil') { const f = threadParent(path); if (f) return openThread(f.path, f.line, f.raw); }
   let x = info(path);
   if (x.fm.type === 'liste' && /^\s*[-*+] (?!\[[ xX]\])\S/m.test(x.body)) { saveNote(path, notes[path].text.replace(/^(\s*)[-*+] (?!\[[ xX]\])(?=\S)/gm, '$1- [ ] ')); x = info(path); } // liste : les puces déjà là deviennent des cases
@@ -2446,6 +2457,30 @@ function openNote(path) {
     const o = e.target.closest('[data-pedit]'), f = e.target.closest('[data-fmenu]'), r = e.target.closest('[data-praz]');
     if (o) { pedit = !pedit; return redraw(); } if (f) return tileSheet(f.dataset.fmenu);
     if (r) { pjReset(r.dataset.praz, subsOf(info(path))); redraw(); }
+  });
+  const ecrire = (t, msg) => { const old = notes[path].text; saveNote(path, t); redraw(); if (msg) undoToast(msg, () => { saveNote(path, old); redraw(); }); };
+  const nomSheet = (titre, v, ok) => { const p = layer(titre, `<div class="fld"><label for="nbN">Nom</label><input id="nbN" value="${esc(v)}" autocomplete="off"></div><button class="btn block" id="nbOk">Valider</button>`); $('#nbOk', p).onclick = () => { const n = nettoyer($('#nbN', p).value); if (n) closeLayer(() => ok(n)); }; };
+  const versSheet = ln => { const s = lireNotes(notes[path].text); if (!s) return; const it = s.items.find(z => z.i === ln); if (!it) return;
+    const p = layer('Déplacer vers', `<div class="list">${['', ...s.dossiers].filter(d => d !== it.dossier).map(d => `<button class="btn line block" data-to="${esc(d)}">${d ? '▸ ' + esc(d) : 'Racine du projet'}</button>`).join('')}<button class="btn line block" data-to="+">+ Nouveau dossier…</button></div>`);
+    p.onclick = e => { const b = e.target.closest('[data-to]'); if (!b) return; const d = b.dataset.to;
+      if (d === '+') return closeLayer(() => nomSheet('Nouveau dossier', '', n => ecrire(deplacer(nouveauDossier(notes[path].text, n), ln, n), 'Note rangée')));
+      closeLayer(() => ecrire(deplacer(notes[path].text, ln, d), 'Note rangée')); }; };
+  $('#nMd', pan).addEventListener('click', e => { // dossiers de la section Notes
+    const g = k => e.target.closest(k); if (g('[data-nbedit],[data-nbnew],[data-nbf],[data-nbmv],[data-nbfm]')) nbKeep = true;
+    if (g('[data-nbedit]')) { nbEdit = !nbEdit; return redraw(); }
+    if (g('[data-nbnew]')) return nomSheet('Nouveau dossier', '', n => ecrire(nouveauDossier(notes[path].text, n)));
+    const f = g('[data-nbf]'); if (f) { const k = path + '|' + f.dataset.nbf; nbShut.has(k) ? nbShut.delete(k) : nbShut.add(k); return redraw(); }
+    const m = g('[data-nbmv]'); if (m) { e.stopPropagation(); return versSheet(+m.dataset.nbmv); }
+    const fm = g('[data-nbfm]'); if (fm) { const d = fm.dataset.nbfm, p = layer(d, `<button class="btn line block" data-a="ren">Renommer</button><button class="btn bad block" data-a="del">Supprimer le dossier (les notes restent)</button>`);
+      p.onclick = ev => { const a = ev.target.closest('[data-a]')?.dataset.a; if (a === 'ren') closeLayer(() => nomSheet('Renommer le dossier', d, n => ecrire(renommerDossier(notes[path].text, d, n)))); if (a === 'del') closeLayer(() => ecrire(supprimerDossier(notes[path].text, d), 'Dossier supprimé')); }; }
+  }, true);
+  $('#nMd', pan).addEventListener('pointerdown', e => { // glisser une note par sa poignée vers un dossier
+    const g = e.target.closest('.nthand'); if (!g) return; e.preventDefault();
+    const t = g.closest('.nt'), ln = +t.dataset.nl, gh = t.cloneNode(true); let cible = null; gh.classList.add('ghost'); gh.style.width = t.offsetWidth + 'px'; document.body.append(gh); t.classList.add('lift');
+    const off = () => pan.querySelectorAll('.nb-over').forEach(n => n.classList.remove('nb-over'));
+    const mv = ev => { gh.style.left = ev.clientX - 40 + 'px'; gh.style.top = ev.clientY - 24 + 'px'; const z = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-dir]'); off(); cible = z && pan.contains(z) ? z : null; cible?.classList.add('nb-over'); };
+    const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); gh.remove(); t.classList.remove('lift'); off(); if (cible && cible.dataset.dir !== (lireNotes(notes[path].text)?.items.find(z => z.i === ln)?.dossier ?? '')) ecrire(deplacer(notes[path].text, ln, cible.dataset.dir), 'Note rangée'); };
+    mv(e); document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   });
   $('#nMd', pan).addEventListener('click', e => { // case d'une tâche de « À faire d'ici lundi » : elle peut venir d'un sous-projet
     const b = e.target.closest('[data-wk]'); if (!b) return; const p = b.dataset.p, raw = notes[p]?.text.split('\n')[+b.dataset.l]; if (raw == null) return;

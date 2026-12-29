@@ -947,3 +947,15 @@ details.pfold>summary{font-size:17px}details.pfold[open]>summary{margin-bottom:6
 .pj.zl{border-left:4px solid var(--c)}.pj.zl .tv{display:none}.pj.zl .tl{inset:0;padding:4px 12px}
 .pj .tp{color:var(--ink)}
 .pj.zs,.pj.zw{grid-row:span 3}.pj.zt,.pj.zb{grid-row:span 5}
+.nbx{margin:6px 0 4px}.nbt{display:flex;gap:8px;margin-bottom:8px}.spc2{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--sheet);color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
+.nbg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin:6px 0 12px;min-height:10px}
+.nt{position:relative;display:flex;flex-direction:column;gap:4px;padding:11px 12px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;cursor:pointer;min-width:0}
+.nt .nth{display:flex;gap:7px;align-items:flex-start}.nt b{font:600 15px/1.25 var(--serif);color:var(--ink);overflow-wrap:anywhere}.nt small{color:var(--ink2);font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nt .dot{margin-top:5px;flex:none}
+.nthand{position:absolute;right:6px;bottom:4px;padding:6px 8px;font-size:18px;color:var(--mut);touch-action:none;cursor:grab}.nmv{position:absolute;right:4px;top:2px;background:none;border:0;font-size:20px;line-height:1;color:var(--ink2);padding:6px 8px;cursor:pointer}
+.nbf{margin:4px 0 12px;border:1px dashed transparent;border-radius:16px;padding:2px}.nbh{display:flex;justify-content:space-between;align-items:center;background:var(--sheet);border:1px solid var(--line);border-radius:14px}.nbh button:first-child{flex:1;text-align:left;background:none;border:0;padding:11px 12px;font:600 16px var(--serif);color:var(--ink);cursor:pointer}.nbh span{margin-left:8px;font:11px var(--mono);color:var(--mut)}.nbh .nmv{position:static}
+.nbvide{grid-column:1/-1;margin:0;padding:14px;border:1.5px dashed var(--line);border-radius:14px;text-align:center;color:var(--mut);font-size:13px}
+.nb-over{outline:2px dashed var(--acc);outline-offset:2px;border-radius:14px}.nt.lift{opacity:.35}.nt.ghost{position:fixed;z-index:9999;pointer-events:none;box-shadow:0 14px 30px rgba(0,0,0,.3);transform:rotate(-2deg);opacity:.95}
+.nt{overflow:hidden}.nt b.miss{color:var(--mut);font-style:italic}
+.nt .nth,.nt b{min-width:0}.nt b{word-break:break-word}
+.nt b{flex:1;overflow-wrap:anywhere}.nact{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.nact .nthand,.nact .nmv{position:static;padding:4px 8px}
