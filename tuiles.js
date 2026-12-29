@@ -4,7 +4,7 @@ import { ranger } from './dossiers.js';
 
 // id → [nom, largeur par défaut (f = pleine, h = demi), visible par défaut (0 = proposée mais masquée)]
 export const TUILES = {
-  runa: ['Runa', 'f'], perso: ['Violette et travail', 'f'], maint: ['Et maintenant ?', 'f'], ajout: ['Ajouter une tâche', 'f'], acces: ['Raccourcis de Runa', 'f'], vic: ['Victoires', 'f'],
+  runa: ['Runa', 'f'], perso: ['Menu de Violette', 'h'], boulot: ['Horaires de travail', 'h'], maint: ['Et maintenant ?', 'f'], ajout: ['Ajouter une tâche', 'f'], acces: ['Raccourcis de Runa', 'f'],
   n_faire: ['Chiffre : à faire', 'h'], n_rdv: ['Chiffre : prochain rendez-vous', 'h'], n_boite: ['Chiffre : boîte', 'h'], n_presque: ['Chiffre : presque finis', 'h'],
   n_semaine: ['Chiffre : cette semaine', 'h', 0], n_fait: ['Chiffre : faites aujourd’hui', 'h', 0],
   g_courbe: ['Courbe : tâches faites en 14 jours', 'h'], prog: ['Progression du jour', 'h'], g_semaine: ['Barres : charge de la semaine', 'f'],
@@ -13,11 +13,11 @@ export const TUILES = {
   pills: ['PhantStudio et applis', 'f'], duo: ['Journal et revue', 'f'], asks: ['Pour l’assistant', 'f'],
 };
 // Tuiles sans cadre propre (elles ont déjà leur style) : pas de couleur à choisir
-export const NUES = new Set(['runa', 'maint', 'ajout', 'acces', 'vic']);
+export const NUES = new Set(['runa', 'maint', 'ajout', 'acces']);
 export const epingle = id => id.startsWith('p:');
 export const ids = (pins = []) => [...Object.keys(TUILES), ...pins.map(p => 'p:' + p)];
-// Seuls les chiffres, les graphiques, la progression et les notes épinglées tiennent en demi-largeur : une liste de tâches y serait illisible
-export const demiOk = id => epingle(id) || id.startsWith('n_') || id.startsWith('g_') || id === 'prog';
+// Seuls les chiffres, les graphiques, la progression, le menu, les horaires et les notes épinglées tiennent en demi-largeur : une liste de tâches y serait illisible
+export const demiOk = id => epingle(id) || id.startsWith('n_') || id.startsWith('g_') || ['prog', 'perso', 'boulot'].includes(id);
 export const largeur = (id, l = {}) => !demiOk(id) ? 'f' : l[id] || TUILES[id]?.[1] || 'h';
 export const visible = (id, v = {}) => v[id] ?? (TUILES[id]?.[2] ?? 1) === 1;
 // Toutes les tuiles (masquées comprises) dans l'ordre choisi ; les nouvelles viennent à la suite
