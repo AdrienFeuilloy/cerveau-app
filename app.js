@@ -1287,7 +1287,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.71.0</p>
+      <p class="foot">Cerveau · v2.72.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1841,7 +1841,7 @@ function bindView() {
    De loin les domaines, au milieu les notes, de près les tâches. Les notes nouvelles naissent en direct.
    ========================================================== */
 let net = null;
-function openNet() {
+function openNet(focus) {
   if (net) return;
   const el = document.createElement('div'); el.className = 'net';
   el.innerHTML = `<canvas aria-label="Réseau des notes"></canvas>
@@ -2021,6 +2021,7 @@ function openNet() {
   function close() { alive = false; removeEventListener('resize', size); el.remove(); document.body.style.overflow = ''; net = null; }
   addEventListener('resize', size); size(); colors();
   refresh(); for (let i = 0; i < 260; i++) step(); fit();
+  { const f = focus && N.find(m => m.path === focus); if (f) { sel = f; cam.x = f.x; cam.y = f.y; cam.k = Math.max(cam.k, 1.4); showCard(); } } // depuis une note : on arrive sur elle, la fiche liste ses voisins directs
   requestAnimationFrame(frame);
   net = { refresh, close };
 }
@@ -2315,12 +2316,31 @@ function rayonsHTML(h, x) {
 const subsOf = (x, I = buildIndex()) => I.idx.filter(y => y.kind === 'projet' && y.parent && y.path !== x.path && norm(y.parent) === norm(x.title));
 function subsHTML(x) {
   const up = x.parent && findByTitle(x.parent);
-  if (up && notes[up]) return `<p class="hint"><a href="#" data-open="${esc(up)}">‹ Sous-projet de « ${esc(titleOf(up))} »</a></p>`;
-  if (x.kind !== 'projet') return '';
-  const S = subsOf(x).map(y => { const ts = tasksOf(y), o = ts.filter(t => !t.done), nx = o[0], late = o.filter(t => t.due && t.due < today()).length; return { y, ts, d: ts.length - o.length, nx, late, fini: ts.length > 0 && !o.length || y.fm.statut === 'terminé' }; })
+  return up && notes[up] ? `<p class="hint"><a href="#" data-open="${esc(up)}">‹ Sous-projet de « ${esc(titleOf(up))} »</a></p>` : '';
+}
+// Page projet (v2.72.0) : compte à rebours, « À faire d'ici lundi » (tâches du projet et de ses sous-projets, ordre rangé à la main sur l'appareil), tuiles de sous-projets, bouton + Sous-projet
+const SPC = ['#2f7fa3', '#c4552d', '#7a5bb5', '#a88a1f', '#1f6b4f', '#b0407e'];
+const sansEtiq = t => plain(t).replace(/[🔺⏫🔼🔽⏬]/gu, '').replace(/(\s·\s[\wÀ-ÿ-]+( [\wÀ-ÿ-]+)?){1,3}\s*$/u, '').trim(); // retire la priorité et les étiquettes « · Site · dépôt » en fin de tâche
+const lundiProchain = () => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() + ((1 - d.getDay() + 7) % 7 || 7)); return todayISO(d); };
+function tilesHTML(x, S, col) {
+  const R = S.map(y => { const ts = tasksOf(y), o = ts.filter(t => !t.done), nx = o.find(t => t.due) || o[0], late = o.filter(t => t.due && t.due < today()).length; return { y, ts, d: ts.length - o.length, nx, late, fini: ts.length > 0 && !o.length || y.fm.statut === 'terminé' }; })
     .sort((a, b) => a.fini - b.fini || b.late - a.late || (a.y.fm.echeance || '9').localeCompare(b.y.fm.echeance || '9') || byTitle(a.y, b.y));
-  if (!S.length) return '';
-  return `<div class="stiles">${S.map(({ y, ts, d, nx, late, fini }) => `<button class="stile${fini ? ' fini' : ''}" data-open="${esc(y.path)}" style="--c:${sc(y.dom || x.dom)}"><b>${esc(y.title)}${fini ? ' ✓' : ''}</b><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="s">${late ? `<em class="late">${late} en retard</em> · ` : ''}${fini ? 'Terminé' : nx ? esc(plain(nx.text)) : 'Aucune tâche'}</span></button>`).join('')}</div>`;
+  return R.length ? `<div class="stiles">${R.map(({ y, ts, d, nx, late, fini }) => `<button class="stile${fini ? ' fini' : ''}" data-open="${esc(y.path)}" style="--c:${col(y)}"><b>${esc(y.title)}${fini ? ' ✓' : ''}</b><span class="n">${d} / ${ts.length} faites</span><span class="bar"><i style="width:${ts.length ? Math.round(d * 100 / ts.length) : 0}%"></i></span><span class="s">${late ? `<em class="late">${late} en retard</em> · ` : ''}${fini ? 'Terminé' : nx ? esc(sansEtiq(nx.text)) : 'Aucune tâche'}</span><span class="e">${!fini && nx?.due ? 'prochaine : ' + esc(dueLabel(nx.due)) + ' · ' : ''}${isISO(y.fm.echeance) ? 'fin ' + esc(frDate(y.fm.echeance, { day: 'numeric', month: 'short' })) : 'sans échéance'}</span></button>`).join('')}</div>` : '';
+}
+function projetTop(x) {
+  if (x.kind !== 'projet') return '';
+  const subs = subsOf(x), sorted = [...subs].sort(byTitle), col = y => SPC[sorted.indexOf(y) % SPC.length], e = x.fm.echeance;
+  let cd = '';
+  if (isISO(e) && !x.parent && x.fm.statut !== 'terminé') {
+    const n = daysTo(e), tot = isISO(x.fm.cree) ? Math.max(1, daysTo(e) - daysTo(x.fm.cree)) : 0, pct = tot ? Math.min(100, Math.max(0, Math.round((tot - n) * 100 / tot))) : 0;
+    cd = `<div class="jal"><b>${Math.abs(n)}</b><div><small>${n < 0 ? `jour${n < -1 ? 's' : ''} de retard` : n === 0 ? 'c’est aujourd’hui' : `jour${n > 1 ? 's' : ''} avant le ${esc(frDate(e, { day: 'numeric', month: 'long' }))}`}</small><span class="bar"><i style="width:${pct}%"></i></span></div></div>`;
+  }
+  const lim = lundiProchain(), cle = t => t.path + '|' + t.text, ord = (read('ordp', {}) || {})[x.path] || [], rg = t => { const i = ord.indexOf(cle(t)); return i < 0 ? 1e4 : i; };
+  const T = [x, ...subs].flatMap(y => tasksOf(y).map(t => ({ ...t, sp: y === x ? null : y }))).filter(t => !t.done && t.due && t.due <= lim && !(t.start > today()))
+    .sort((a, b) => rg(a) - rg(b) || a.due.localeCompare(b.due) || a.line - b.line);
+  const wk = T.length ? `<div class="wkb"><h3 class="wkh">À faire d’ici lundi<span>${T.length} tâche${T.length > 1 ? 's' : ''} · glisse pour ordonner</span></h3>${T.map(t => `<div class="wk" data-k="${esc(cle(t))}"><button class="ck" data-wk data-p="${esc(t.path)}" data-l="${t.line}" aria-label="Cocher"></button><div class="wt"><p>${t.sp ? `<span class="spc" style="background:${col(t.sp)}">${esc(t.sp.title)}</span>` : ''}${esc(sansEtiq(t.text))}</p><div class="d${t.due < today() ? ' late' : ''}">${esc(dueLabel(t.due))} · ${esc(frDate(t.due, { day: 'numeric', month: 'short' }))}</div></div><span class="pg" aria-label="Déplacer">⠿</span></div>`).join('')}</div>` : '';
+  const sub = !x.parent && x.fm.statut !== 'terminé' ? '<button class="spadd" id="nSub">+ Sous-projet</button>' : '';
+  return cd + wk + (subs.length ? `<h3 class="wkh">Sous-projets<span>${subs.length}</span></h3>` + tilesHTML(x, subs, col) : '') + sub;
 }
 function sousProjetSheet(path) {
   const x = info(path), pan = layer('Nouveau sous-projet', `<div class="fld"><label for="spN">Nom</label><input id="spN" placeholder="Ex. Site, Logo, Papeterie…" autocomplete="off"></div><button class="btn block" id="spOk">Créer dans « ${esc(x.title)} »</button>`);
@@ -2341,8 +2361,11 @@ function tacheEnSousProjet(t, L, i) {
 }
 function docHTML(x) {
   let h = md(noCpt(x.body), notes[x.path].text.split('\n').length - x.body.split('\n').length); if (x.fm.type === 'liste') h = rayonsHTML(h, x); if (x.kind !== 'projet') return h;
-  const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), i = S.findIndex(s => s.includes('<div class="task ')), avant = S.slice(0, i).join('');
-  return i > 0 && avant.replace(/<[^>]+>/g, '').length > 400 ? S[i] + avant + S.slice(i + 1).join('') : h;
+  // Projet : seuls l'objectif et les tâches restent ouverts, le reste (décisions, notes…) est replié ; une section qui contient des tâches reste ouverte
+  const S = h.split(/(?=<h[34] data-ln="[\d-]+" data-lv="[12]">)/), H = /^<h[34] [^>]*>(.*?)<\/h[34]>/;
+  const out = S.map(p => { const m = H.exec(p); if (!m || p.includes('<div class="task ') || /^(objectif|tâches?)$/i.test(m[1].replace(/<[^>]+>/g, '').trim())) return p; return `<details class="fold"><summary>${m[1]}</summary>${p.slice(m[0].length)}</details>`; });
+  const k = S.findIndex(p => /^<h[34] [^>]*>(?:<[^>]+>)*objectif/i.test(p));
+  out.splice(k >= 0 ? k + 1 : 0, 0, projetTop(x)); return out.join('');
 }
 const noCpt = b => b.replace(/^- Compteurs : .*$/gm, ''); // anciennes lignes de compteurs du journal : plus affichées (les chiffres sont dans JSON_COMPTEURS.json)
 function qaHTML(x) {
@@ -2371,13 +2394,11 @@ function openNote(path) {
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
-    ${back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
-    <div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
-      ${isProj && !x.parent && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nSub">+ Sous-projet</button>' : ''}
-      ${isProj && x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}
+    ${isProj ? `<div class="bl">${back.length ? `<details><summary>${back.length} note${back.length > 1 ? 's la citent' : ' la cite'}</summary><div class="list">${back.map(y => noteRow(y)).join('')}</div></details>` : '<span class="hint">Aucune note ne la cite</span>'}<button class="btn line sm" data-neuron>◎ Voir le neurone</button></div>` : back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
+    ${isProj ? `<div class="btns pact"><button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>${x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}<button class="btn line" id="nMore" aria-label="Plus d’actions" aria-expanded="false">⋯</button></div><div class="pmenu" id="nMenu" hidden><button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${cfg.aiKey ? `<button class="btn line" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn bad" id="nDel">Supprimer…</button></div><p class="path">${esc(path)}</p>` : `<div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
-    <p class="path">${esc(path)}</p>`, { page: true, re: { path }, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
+    <p class="path">${esc(path)}</p>`}`, { page: true, re: { path }, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
   const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
   const redraw = () => { const y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); render(); };
@@ -2395,6 +2416,17 @@ function openNote(path) {
     const v = f.firstElementChild.value.trim(), r = f.dataset.ray; if (!v) return;
     quickAdd(path, r, v, 'case'); vibrate(); redraw();
     [...pan.querySelectorAll('.rayf')].find(g => g.dataset.ray === r)?.firstElementChild.focus();
+  });
+  $('#nMd', pan).addEventListener('click', e => { // case d'une tâche de « À faire d'ici lundi » : elle peut venir d'un sous-projet
+    const b = e.target.closest('[data-wk]'); if (!b) return; const p = b.dataset.p, raw = notes[p]?.text.split('\n')[+b.dataset.l]; if (raw == null) return;
+    if (toggleLine(p, +b.dataset.l, raw)) ping(b); redraw();
+  });
+  $('#nMd', pan).addEventListener('pointerdown', e => { // glisser une ligne par sa poignée ; l'ordre est gardé sur l'appareil
+    const g = e.target.closest('.wk .pg'); if (!g) return; e.preventDefault();
+    const r = g.closest('.wk'), l = r.parentNode; r.classList.add('lift');
+    const mv = ev => { const s = [...l.querySelectorAll('.wk')].filter(z => z !== r); for (const z of s) { const q = z.getBoundingClientRect(); if (ev.clientY < q.top + q.height / 2) return z.before(r); } s.at(-1)?.after(r); };
+    const up = () => { r.classList.remove('lift'); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); const o = read('ordp', {}) || {}; o[path] = [...l.querySelectorAll('.wk')].map(z => z.dataset.k); write('ordp', o); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   });
   const qa = $('#nQa', pan);
   if (qa) {
@@ -2416,6 +2448,8 @@ function openNote(path) {
   on('#nChat', () => chat('', path));
   on('#nGrill', () => chat(`Questionne-moi sur « ${x.title} » pour éprouver ce qu’il y a dedans : une seule question à la fois, avec ta réponse conseillée, et ne passe à la suivante qu’après ma réponse. Quand plus aucun point n’est flou, propose de ranger le résumé de mes réponses dans ma Boîte.`, path));
   on('#nSub', () => sousProjetSheet(path));
+  on('#nMore', e => { const m = $('#nMenu', pan); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', String(!m.hidden)); });
+  on('[data-neuron]', () => leaveLayers(() => openNet(path)));
   on('#nEnd', () => { setFm(path, { statut: 'terminé', fini: today() }); const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); vibrate(); toast('Bravo ! Projet rangé dans les archives'); render(); openNote(np); });
   on('#nTip', () => tipSheet(path));
   on('#nArc', () => { const np = moveNote(path, uniquePath(dirOf('archive'), x.title)); toast('Archivé'); render(); openNote(np); });
