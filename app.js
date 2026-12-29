@@ -1288,7 +1288,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.75.0</p>
+      <p class="foot">Cerveau · v2.76.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2923,6 +2923,8 @@ const AI_TOOLS = [
   { name: 'creer_projet', description: 'Crée un projet dans 1-Projets, avec son objectif et ses tâches. Seulement quand Adrien le demande ou l’accepte. Une tâche par ligne de la liste, date facultative au format AAAA-MM-JJ.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, domaine: { type: 'string', enum: SPHERES.map(x => x.id) }, objectif: { type: 'string' }, taches: { type: 'array', items: { type: 'object', properties: { texte: { type: 'string' }, date: { type: 'string' } }, required: ['texte'], additionalProperties: false } } }, required: ['titre', 'domaine', 'objectif', 'taches'], additionalProperties: false } },
   { name: 'ajouter_taches', description: 'Ajoute des tâches à la section Tâches d’une note ou d’un projet existant, à partir de son titre exact. Elle ne modifie rien d’autre. Seulement quand Adrien le demande ou l’accepte.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, taches: { type: 'array', items: { type: 'object', properties: { texte: { type: 'string' }, date: { type: 'string' } }, required: ['texte'], additionalProperties: false } } }, required: ['titre', 'taches'], additionalProperties: false } },
   { name: 'ranger_dans_la_boite', description: 'Crée une nouvelle note dans la Boîte de réception d’Adrien (il la triera ensuite). Seulement quand il le demande ou l’accepte. Pour des tâches, écrire une ligne par tâche au format « - [ ] texte 📅 AAAA-MM-JJ » (date facultative).', input_schema: { type: 'object', properties: { titre: { type: 'string' }, texte: { type: 'string', description: 'Contenu Markdown de la note' } }, required: ['titre', 'texte'], additionalProperties: false } },
+  { name: 'suivi_lire', description: 'Lit le suivi des projets PhantStudio (clients, projets en cours, étapes, heures). Sans projet : résumé des dossiers en cours. Avec un projet (nom ou début du nom) : détail complet.', input_schema: { type: 'object', properties: { projet: { type: 'string' } }, additionalProperties: false } },
+  { name: 'suivi_ecrire', description: 'Écrit dans le suivi PhantStudio, une seule chose à la fois : action « etape » (ajoute une étape, libellé + date facultative AAAA-MM-JJ) ou action « heure » (note des minutes de travail). Seulement quand Adrien le demande ou l’accepte.', input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['etape', 'heure'] }, projet: { type: 'string' }, libelle: { type: 'string' }, minutes: { type: 'number' }, date: { type: 'string' } }, required: ['action', 'projet'], additionalProperties: false } },
 ];
 function aiSystem() {
   const I = buildIndex(), K = k => KIND(k)?.short || k;
@@ -2931,7 +2933,7 @@ function aiSystem() {
   return `${PERSONA}${etatR.humeur ? `\nTon humeur aujourd’hui : ${etatR.humeur} (${etatR.pourquoi}). Elle se sent dans ta façon de répondre, tu ne l’annonces pas.` : ''}
 Tu travailles sur le second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
 Tes fiches de personnalité sont les notes « Runa - essentiel » et « Adrien - qui je suis » : ouvre-les avec lire_note quand le ton ou ses goûts comptent.
-Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux ni modifier ni supprimer ses notes. Tu peux seulement en créer : une idée dans sa Boîte (ranger_dans_la_boite), un projet avec ses tâches (creer_projet), ou ajouter des tâches à une note existante (ajouter_taches). Fais-le quand il le demande, ou propose-le d’abord s’il n’a rien demandé. Après création, dis ce que tu as fait en une ligne.
+Tu as aussi le suivi des dossiers PhantStudio : suivi_lire pour l’état d’un dossier, suivi_ecrire pour ajouter une étape ou noter des heures (rien d’autre, jamais sans son accord ; dis-lui en une ligne ce que tu as écrit). Le suivi reste maître pour les heures et le statut. Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux ni modifier ni supprimer ses notes. Tu peux seulement en créer : une idée dans sa Boîte (ranger_dans_la_boite), un projet avec ses tâches (creer_projet), ou ajouter des tâches à une note existante (ajouter_taches). Fais-le quand il le demande, ou propose-le d’abord s’il n’a rien demandé. Après création, dis ce que tu as fait en une ligne.
 Nous sommes le ${frDate(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
 
 Ses notes (titre, dossier, domaine) :
@@ -2940,7 +2942,45 @@ ${list || '(aucune)'}
 Ses tâches ouvertes (avec la note où elles sont) :
 ${open || '(aucune)'}`;
 }
-function aiTool(name, a) {
+// Suivi PhantStudio (data.json, même dépôt) : lu et complété avec le jeton de Cerveau, un seul enregistrement ajouté à la fois, jamais le fichier réécrit autrement.
+const SUIVI_F = 'data.json';
+async function suiviGet() { const f = await gh(`/contents/${SUIVI_F}?ref=${encodeURIComponent(cfg.branch)}`); return { sha: f.sha, d: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g, '')), c => c.charCodeAt(0)))) }; }
+function suiviProjet(d, nom) {
+  const n = norm(nom || ''), L = (d.projects || []).filter(p => norm(p.name) === n), M = L.length ? L : (d.projects || []).filter(p => norm(p.name).includes(n));
+  return M.length === 1 ? { p: M[0] } : { err: M.length ? 'Plusieurs projets : ' + M.map(p => p.name).join(' ; ') : `Aucun projet « ${nom} ».` };
+}
+async function suiviLire(a) {
+  const { d } = await suiviGet(), cl = id => { const c = (d.clients || []).find(x => x.id === id) || {}; return [c.firstname, c.lastname].filter(Boolean).join(' ') || c.company || '?'; };
+  const h = id => Math.round((d.sessions || []).filter(s => s.projectId === id).reduce((t, s) => t + (s.durationSeconds || 0), 0) / 36) / 100;
+  if (a.projet) {
+    const { p, err } = suiviProjet(d, a.projet); if (err) return { t: err, err: true };
+    return { t: JSON.stringify({ nom: p.name, client: cl(p.clientId), statut: p.status, echeance: p.deadline, forfait: p.price, brief: p.description, etapes: (p.steps || []).map(x => `${x.done ? '[x]' : '[ ]'} ${x.label}${x.date ? ' ' + x.date : ''}`), heures: h(p.id), journal: (p.journal || []).slice(-5).map(j => `${(j.at || '').slice(0, 10)} ${j.text}`) }).slice(0, 12000), see: `a lu « ${p.name} » dans le suivi` };
+  }
+  const L = (d.projects || []).filter(p => !['Terminé', 'Sans suite'].includes(p.status)).map(p => { const n = (p.steps || []).find(x => !x.done); return `- ${p.name} (${cl(p.clientId)}) : ${p.status}${p.deadline ? ', échéance ' + p.deadline : ''}${n ? ', prochaine étape « ' + n.label + ' »' : ''}, ${h(p.id)} h${p.fictif ? ' [entraînement]' : ''}`; });
+  return { t: L.join('\n') || 'Aucun dossier en cours.', see: 'a lu le suivi Phant' };
+}
+async function suiviEcrire(a) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/, date = String(a.date || '').trim();
+  if (date && !iso.test(date)) return { t: 'Date attendue : AAAA-MM-JJ.', err: true };
+  const id = pre => pre + Math.random().toString(36).slice(2, 10);
+  for (let essai = 0; essai < 2; essai++) { // 2e essai si l'appli Phant a écrit entre-temps (sha périmé)
+    const { sha, d } = await suiviGet(), { p, err } = suiviProjet(d, a.projet); if (err) return { t: err, err: true };
+    let msg, see;
+    if (a.action === 'etape') {
+      const label = String(a.libelle || '').trim().slice(0, 90); if (!label) return { t: 'Libellé manquant.', err: true };
+      (p.steps = p.steps || []).push({ id: id('st_'), label, date, done: false }); msg = `Étape ajoutée à « ${p.name} » : ${label}`; see = `a ajouté l’étape « ${label} » à « ${p.name} » (suivi)`;
+    } else if (a.action === 'heure') {
+      const min = Number(a.minutes); if (!(min > 0 && min <= 1440)) return { t: 'Minutes invalides (1 à 1440).', err: true };
+      (d.sessions = d.sessions || []).push({ id: id('s_'), projectId: p.id, stepId: '', date: date || today(), durationSeconds: Math.round(min * 60), category: 'Production', notes: '' }); msg = `${min} min ajoutées à « ${p.name} »`; see = `a noté ${min} min sur « ${p.name} » (suivi)`;
+    } else return { t: 'Action inconnue.', err: true };
+    d.updatedAt = new Date().toISOString();
+    try { await gh('/contents/' + SUIVI_F, { method: 'PUT', body: { message: 'Suivi : ' + msg, content: btoa(unescape(encodeURIComponent(JSON.stringify(d, null, 2)))), branch: cfg.branch, sha } }); return { t: msg + '.', see }; }
+    catch (e) { if (e.status !== 409 && e.status !== 422 || essai) throw e; }
+  }
+}
+async function aiTool(name, a) {
+  if (name === 'suivi_lire') return suiviLire(a).catch(e => ({ t: 'Suivi illisible : ' + e.message, err: true }));
+  if (name === 'suivi_ecrire') return suiviEcrire(a).catch(e => ({ t: 'Écriture refusée : ' + e.message, err: true }));
   if (name === 'lire_note') {
     const p = findByTitle(String(a.titre || '').replace(/^\[\[|\]\]$/g, ''));
     if (!p) return { t: `Aucune note ne s’appelle « ${a.titre} ».`, err: true };
@@ -2993,7 +3033,8 @@ async function aiRun(conv, log = () => { }) {
     const uses = j.content.filter(b => b.type === 'tool_use');
     if (txt) { const t = txt + (j.stop_reason === 'max_tokens' ? '\n\n*(réponse coupée)*' : ''); out.push(t); log({ who: 'ai', t }); }
     if (!uses.length) return out.join('\n\n');
-    conv.msgs.push({ role: 'user', content: uses.map(u => { const r = aiTool(u.name, u.input || {}); if (r.see) log({ who: 'tool', t: r.see, path: r.path }); return { type: 'tool_result', tool_use_id: u.id, content: r.t, ...(r.err ? { is_error: true } : {}) }; }) });
+    const res = []; for (const u of uses) { const r = await aiTool(u.name, u.input || {}); if (r.see) log({ who: 'tool', t: r.see, path: r.path }); res.push({ type: 'tool_result', tool_use_id: u.id, content: r.t, ...(r.err ? { is_error: true } : {}) }); } // un outil à la fois : deux écritures du suivi en parallèle se marcheraient dessus
+    conv.msgs.push({ role: 'user', content: res });
   }
   conv.msgs.push({ role: 'assistant', content: [{ type: 'text', text: '(arrêt : trop d’étapes)' }] }); // garde l'historique valide
   return out.join('\n\n');
