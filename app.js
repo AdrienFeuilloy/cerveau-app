@@ -797,6 +797,7 @@ const rsay = t => `<p class="rsay"><span class="rn">${runeSvg('raidho')}</span><
 const dot = s => s ? `<span class="dot" style="--c:${sc(s)}"></span>` : '';
 const lbl = (t, more = '', go = '', cls = '') => `<div class="lbl ${cls}"><b>${esc(t)}</b>${more ? `<a class="more" href="#" data-go="${go}">${esc(more)}</a>` : ''}</div>`;
 const domsHTML = () => `<div class="doms" role="tablist">${[['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="${sphere === k ? 'on' : ''}" data-sph="${esc(k)}" style="--c:${k ? sc(k) : 'var(--ink)'}">${dot(k)}${esc(l)}</button>`).join('')}</div>`;
+const bt = html => `<section class="bt">${html}</section>`; // tuile d'écran de liste
 // « 2jour » → « tous les 2 jours », « lundi » → « chaque lundi »
 const repeteClair = r => { const [, n, u] = /^(\d*)(.*)$/.exec(r), s = u === 'mois' ? u : u + 's'; return n ? `${u === 'semaine' ? 'toutes' : 'tous'} les ${n} ${s}` : u === 'semaine' ? 'toutes les semaines' : ['jour', 'mois'].includes(u) ? `tous les ${s}` : `chaque ${u}`; };
 // Étiquette finale « · Cerveau » retirée seulement si le nom affiché dessous la dit déjà ; liens et reste du texte intacts
@@ -917,10 +918,10 @@ function vAgenda(I) {
     const d = addDays(today(), i), E = calEvents().filter(e => evOn(e, d)).sort(evSort), Pd = P.filter(p => p.fm.echeance === d);
     if (!E.length && !Pd.length) continue;
     any = true;
-    h += lbl(i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : cap1(frDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))) + `<div class="list">${E.map(e => evRow(e, d, false)).join('')}${Pd.map(projRow).join('')}</div>`;
+    h += bt(lbl(i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : cap1(frDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))) + `<div class="list">${E.map(e => evRow(e, d, false)).join('')}${Pd.map(projRow).join('')}</div>`);
   }
   h = h.replace('@@R@@', rsay(parle('agenda', any ? 1 : 0, today())));
-  if (!any) h += `<p class="empty">Rien de prévu dans les 3 prochaines semaines.</p>`;
+  if (!any) h += `<p class="empty bt">Rien de prévu dans les 3 prochaines semaines.</p>`;
   if (ext['JSON_AGENDA.json'] && !cfg.calKey) h += `<div class="btns"><button class="btn line" data-act="calkey">Saisir la clé de l’agenda</button></div>`;
   return h;
 }
@@ -1296,7 +1297,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.79.1</p>
+      <p class="foot">Cerveau · v2.80.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1511,7 +1512,7 @@ function vAFaire(I) {
   if (todoMode !== 'faites') h += ajoutHTML(I);
   if (todoMode === 'faites') {
     const D = all.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')).slice(0, 60);
-    return h + `<div class="list">${D.length ? D.map(t => taskRow(t)).join('') : '<p class="empty">Aucune tâche faite pour l’instant.</p>'}</div>`;
+    return h + bt(`<div class="list">${D.length ? D.map(t => taskRow(t)).join('') : '<p class="empty">Aucune tâche faite pour l’instant.</p>'}</div>`);
   }
   if (todoMode === 'projet') {
     const act = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort((a, b) => (a.fm.echeance || '9').localeCompare(b.fm.echeance || '9') || byTitle(a, b));
@@ -1524,17 +1525,17 @@ function vAFaire(I) {
     h += act.length ? pjGrid('@pj', projetsRacine(act, I), p => pjTile(p, I, { col: sc(p.dom) })) : `<p class="empty">Aucun projet en cours.</p>`;
     h += `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button>${!sphere || sphere === 'PhantStudio' ? '<button class="btn line" data-act="clients">Clients</button>' : ''}<button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>`;
     const D = I.doms.filter(x => inS(x) && tasksOf(x).some(t => !t.done)).sort(byTitle);
-    if (D.length) h += lbl('Domaines · ce qui revient') + D.map(x => block(x, 'domaine')).join('');
+    if (D.length) h += bt(lbl('Domaines · ce qui revient') + D.map(x => block(x, 'domaine')).join(''));
     const loose = op.filter(t => !['projet', 'domaine'].includes(t.note.kind));
-    if (loose.length) h += lbl(`Sans projet · ${loose.length}`) + `<div class="list">${loose.map(t => taskRow(t)).join('')}</div>`;
+    if (loose.length) h += bt(lbl(`Sans projet · ${loose.length}`) + `<div class="list">${loose.map(t => taskRow(t)).join('')}</div>`);
     return h;
   }
   const G = [['En retard', op.filter(t => t.due && t.due < td), 'bad'], ["Aujourd'hui", op.filter(t => t.due === td)], ['Demain', op.filter(t => t.due === addDays(td, 1))],
     ['Cette semaine', op.filter(t => t.due > addDays(td, 1) && t.due <= addDays(td, 7))], ['Plus tard', op.filter(t => t.due > addDays(td, 7))], ['Sans date', op.filter(t => !t.due).sort((a, b) => b.note.stamp - a.note.stamp)]];
   UI.open ||= {};
-  const sd = dernier && op.some(t => !t.due && t.path === dernier.path && t.text === dernier.text), bloc = (l, L, c, html) => ['Plus tard', 'Sans date'].includes(l) ? `<details class="para" data-k="${l}" ${UI.open[l] || (sd && l === 'Sans date') ? 'open' : ''}><summary><b>${l}</b><span class="c">${L.length}</span></summary>${html}</details>` : lbl(`${l} · ${L.length}`, '', '', c || '') + html;
+  const sd = dernier && op.some(t => !t.due && t.path === dernier.path && t.text === dernier.text), bloc = (l, L, c, html) => ['Plus tard', 'Sans date'].includes(l) ? `<details class="para bt" data-k="${l}" ${UI.open[l] || (sd && l === 'Sans date') ? 'open' : ''}><summary><b>${l}</b><span class="c">${L.length}</span></summary>${html}</details>` : bt(lbl(`${l} · ${L.length}`, '', '', c || '') + html);
   const body = G.filter(g => g[1].length).map(([l, L, c]) => bloc(l, L, c, `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t, true, !["Aujourd'hui", 'Demain'].includes(l))).join('')}</div>`)).join('');
-  return h + (body || `<p class="empty">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
+  return h + (body ? `<div class="btg">${body}</div>` : `<p class="empty bt">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
 }
 // Projets en pause ou terminés (rarement utiles : rangés dans un panneau à part)
 // Tuiles de projets modulables (v2.74.0) : mêmes réglages que les dossiers de Notes (glisser, taille, couleur, masquer). Clés : UI.ord[clé], UI.bento['j:chemin'], UI.cache.
