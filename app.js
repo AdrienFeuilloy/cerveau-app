@@ -1277,7 +1277,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.68.1</p>
+      <p class="foot">Cerveau · v2.68.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3200,7 +3200,7 @@ const POSES = {
 const REAC = { clin: ['01', '02', '03', '05', '25', '28'], the: ['07', '08', '28'], dos: ['06', '12'], victoire: ['18', '25', '26'], boude: ['19', '20', '21'], etonne: ['23'] };
 const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
 function humeurPose({ late, done }) {
-  if (estDoux()) return '10';
+  if (estDoux()) return '16';
   const h = new Date().getHours(), abs = absence(), s = today() + Math.floor(h / 3);
   if (abs > 36 * 36e5) return pick(['20', '19', '21'], s);
   if (done >= 3) return pick(['18', '25', '18'], s);
