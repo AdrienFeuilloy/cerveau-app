@@ -799,10 +799,12 @@ const lbl = (t, more = '', go = '', cls = '') => `<div class="lbl ${cls}"><b>${e
 const domsHTML = () => `<div class="doms" role="tablist">${[['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="${sphere === k ? 'on' : ''}" data-sph="${esc(k)}" style="--c:${k ? sc(k) : 'var(--ink)'}">${dot(k)}${esc(l)}</button>`).join('')}</div>`;
 // « 2jour » → « tous les 2 jours », « lundi » → « chaque lundi »
 const repeteClair = r => { const [, n, u] = /^(\d*)(.*)$/.exec(r), s = u === 'mois' ? u : u + 's'; return n ? `${u === 'semaine' ? 'toutes' : 'tous'} les ${n} ${s}` : u === 'semaine' ? 'toutes les semaines' : ['jour', 'mois'].includes(u) ? `tous les ${s}` : `chaque ${u}`; };
+// Étiquette finale « · Cerveau » retirée seulement si le nom affiché dessous la dit déjà ; liens et reste du texte intacts
+const sansDoublon = (t, ou) => { let m; while ((m = /^(.*\S)\s·\s([^·]+)$/u.exec(t)) && norm(ou).includes(norm(m[2].trim()))) t = m[1]; return t; };
 function taskRow(t, ctx = true, date = true) { // date = false : le titre du groupe la donne déjà
   const i = TK.push(t) - 1, late = !t.done && t.due && t.due < today();
   const bits = [t.rem && !t.done ? `<span class="rem">${t.rem.slice(11, 16).replace(':', 'h')}</span>` : '', date && t.due && !t.done ? `<span class="${late ? 'late' : ''} tdate" data-tmenu="${i}">${dueLabel(t.due)}</span>` : '', t.repete && !t.done ? `<span>${esc(repeteClair(t.repete))}</span>` : '', t.done && t.doneAt ? `fait ${frDate(t.doneAt, { day: 'numeric', month: 'short' })}` : '', ctx ? esc(t.note.kind === 'boite' ? 'Boîte' : t.note.title) : ''].filter(Boolean);
-  return `<div class="row wrap ${t.done ? 'done' : ''}"><button class="ck" data-tk="${i}" aria-label="${t.done ? 'Rouvrir' : 'Cocher'}"></button><span class="m clk" data-th="${i}" style="cursor:pointer"><span class="t">${inline(sansEtiq(t.text))}${t.id && threadCount(t.id) ? ` <span class="thb on">🧵 ${threadCount(t.id)}</span>` : ''}</span>${bits.length ? `<span class="s meta">${ctx && t.note.dom ? dot(t.note.dom) + ' ' : ''}${bits.join(' · ')}</span>` : ''}</span>${late ? `<button class="pp" data-pp="${i}" aria-label="Reporter à demain">Demain</button>` : ''}<button class="tmore" data-tmenu="${i}" aria-label="Modifier la tâche">${ico('edit', 15)}</button></div>`;
+  return `<div class="row wrap ${t.done ? 'done' : ''}"><button class="ck" data-tk="${i}" aria-label="${t.done ? 'Rouvrir' : 'Cocher'}"></button><span class="m clk" data-th="${i}" style="cursor:pointer"><span class="t">${inline(ctx ? sansDoublon(t.text, `${t.note.title} ${t.note.dom}`) : t.text)}${t.id && threadCount(t.id) ? ` <span class="thb on">🧵 ${threadCount(t.id)}</span>` : ''}</span>${bits.length ? `<span class="s meta">${ctx && t.note.dom ? dot(t.note.dom) + ' ' : ''}${bits.join(' · ')}</span>` : ''}</span>${late ? `<button class="pp" data-pp="${i}" aria-label="Reporter à demain">Demain</button>` : ''}<button class="tmore" data-tmenu="${i}" aria-label="Modifier la tâche">${ico('edit', 15)}</button></div>`;
 }
 // Modifier une tâche : texte, échéance, ou la supprimer (avec son fil)
 function taskSheet(t) {
@@ -1294,7 +1296,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.79.0</p>
+      <p class="foot">Cerveau · v2.79.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
