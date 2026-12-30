@@ -1,5 +1,6 @@
 // Petits graphiques des tuiles d'Aujourd'hui : calculs et tracés SVG sans dépendance, testés dans tests/graphes.test.mjs.
 // Les couleurs viennent du CSS (classes .tr = fond, .fg = trait, .hot = mis en avant) : aucun script ni image extérieurs.
+import { lisible } from './saisie.js';
 
 // Nombre de dates (AAAA-MM-JJ) égales à chacun des jours demandés
 export const compter = (dates, jours) => jours.map(d => dates.filter(x => x === d).length);
@@ -62,10 +63,11 @@ export function placeur() {
     pris.push([x, y, l, h]); return true;
   };
 }
-// Titre court dans son îlot, sur deux lignes au plus : sans le nom de l'îlot en tête, date abrégée (« 2026-12-21 16-24 - Sujet » → « 21/12 Sujet »)
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+// Titre court dans son îlot, sur deux lignes au plus : sans le nom de l'îlot en tête, date en clair, abrégée devant un sujet (« 2026-12-21 16-24 - Sujet » → « 21 déc. Sujet »)
 export function etiquette(titre, ilot = '', max = 18) {
   let t = titre.toLowerCase().startsWith(ilot.toLowerCase() + ' - ') ? titre.slice(ilot.length + 3) : titre;
-  t = t.replace(/^\d{4}-(\d\d)-(\d\d)( \d\d-\d\d)?( - |$)/, (_, m, j) => `${j}/${m} `).trim();
+  t = lisible(t.replace(/^\d{4}-(\d\d)-(\d\d)( \d\d-\d\d)? - /, (_, m, j) => `${+j} ${MOIS[m - 1]} `)).trim();
   const L = [''];
   for (const mot of t.split(/\s+/)) { const s = L.at(-1); if (!s) L[L.length - 1] = mot; else if ((s + ' ' + mot).length <= max) L[L.length - 1] = s + ' ' + mot; else L.push(mot); }
   const court = s => s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;

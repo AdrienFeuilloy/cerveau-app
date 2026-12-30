@@ -43,7 +43,7 @@ test('réseau : chaque note va dans un îlot, aucun îlot n’en touche un autre
 });
 test('réseau : étiquettes courtes, jamais l’une sur l’autre', () => {
   assert.deepEqual(etiquette('Hero TCG - synthèse Zentara', 'Hero TCG'), ['synthèse Zentara']);
-  assert.deepEqual(etiquette('2026-12-21 16-24 - Notes'), ['21/12 Notes']); assert.deepEqual(etiquette('2026-12-21'), ['21/12']);
+  assert.deepEqual(etiquette('2026-12-21 16-24 - Notes'), ['21 déc. Notes']); assert.deepEqual(etiquette('2026-12-21'), ['21 décembre 2026']);
   const l = etiquette('Augmenter les phrases d’accueil de Runa partout'); assert.equal(l.length, 2); assert.ok(l.every(x => x.length <= 18));
   const poser = placeur(); assert.ok(poser(0, 0, 10, 10)); assert.ok(!poser(5, 5, 10, 10)); assert.ok(poser(10, 0, 10, 10)); assert.ok(poser(5, 5, 1, 1, true));
 });

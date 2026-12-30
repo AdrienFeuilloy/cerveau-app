@@ -154,6 +154,12 @@ export function courrier(texte) {
   return t.length > 70 ? t.slice(0, 70).replace(/\s+\S*$/, '') + '…' : t;
 }
 
+// « 2026-12-30 » → « 30 décembre 2026 », « 2026-12-30 21-21 - Sujet » → « Sujet · 30 décembre 2026, 21 h 21 » (le sujet d'abord : les listes coupent la fin).
+// À l'affichage seulement : les noms de fichiers et le texte des notes gardent la date ISO (tri, liens, automates). Adresses et noms de fichiers intacts.
+const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const lisible = s => String(s ?? '').replace(/^(\d{4}-\d\d-\d\d \d\d-\d\d) - (.+)$/, '$2 · $1').replace(/(?<![\w/-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?: ([01]\d|2[0-3])-([0-5]\d)(?= - |$))?(?![\w/-]|\.\w)/g,
+  (_, a, m, j, h, mn) => `${j === '01' ? '1er' : +j} ${MOIS_LONG[m - 1]} ${a}${h ? `, ${+h} h ${mn}` : ''}`);
+
 // Tâches faites du jour pour le « Récap du jour » : titre court, projet en préfixe, une puce par tâche, groupées par projet.
 // `t` = { text, projet } ; le suffixe « · Projet » et les flèches de priorité sont retirés du texte.
 export function recapFaites(done) {

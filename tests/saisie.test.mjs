@@ -81,3 +81,8 @@ test('mail collé : une seule tâche ; liste : une par ligne', () => {
   for (const t of ['lait\nœufs\npain', '- appeler Ludo\n- payer la crèche', 'Appeler Ludo demain\nEnvoyer le logo à Marie avant vendredi', 'Appeler Ludo', 'bonjour', '1. Trier\n2. Ranger'])
     assert.equal(courrier(t), '', t);
 });
+test('dates affichées en clair, adresses et noms de fichiers intacts', async () => {
+  const { lisible } = await import('../saisie.js');
+  for (const [a, b] of [['2026-12-30', '30 décembre 2026'], ['Veille 2026-12-01', 'Veille 1er décembre 2026'], ['2026-12-19 21-05 - Sujet', 'Sujet · 19 décembre 2026, 21 h 05'], ['du 2026-12-24 au 2026-12-31.', 'du 24 décembre 2026 au 31 décembre 2026.'], ['(2026-02-03)', '(3 février 2026)'],
+    ['https://a.fr/2026-12-30/x', 'https://a.fr/2026-12-30/x'], ['2026-12-30.md', '2026-12-30.md'], ['2026-13-40', '2026-13-40'], ['AB-2026-12-30', 'AB-2026-12-30']]) assert.equal(lisible(a), b);
+});

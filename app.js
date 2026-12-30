@@ -13,7 +13,7 @@ import { DOSSIER as CARTES, motChoisi, lierMot, lierNieme, lierAuto, contexte, p
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
-import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier, recapFaites } from './saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier, recapFaites, lisible } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -32,6 +32,7 @@ const daysTo = iso => Math.round((new Date(iso + 'T12:00:00') - new Date(today()
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return todayISO(d); };
 const nextMonday = () => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return todayISO(d); };
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const cherchable = s => norm(s + ' ' + lisible(s)); // une date se retrouve en clair (« 30 décembre ») comme en ISO
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plural = (n, s, p = s + 's') => `${n} ${n > 1 ? p : s}`;
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1297,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.91.0</p>
+      <p class="foot">Cerveau · v2.92.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1683,7 +1684,7 @@ function tileSheet(id) {
 function pinSheet(pick) {
   const X = buildIndex().idx.filter(x => ['projet', 'ressource', 'autre'].includes(x.kind) && !pins().includes(x.path)).sort(byTitle); let L = [];
   const pan = layer('Ajouter un raccourci', `<label class="search">${ico('search')}<input id="pQ" placeholder="Un projet, un domaine, une note…" autocomplete="off"></label><div class="list" id="pR"></div>`);
-  const draw = () => { const q = norm($('#pQ', pan).value).split(/\s+/).filter(Boolean); L = X.filter(x => q.every(w => norm(x.title + ' ' + locOf(x)).includes(w))).slice(0, 30); $('#pR', pan).innerHTML = L.map((x, i) => `<button class="row" data-pi="${i}"><span class="gl">${dot(x.dom)}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(locOf(x))}</span></span></button>`).join('') || '<p class="empty">Rien trouvé.</p>'; };
+  const draw = () => { const q = norm($('#pQ', pan).value).split(/\s+/).filter(Boolean); L = X.filter(x => q.every(w => cherchable(x.title + ' ' + locOf(x)).includes(w))).slice(0, 30); $('#pR', pan).innerHTML = L.map((x, i) => `<button class="row" data-pi="${i}"><span class="gl">${dot(x.dom)}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(locOf(x))}</span></span></button>`).join('') || '<p class="empty">Rien trouvé.</p>'; };
   $('#pQ', pan).oninput = draw; draw();
   $('#pR', pan).onclick = e => { const b = e.target.closest('[data-pi]'); if (!b) return; const p = L[+b.dataset.pi].path; if (pick) return closeLayer(() => pick(p)); (UI.pins ||= []).push(p); if (UI.ord?.['/']) UI.ord['/'] = ['p:' + p, ...UI.ord['/'].filter(i => i !== 'p:' + p)]; saveUI(); closeLayer(() => { toast('Raccourci ajouté'); render(); }); };
 }
@@ -1805,21 +1806,21 @@ let dragEnd = 0;
 
 // Passage de la note où se trouve la recherche, pour comprendre pourquoi elle sort ('' si le mot est dans le titre)
 function extrait(x, q) {
-  const W = norm(q).split(/\s+/).filter(Boolean); if (W.every(w => norm(x.title).includes(w))) return '';
-  const l = x.body.split('\n').find(l => W.some(w => norm(plain(l)).includes(w))); if (!l) return '';
-  const t = plain(l.replace(TASK, '$3').replace(/^\s*(?:[-*+>]|#+)\s+/, '')), i = Math.min(...W.map(w => norm(t).indexOf(w)).filter(n => n >= 0));
+  const W = norm(q).split(/\s+/).filter(Boolean); if (W.every(w => cherchable(x.title).includes(w))) return '';
+  const l = x.body.split('\n').find(l => W.some(w => cherchable(plain(l)).includes(w))); if (!l) return '';
+  const p = plain(l.replace(TASK, '$3').replace(/^\s*(?:[-*+>]|#+)\s+/, '')), t = W.some(w => norm(p).includes(w)) ? p : lisible(p), i = Math.min(...W.map(w => norm(t).indexOf(w)).filter(n => n >= 0));
   return (i > 20 ? '…' + t.slice(i - 14) : t).slice(0, 120) + ' · ' + locOf(x);
 }
 // Rien trouvé : remplace les mots absents de toutes les notes par le mot connu le plus proche ('' si rien d'approchant)
 function corrige(q) {
-  const X = buildIndex().idx.filter(x => x.kind !== 'fil'), tout = X.map(x => norm([x.title, locOf(x), tagsOf(x).join(' '), notes[x.path].text].join(' '))).join(' ');
+  const X = buildIndex().idx.filter(x => x.kind !== 'fil'), tout = X.map(x => cherchable([x.title, locOf(x), tagsOf(x).join(' '), notes[x.path].text].join(' '))).join(' ');
   const W = norm(q).split(/\s+/).filter(Boolean), V = W.map(w => tout.includes(w) ? w : motProche(w, tout));
   return V.every(Boolean) && V.join(' ') !== W.join(' ') ? V.join(' ') : '';
 }
 function hits(q) {
   const W = norm(q).split(/\s+/).filter(Boolean); if (!W.length) return [];
   return buildIndex().idx.map(x => {
-    const ti = norm(x.title), wh = norm(locOf(x) + ' ' + tagsOf(x).join(' ')), tx = norm(notes[x.path].text);
+    const ti = cherchable(x.title), wh = norm(locOf(x) + ' ' + tagsOf(x).join(' ')), tx = cherchable(notes[x.path].text);
     if (!W.every(w => ti.includes(w) || wh.includes(w) || tx.includes(w))) return { x, t: 0 };
     return { x, t: W.every(w => ti.includes(w)) ? 3 : W.every(w => ti.includes(w) || wh.includes(w)) ? 2 : 1 };
   }).filter(r => r.t).sort((a, b) => b.t - a.t || b.x.stamp - a.x.stamp).map(r => r.x).slice(0, 40);
@@ -2208,7 +2209,7 @@ function capture(pre = {}) {
   const drawDest = () => {
     $('#capSel', pan).textContent = dest.k === 'boite' ? 'Boîte de réception' : dest.label;
     const q = norm($('#capQ', pan).value).split(/\s+/).filter(Boolean);
-    shown = (q.length ? TG.filter(t => q.every(w => norm(t.label + ' ' + t.sub).includes(w))) : TG.slice(0, 10)).slice(0, 10);
+    shown = (q.length ? TG.filter(t => q.every(w => cherchable(t.label + ' ' + t.sub).includes(w))) : TG.slice(0, 10)).slice(0, 10);
     const nv = $('#capQ', pan).value.replace(/[[\]\\:*?"<>|]/g, '').replace(/\s*\/\s*/g, ' / ').trim(); // nouveau groupe : « A/B » = sous-dossier
     if (nv && !TG.some(t => t.k === 'group' && norm(t.label) === norm(nv))) shown.unshift({ k: 'group', group: nv, label: nv, sub: 'Créer ce groupe dans Ressources' });
     $('#capR', pan).innerHTML = shown.map((t, i) => `<button type="button" class="row" data-pk="${i}"><span class="gl">${t.k === 'boite' ? ico('plus', 16) : t.k === 'group' ? ico('tag', 16) : (dot(t.x?.dom) || ico('task', 16))}</span><span class="m"><span class="t">${esc(t.label)}</span><span class="s">${esc(t.sub)}</span></span>${t === dest ? '<span class="r">✓</span>' : ''}</button>`).join('') || '<p class="empty">Aucun endroit ne correspond.</p>';
@@ -2335,7 +2336,7 @@ function classify(path, chain = false) {
     saveNote(path, withDom()); moveNote(path, uniquePath(dirOf(d), title()));
     done('Archivé');
   });
-  $('#cDel', pan).onclick = () => { if (!confirm(`Supprimer « ${x.title} » ?`)) return; deleteNote(path); done('Supprimé'); };
+  $('#cDel', pan).onclick = () => { if (!confirm(`Supprimer « ${lisible(x.title)} » ?`)) return; deleteNote(path); done('Supprimé'); };
   if (chain) $('#cSkip', pan).onclick = () => { const L = buildIndex().box, i = L.findIndex(b => b.path === path), nb = L[(i + 1) % L.length]; if (nb && nb.path !== path) classify(nb.path, true); else closeLayer(); };
 }
 
@@ -2585,7 +2586,7 @@ function openNote(path) {
   });
   on('#nTpl', () => editNote(null, { kind: 'boite', title: '', body: x.body, fm: x.dom ? { domaine: x.dom } : {} })); // copie du modèle dans la Boîte, à compléter
   on('#nUn', () => { const k = x.fm.type === 'projet' ? 'projet' : x.fm.type === 'domaine' ? 'domaine' : 'ressource'; if (k === 'projet') setFm(path, { statut: 'actif', fini: undefined }); const np = moveNote(path, uniquePath(dirOf(k), x.title)); toast('Sorti des archives'); render(); openNote(np); });
-  on('#nDel', () => { if (!confirm(`Supprimer « ${x.title} » ? (l'historique GitHub en garde une copie)`)) return; deleteNote(path); closeLayer(() => render()); render(); toast('Supprimée'); });
+  on('#nDel', () => { if (!confirm(`Supprimer « ${lisible(x.title)} » ? (l'historique GitHub en garde une copie)`)) return; deleteNote(path); closeLayer(() => render()); render(); toast('Supprimée'); });
 }
 
 /* ==========================================================
@@ -2767,7 +2768,7 @@ function targetPicker(pan, box, TG, onPick) {
   let shown = [];
   const draw = () => {
     const q = norm($('#tpQ', pan).value).split(/\s+/).filter(Boolean);
-    shown = (q.length ? TG.filter(t => q.every(w => norm(t.label + ' ' + t.sub).includes(w))) : TG).slice(0, 10);
+    shown = (q.length ? TG.filter(t => q.every(w => cherchable(t.label + ' ' + t.sub).includes(w))) : TG).slice(0, 10);
     $('#tpR', pan).innerHTML = shown.map((t, i) => `<button type="button" class="row" data-pk="${i}"><span class="gl">${t.k === 'group' ? ico('tag', 16) : (dot(t.x?.dom) || ico('task', 16))}</span><span class="m"><span class="t">${esc(t.label)}</span><span class="s">${esc(t.sub)}</span></span></button>`).join('') || '<p class="empty">Aucun endroit ne correspond.</p>';
   };
   $('#tpQ', pan).oninput = draw; draw();
@@ -2988,10 +2989,10 @@ function search() {
   const draw = () => {
     const v = q.value.trim().replace(/\s+/g, ' '), k = norm(v), L0 = k ? hits(v) : [], cor = k && !L0.length ? corrige(v) : '', L = cor ? hits(cor) : L0;
     const ligne = x => noteRow(x, 0, extrait(x, cor || v));
-    const named = cor ? [] : L.filter(x => norm(x.title).includes(k)), inText = L.filter(x => !named.includes(x));
+    const named = cor ? [] : L.filter(x => cherchable(x.title).includes(k)), inText = L.filter(x => !named.includes(x));
     const cmds = GOTO.filter(c => norm(c[0]).includes(k));
     acts = cmds.map(c => c[2]);
-    const W = norm(cor || v).split(/\s+/).filter(Boolean), TT = k ? buildIndex().tasks.filter(t => !t.done && W.every(w => norm(t.text + ' ' + t.note.title).includes(w))).slice(0, 6) : []; // les tâches ouvertes se retrouvent directement, pas seulement leur note
+    const W = norm(cor || v).split(/\s+/).filter(Boolean), TT = k ? buildIndex().tasks.filter(t => !t.done && W.every(w => cherchable(t.text + ' ' + t.note.title).includes(w))).slice(0, 6) : []; // les tâches ouvertes se retrouvent directement, pas seulement leur note
     const tl = TT.map(t => { acts.push(() => taskSheet(t)); return row(acts.length - 1, 'task', plain(t.text), esc(t.note.title) + (t.due ? ' · ' + dueLabel(t.due) : ' · sans date')); }).join('');
     let h = named.map(ligne).join('') + tl + cmds.map((c, i) => row(i, c[1], c[0], 'Commande')).join('');
     if (k && !named.some(x => norm(x.title) === k)) { acts.push(() => editNote(null, { title: v })); h += row(acts.length - 1, 'plus', `Créer « ${v} »`, 'Nouvelle note'); }
@@ -3868,6 +3869,12 @@ if (history.state?.ov || history.state?.net) { skip.push(function f() { if (hist
 else if (history.state?.nav) { trail = history.state.nav; [view, ndir] = trail.at(-1); }
 else { history.replaceState({ nav: trail }, ''); track(); }
 if (coldSplash) { try { sessionStorage.setItem('sc.splash', '1'); } catch { } splash(); }
+// Dates ISO affichées en clair, partout et avant l'affichage ; jamais dans un champ de saisie ni dans du code
+const enClair = n => {
+  if (n.nodeType === 3) { if (/\d{4}-\d\d-\d\d/.test(n.data) && !n.parentElement?.closest('textarea,script,style,pre,code')) { const t = lisible(n.data); if (t !== n.data) n.data = t; } }
+  else if (n.nodeType === 1) for (const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); w.nextNode();) enClair(w.currentNode);
+};
+new MutationObserver(M => M.forEach(m => m.type === 'characterData' ? enClair(m.target) : m.addedNodes.forEach(enClair))).observe(document.body, { childList: true, characterData: true, subtree: true });
 demarrer();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   // Nouvelle version installée en arrière-plan : on recharge, sauf si quelque chose est ouvert, en cours de saisie ou pas encore envoyé
