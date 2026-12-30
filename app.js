@@ -3673,26 +3673,26 @@ async function avURL(pose) {
 }
 // Une humeur par pose ; les favorites d'Adrien (04, 13, 07, 28, 25) reviennent deux fois dans leurs listes.
 const POSES = {
-  petillante: ['03', '11', '25', '25', '01', '28', '26'],
-  seche: ['10', '16', '17', '13', '13', '29'],
-  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28'],
-  domina: ['04', '04', '13', '13', '14', '15', '27', '30'],
-  tendre: ['07', '07', '08', '05', '28', '28', '26'],
-  vexee: ['19', '20', '21', '22', '10']
+  petillante: ['03', '11', '25', '25', '01', '28', '26', '31', '33'],
+  seche: ['10', '16', '17', '13', '13', '29', '32', '37', '40'],
+  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42'],
+  domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45'],
+  tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43'],
+  vexee: ['19', '20', '21', '22', '10', '41']
 };
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
-const REAC = { clin: ['01', '02', '03', '05', '25', '28'], the: ['07', '08', '28'], dos: ['06', '12'], victoire: ['18', '25', '26'], boude: ['19', '20', '21'], etonne: ['23'] };
+const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42'], the: ['07', '08', '28', '39'], dos: ['06', '12', '34'], victoire: ['18', '25', '26'], boude: ['19', '20', '21', '41'], etonne: ['23', '38'] };
 const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
   if (estDoux()) return '16';
   const h = new Date().getHours(), abs = absence(), s = SESSION;
-  if (abs > 36 * 36e5) return pick(['20', '19', '21'], s);
+  if (abs > 36 * 36e5) return pick(['20', '19', '21', '41'], s);
   if (done >= 3) return pick(['18', '25', '18'], s);
   if (late > 3) return pick(['15', '22', '13'], s);
-  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return '23';
-  if (h >= 21 || h < 5) return pick(['07', '08', '24', '07'], s);
-  if (h < 9) return pick(['09', '24', '03', '09'], s);
+  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return pick(['23', '38'], s);
+  if (h >= 21 || h < 5) return pick(['07', '08', '24', '07', '39'], s);
+  if (h < 9) return pick(['09', '24', '03', '09', '33'], s);
   const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
 }
 // Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
