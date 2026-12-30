@@ -9,7 +9,7 @@ import { SEP, TAILLES, COULEURS, ORDRE, cle, parent, nom, dans, enfants, trier, 
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments, ilotDe, poserIlots, placeur, etiquette } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
-import { DOSSIER as CARTES, motChoisi, lierMot, lierNieme, lierAuto, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
+import { DOSSIER as CARTES, motChoisi, lierMot, lierTitre, lierNieme, lierAuto, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.93.0</p>
+      <p class="foot">Cerveau · v2.93.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2499,6 +2499,12 @@ function openNote(path) {
     const n = (avant.toString().match(new RegExp(`(?<![\\p{L}\\p{N}_])${mot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')) || []).length;
     carteMenu(pan, mot, carte => { NEUVES.add(carte); const r = notes[path] && lierNieme(notes[path].text, mot, n, carte); if (!r) return toast('Ce mot est dans une partie que je ne sais pas relier : passe en édition'); saveNote(path, r.texte); redraw(); toast('Lien créé'); });
   });
+  // Double-clic sur un mot du titre : même menu, le lien s'écrit en bas de la note
+  $('.ntitle', pan).addEventListener('dblclick', e => {
+    const t = $('.ntitle', pan).textContent, sel = String(getSelection()), c = document.caretRangeFromPoint?.(e.clientX, e.clientY)?.startOffset ?? 0; // au doigt, le double appui ne sélectionne pas toujours le mot
+    const mot = sel.trim() ? motChoisi(sel, 0, sel.length) : motChoisi(t, t.slice(0, c).search(/\S*$/), c + t.slice(c).search(/\s|$/)); if (!mot || x.fm.type === 'carte') return;
+    carteMenu(pan, mot, carte => { NEUVES.add(carte); const r = notes[path] && lierTitre(notes[path].text, carte); if (!r) return toast('Déjà reliée à cette carte'); saveNote(path, r); redraw(); toast('Lien ajouté en bas de la note'); });
+  });
   const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
   const redraw0 = () => { const o = $$('#nMd details', pan).map(d => d.open), y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); $$('#nMd details', pan).forEach((d, i) => { if (o[i]) d.open = true; }); };
@@ -2891,6 +2897,7 @@ function editNote(path, preset = {}) {
   // Double-clic sur un mot (ou bouton « carte » sur la sélection) : lien vers une carte thématique, mise à jour à l'enregistrement
   const liens = [], carteDe = () => { const d = ta.selectionStart, f = ta.selectionEnd, mot = motChoisi(ta.value, d, f); if (!mot) return toast('Sélectionne un mot (double-clic) pour en faire une carte'); carteMenu(pan, mot, carte => { const r = lierMot(ta.value, d, f, mot, carte); liens.push({ carte, extrait: contexte(ta.value, d) }); ta.value = r.texte; ta.selectionStart = ta.selectionEnd = r.curseur; ta.focus(); }); };
   ta.addEventListener('dblclick', carteDe);
+  tIn.addEventListener('dblclick', () => { const mot = motChoisi(tIn.value, tIn.selectionStart, tIn.selectionEnd); if (mot && x.fm.type !== 'carte') carteMenu(pan, mot, carte => { const r = lierTitre(ta.value, carte); if (!r) return toast('Déjà reliée à cette carte'); liens.push({ carte, extrait: tIn.value.trim() }); ta.value = r.replace(/^\n+/, ''); toast('Lien ajouté en bas de la note'); }); });
   // Entrée dans une liste : la ligne suivante reprend la puce ou la case
   ta.addEventListener('beforeinput', e => {
     if (!['insertLineBreak', 'insertParagraph'].includes(e.inputType) || ta.selectionStart !== ta.selectionEnd) return;

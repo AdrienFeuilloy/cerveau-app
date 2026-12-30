@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from '../cartes.js';
+import { motChoisi, lierMot, lierTitre, contexte, proches, corpsCarte, ajouterMention } from '../cartes.js';
 
 test('mot choisi : trimé, refusé si court ou déjà lié', () => {
   const t = 'Parler de Gemini ce soir et [[Déjà lié]] ok';
@@ -52,4 +52,9 @@ import { ligneMention } from '../cartes.js';
 test('mention depuis le journal du jour : pas de date répétée', () => {
   assert.equal(ligneMention('2026-12-30', '2026-12-30', 'x'), '- 2026-12-30 : [[2026-12-30|journal]] : x');
   assert.equal(ligneMention('2026-12-30', 'Note', 'x'), '- 2026-12-30 : [[Note]] : x');
+});
+test('titre : la carte va sur la ligne « Cartes : », une seule fois', () => {
+  const a = lierTitre('Texte\n', 'Runa'); assert.equal(a, 'Texte\n\nCartes : [[Runa]]\n');
+  assert.equal(lierTitre(a, 'Gemini'), 'Texte\n\nCartes : [[Runa]], [[Gemini]]\n');
+  assert.equal(lierTitre(a, 'runa'), null); assert.equal(lierTitre('Voir [[Runa|elle]]', 'Runa'), null);
 });

@@ -17,6 +17,13 @@ export function lierMot(texte, debut, fin, mot, carte) {
   const lien = `[[${carte}${norm(carte) === norm(mot) ? '' : '|' + mot}]]`, nouveau = texte.slice(0, debut) + g + lien + d + texte.slice(fin);
   return { texte: nouveau, curseur: debut + g.length + lien.length + d.length };
 }
+// Mot du titre d'une note : un nom de fichier ne peut pas porter de lien, la carte va sur la ligne « Cartes : » en bas de la note. Null si la note cite déjà cette carte.
+export function lierTitre(texte, carte) {
+  if ([...texte.matchAll(/(?<!!)\[\[([^\]|#]+)/g)].some(m => norm(m[1].trim()) === norm(carte))) return null;
+  const L = texte.trimEnd().split('\n'), i = L.findLastIndex(l => /^Cartes : \[\[/.test(l));
+  if (i >= 0) L[i] = L[i].trimEnd() + `, [[${carte}]]`; else L.push('', `Cartes : [[${carte}]]`);
+  return L.join('\n') + '\n';
+}
 // La phrase qui contient le mot, raccourcie : le contexte de la mention.
 export function contexte(texte, pos) {
   const a = Math.max(texte.lastIndexOf('\n', pos - 1), texte.lastIndexOf('. ', pos - 1) + 1), e = [texte.indexOf('\n', pos), texte.indexOf('. ', pos)].filter(i => i >= 0).sort((x, y) => x - y)[0] ?? texte.length;
