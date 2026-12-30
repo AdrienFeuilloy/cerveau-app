@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.92.0</p>
+      <p class="foot">Cerveau · v2.93.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1583,7 +1583,7 @@ function vNotes(I) {
     if (X.length) return h + (c ? `<p class="hint">Rien pour « ${esc(nq.trim())} ». Voici « ${esc(c)} » :</p>` : '') + `<div class="list">${X.map((x, i) => noteRow(x, i, extrait(x, c || nq))).join('')}</div>`;
     return h + `<p class="empty">Rien trouvé.</p><div class="btns"><button class="btn line" id="nqNew">＋ Créer « ${esc(nq.trim())} »</button></div>`;
   }
-  if (ndir[0] !== '@') return h + (ndir ? '' : teteNotes(I)) + bento(I) + (ndir ? '' : plusNotes(I));
+  if (ndir[0] !== '@') return h + (ndir ? '' : teteNotes(I) + '<div class="btns"><button class="btn sm line" data-act="longueurs">Toutes les notes, de la plus courte à la plus longue</button></div>') + bento(I) + (ndir ? '' : plusNotes(I));
   // Tuile « spéciale » ouverte : projets, astuces, journal, archives
   const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
   h += filAriane();
@@ -1622,6 +1622,13 @@ const pins = () => (UI.pins || []).filter(p => notes[p]);
 function teteNotes(I) {
   const B = blocs(I), b = (id, attr) => `<button class="nt-b" ${attr} style="--c:var(${COULEURS[B[id].c]})"><b>${esc(B[id].n)}</b><span>${B[id].X.length}</span></button>`;
   return `<div class="ntete">${hauts(I).map(x => `<div class="nt-h"><button data-open="${esc(x.path)}"><b>${esc(x.title)}</b><span>${esc(excerpt(x))}</span></button><button class="nt-x" data-unhaut="${esc(x.path)}" aria-label="Ne plus garder « ${esc(x.title)} » en haut">✕</button></div>`).join('')}${b('@boite', 'data-view="boite"')}${b('@projets', 'data-ndir="@projets"')}</div>`;
+}
+// PROVISOIRE (tri de fin décembre 2026) : toutes les notes, de la plus courte à la plus longue. À retirer avec son bouton `data-act="longueurs"` et sa ligne dans ACTS.
+function longueursSheet() {
+  const { idx } = buildIndex(), relie = new Set();
+  for (const x of idx) for (const m of notes[x.path].text.matchAll(/(?<!!)\[\[([^\]|#]+)/g)) { const p = findByTitle(m[1].trim()); if (p && p !== x.path) relie.add(p).add(x.path); }
+  const X = idx.map(x => ({ x, c: x.body.trim().length, n: x.body.split(/\s+/).filter(Boolean).length })).sort((a, b) => a.n - b.n || a.c - b.c || byTitle(a.x, b.x)), seules = X.filter(o => !relie.has(o.x.path)).length;
+  layer('Toutes les notes', `<p class="say-b">${X.length} notes, de la plus courte à la plus longue, dont ${seules} isolées.</p><div class="list">${X.map(({ x, n }, i) => noteRow(x, 0, `${i + 1} · ${n} mot${n > 1 ? 's' : ''}${relie.has(x.path) ? '' : ' · isolée'} · ${locOf(x)}`)).join('')}</div>`, { page: true, re: { path: '@longueurs', ouvre: longueursSheet } });
 }
 // Bas de page : ce qu'on ouvre rarement, replié
 function plusNotes(I) {
@@ -2104,7 +2111,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { longueurs: () => longueursSheet(), clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
