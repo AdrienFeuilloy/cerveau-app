@@ -13,7 +13,7 @@ import { DOSSIER as CARTES, motChoisi, lierMot, contexte, proches, corpsCarte, a
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
-import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier } from './saisie.js';
+import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier, recapFaites } from './saisie.js';
 
 /* ---------- Outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -986,7 +986,7 @@ function archiveRecap() {
   const d = today(), p = `${JDIR()}/${d}.md`, I = buildIndex(), done = I.tasks.filter(t => t.done && t.doneAt === d);
   const m = read('meteo', null), L = [];
   if (m?.d === d && m.t) L.push(`- Météo : ${m.t}`);
-  if (done.length) L.push(`- Tâches faites : ${done.map(t => plain(t.text)).join(' ; ')}`);
+  L.push(...recapFaites(done.map(t => ({ text: plain(t.text), projet: t.note.kind === 'projet' ? t.note.title : '' }))));
   if (!L.length) return;
   if (!notes[p]) createNote(p, build({ cree: d }, `## Notes du jour\n\n\n## Fait aujourd'hui\n`));
   const T = notes[p].text.split('\n'), re = /^#{1,6}\s+Récap du jour\s*$/i, h = T.findIndex(l => re.test(l));
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.86.2</p>
+      <p class="foot">Cerveau · v2.87.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>

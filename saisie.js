@@ -153,3 +153,19 @@ export function courrier(texte) {
   const t = (objet || L.slice(salut + 1).find(l => l.length > 12) || L[0]).replace(/^(?:[-*+•#>]\s*)+/, '').replace(/[[\]]/g, '');
   return t.length > 70 ? t.slice(0, 70).replace(/\s+\S*$/, '') + '…' : t;
 }
+
+// Tâches faites du jour pour le « Récap du jour » : titre court, projet en préfixe, une puce par tâche, groupées par projet.
+// `t` = { text, projet } ; le suffixe « · Projet » et les flèches de priorité sont retirés du texte.
+export function recapFaites(done) {
+  const G = new Map();
+  for (const t of done) {
+    let x = String(t.text).replace(/[⏫🔼🔽⏬🔺]/gu, '').replace(/\s+/g, ' ').trim(), g = t.projet || '';
+    const m = /^(.*?)\s+·\s+([^·]+)$/u.exec(x);
+    if (m) { x = m[1].trim(); g = m[2].trim(); }
+    if (!x) continue;
+    (G.get(g || 'Autres') || G.set(g || 'Autres', []).get(g || 'Autres')).push(x);
+  }
+  const n = [...G.values()].reduce((a, v) => a + v.length, 0);
+  if (!n) return [];
+  return [`- Tâches faites : ${n}`, ...[...G].sort(([a], [b]) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')).flatMap(([g, v]) => v.map(x => `- ✅ ${g} : ${x}`))];
+}
