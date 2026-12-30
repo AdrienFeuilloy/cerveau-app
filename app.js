@@ -9,7 +9,7 @@ import { SEP, TAILLES, COULEURS, ORDRE, cle, parent, nom, dans, enfants, trier, 
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
-import { DOSSIER as CARTES, motChoisi, lierMot, lierAuto, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
+import { DOSSIER as CARTES, motChoisi, lierMot, lierNieme, lierAuto, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
@@ -177,13 +177,13 @@ function persist() {
 function createNote(p, text) {
   const prev = meta.deleted[p]; delete meta.deleted[p];
   notes[p] = { text, sha: prev || null, dirty: true, v: 1, at: now() };
-  persist(); schedule(); return p;
+  persist(); schedule(); suivreLiens(p, '', text); return p;
 }
 function saveNote(p, text) {
   const n = notes[p]; if (!n) return createNote(p, text);
   if (n.text === text) return p;
-  n.text = text; n.dirty = true; n.v = (n.v || 0) + 1; n.at = now();
-  persist(); schedule(); return p;
+  const avant = n.text; n.text = text; n.dirty = true; n.v = (n.v || 0) + 1; n.at = now();
+  persist(); schedule(); suivreLiens(p, avant, text); return p;
 }
 function deleteNote(p) {
   const n = notes[p]; if (!n) return;
@@ -1066,8 +1066,8 @@ function recapDay(force) {
   $('[data-act=maintenant]', pan)?.addEventListener('click', () => maintenant());
   pan.addEventListener('click', e => {
     const rm = e.target.closest('[data-rm]'); if (rm) return recapDay(rm.dataset.rm);
-    const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); flushLiens(f, today()); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
-    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); flushLiens(f, today()); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; const p = f.dataset.k === 'Demain' && prevoirDemain(v); if (p) render(); return toast(p ? `Prévu pour ${p}, et noté dans ton journal` : 'Noté dans ton journal'); }
+    const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
+    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; const p = f.dataset.k === 'Demain' && prevoirDemain(v); if (p) render(); return toast(p ? `Prévu pour ${p}, et noté dans ton journal` : 'Noté dans ton journal'); }
     const c = e.target.closest('.chip'); if (!c || c.disabled) return;
     const q = c.parentElement.dataset.q;
     if (q) { noteJournal(`${q} : ${c.dataset.v}`); $$('.chip', c.parentElement).forEach(x => { x.disabled = true; x.classList.toggle('on', x === c); }); toast('Noté dans ton journal'); }
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.90.0</p>
+      <p class="foot">Cerveau · v2.90.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2218,11 +2218,11 @@ function capture(pre = {}) {
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
     const titre = $('#capTi', pan).value.replace(/[[\]]/g, '').trim() || (task && !ask ? $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText) : ''); // mail collé : son objet = la tâche, le texte en sous-lignes
     const lignes = task ? (titre && !ask ? [ligneTache(titre, due), ...(norm(plainText) === norm(titre) ? [] : plainText.split('\n').filter(l => l.trim()).map(l => '  ' + l.trim()))].join('\n') : text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n')) : text; // un titre sur une tâche = le texte de la tâche, le détail en sous-lignes : jamais de note
-    if (to && notes[to] && !ask) { flushLiens(pan, titleOf(to)); if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
+    if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
       let b = task && !(ask && courrier(text)) ? lignes : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
-      const cp = createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), titre || firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n')); flushLiens(pan, titleOf(cp));
+      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), titre || firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
     }
     sent = true; vibrate(); closeLayer(() => render()); render();
@@ -2452,6 +2452,13 @@ function openNote(path) {
       ${x.kind === 'archive' ? '<button class="btn line" id="nUn">Sortir des archives</button>' : x.kind !== 'boite' && !isProj ? '<button class="btn line" id="nArc">Archiver</button>' : ''}</div>
     <div class="btns" style="margin-top:30px"><button class="btn bad" id="nDel">Supprimer</button></div>
     <p class="path">${esc(path)}</p>`}`, { page: true, re: { path }, actions: `<button class="ib" id="nEd" aria-label="Modifier">${ico('edit')}</button>` });
+  // Mode lecture : double-clic sur un mot de la note = lien vers une carte, sans passer en édition
+  $('#nMd', pan).addEventListener('dblclick', () => {
+    const sel = getSelection(), mot = sel.rangeCount && motChoisi(sel.toString(), 0, sel.toString().length), md = $('#nMd', pan); if (!mot || !md.contains(sel.anchorNode) || x.fm.type === 'carte') return;
+    const avant = document.createRange(); avant.selectNodeContents(md); avant.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    const n = (avant.toString().match(new RegExp(`(?<![\\p{L}\\p{N}_])${mot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')) || []).length;
+    carteMenu(pan, mot, carte => { NEUVES.add(carte); const r = notes[path] && lierNieme(notes[path].text, mot, n, carte); if (!r) return toast('Ce mot est dans une partie que je ne sais pas relier : passe en édition'); saveNote(path, r.texte); redraw(); toast('Lien créé'); });
+  });
   const jd = (x.kind === 'journal' || isJ(path)) && /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1]; // compteurs du jour de cette note
   if (jd) { const h = document.createElement('div'); $('#nMd', pan).after(h); cptMount(pan, jd, h); }
   const redraw0 = () => { const o = $$('#nMd details', pan).map(d => d.open), y = info(path); $('#nMd', pan).innerHTML = docHTML(y); hydrate($('#nMd', pan)); $$('#nMd details', pan).forEach((d, i) => { if (o[i]) d.open = true; }); };
@@ -2880,15 +2887,21 @@ function carteMenu(pan, mot, choisir) {
   pan.appendChild(m);
   $('button', m)?.focus();
 }
-// Double-clic sur un mot dans n'importe quel champ de texte (récap, capture, fil…) : même menu, sans passer en édition. L'éditeur de note a le sien.
-const LIENS = new WeakMap();
+// Double-clic sur un mot dans n'importe quel champ de texte (récap, capture, tâche, fil…) : même menu, sans passer en édition. L'éditeur de note a le sien.
+// Tous les champs de texte, sauf recherches, mots de passe et les champs qui servent de nom de fichier ou d'identifiant (un [[ ]] y casserait le nom).
+const NEUVES = new Set(), SANS_CARTE = new Set(['eB', 'eT', 'capTi', 'cT', 'dN', 'fN', 'spN', 'nbN', 'bN', 'tNew', 'mSub', 'lgI', 'laI', 'llI', 'dF', 'mdW']);
 document.addEventListener('dblclick', e => {
-  const ta = e.target; if (ta.tagName !== 'TEXTAREA' || ta.readOnly || ['eB', 'eT'].includes(ta.id) || ta.classList.contains('mout')) return;
+  const ta = e.target; if (!(ta.tagName === 'TEXTAREA' || (ta.tagName === 'INPUT' && ['text', ''].includes(ta.getAttribute('type') || ''))) || ta.readOnly || SANS_CARTE.has(ta.id) || ta.closest('.search') || ta.classList.contains('mout')) return;
   const d = ta.selectionStart, f = ta.selectionEnd, mot = motChoisi(ta.value, d, f); if (!mot) return;
-  carteMenu(ta.closest('.ov') || document.body, mot, carte => { const r = lierMot(ta.value, d, f, mot, carte); LIENS.set(ta, [...(LIENS.get(ta) || []), { carte, extrait: contexte(ta.value, d) }]); ta.value = r.texte; ta.selectionStart = ta.selectionEnd = r.curseur; ta.focus(); });
+  carteMenu(ta.closest('.ov') || document.body, mot, carte => { NEUVES.add(carte); const r = lierMot(ta.value, d, f, mot, carte); ta.value = r.texte; ta.selectionStart = ta.selectionEnd = r.curseur; ta.focus(); });
 });
-// À l'envoi du champ : les cartes encore présentes dans le texte reçoivent la mention de `source`
-const flushLiens = (root, source) => { const L = []; $$('textarea', root).forEach(t => { L.push(...(LIENS.get(t) || []).filter(l => t.value.includes('[[' + l.carte))); LIENS.delete(t); }); if (L.length) majCartes(L, source); };
+// Toute note enregistrée avec un nouveau lien vers une carte (posé en double-clic ailleurs que dans l'éditeur) : la carte reçoit la mention, dedupliquée par jour et par note
+function suivreLiens(p, avant, apres) {
+  if (!apres.includes('[[') || p.startsWith(R() + CARTES + '/')) return;
+  const noms = new Map([...cartesDe().map(titleOf), ...NEUVES].map(t => [norm(t), t])), vus = new Set(), liens = [];
+  for (const m of apres.matchAll(/\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]/g)) { const k = norm(m[1]); if (!noms.has(k) || vus.has(k) || (avant || '').toLowerCase().includes('[[' + m[1].toLowerCase())) continue; vus.add(k); liens.push({ carte: noms.get(k), extrait: contexte(apres, m.index) }); }
+  if (liens.length) setTimeout(() => majCartes(liens, titleOf(p)));
+}
 // À l'enregistrement : chaque carte liée reçoit la mention (créée si besoin), sans toucher au reste
 function majCartes(liens, source) {
   const d = today();

@@ -58,3 +58,12 @@ export function lierAuto(texte, titres, source = '') {
   });
   return { texte: fm + out, liens: Object.entries(lies).map(([carte, extrait]) => ({ carte, extrait })) };
 }
+// Mode lecture : relie la n-ième occurrence (0 = première) du mot dans le texte source, hors liens, code, adresses et en-tête. Null si le mot n'y est pas.
+export function lierNieme(texte, mot, n, carte) {
+  const fm = /^---\n[\s\S]*?\n---\n/.exec(texte)?.[0] || '', corps = texte.slice(fm.length), trouves = [];
+  const re = new RegExp(`(\\[\\[[^\\]]*\\]\\]|\`[^\`\\n]*\`|!?\\[[^\\]\\n]*\\]\\([^)\\n]*\\)|https?://\\S+)|(?<![\\p{L}\\p{N}_])(${echapper(mot)})(?![\\p{L}\\p{N}_])`, 'giu');
+  for (const m of corps.matchAll(re)) if (m[2]) trouves.push({ i: m.index, mot: m[2] });
+  const t = trouves[Math.min(n, trouves.length - 1)]; if (!t) return null;
+  const lien = `[[${carte}${norm(carte) === norm(t.mot) ? '' : '|' + t.mot}]]`;
+  return { texte: fm + corps.slice(0, t.i) + lien + corps.slice(t.i + t.mot.length), extrait: contexte(corps, t.i) };
+}

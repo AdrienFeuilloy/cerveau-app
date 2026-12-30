@@ -39,3 +39,11 @@ test('lier auto : tous les mots, hors liens/code/en-tête/titre de la note', () 
   assert.deepEqual(r.liens.map(l => l.carte), ['Runa']);
   assert.equal(lierAuto('Runa', ['Runa'], 'Runa').liens.length, 0);
 });
+
+import { lierNieme } from '../cartes.js';
+test('lierNieme : deuxième occurrence, hors liens et code', () => {
+  const t = '---\nx: 1\n---\nRdv ostéopathe, voir [[ostéopathe]] puis `ostéopathe` et ostéopathe.';
+  const r = lierNieme(t, 'ostéopathe', 1, 'Ostéopathe');
+  assert.equal(r.texte, '---\nx: 1\n---\nRdv ostéopathe, voir [[ostéopathe]] puis `ostéopathe` et [[Ostéopathe]].');
+  assert.equal(lierNieme('rien', 'ostéopathe', 0, 'X'), null);
+});
