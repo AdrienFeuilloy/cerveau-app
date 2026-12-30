@@ -5,7 +5,7 @@
    Synchro par l'API Git de GitHub : un commit par lot, fusion note par note.
    ========================================================== */
 
-import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer, parentDe, sousTaches, dedenter } from './dossiers.js';
+import { SEP, TAILLES, COULEURS, ORDRE, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer, parentDe, sousTaches, dedenter } from './dossiers.js';
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.89.0</p>
+      <p class="foot">Cerveau · v2.89.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1708,7 +1708,7 @@ function moveNoteToDir(path, k) {
   undoToast(`« ${x.title} » rangée dans ${k ? nom(k) : 'Ressources'}`, () => { moveNote(np, path); render(); });
   render(); return np;
 }
-const swatches = (id, on) => `<div class="chips" id="${id}">${COULEURS.map((v, i) => `<button type="button" class="chip sw ${i === on ? 'on' : ''}" data-v="${i}" style="--c:var(${v})" aria-label="Couleur ${i + 1}"></button>`).join('')}</div>`;
+const swatches = (id, on) => `<div class="chips" id="${id}">${ORDRE.map(i => `<button type="button" class="chip sw ${i === on ? 'on' : ''}" data-v="${i}" style="--c:var(${COULEURS[i]})" aria-label="Couleur ${COULEURS[i].slice(2)}"></button>`).join('')}</div>`;
 const tailles = (id, on) => `<div class="chips" id="${id}">${Object.entries(TAILLES).map(([v, t]) => `<button type="button" class="chip ${v === on ? 'on' : ''}" data-v="${v}">${t[2]}</button>`).join('')}</div>`;
 function dirPick(title, skip, onPick, newBtn = true) {
   const D = allDirs().filter(d => !skip || !dans(d, skip));

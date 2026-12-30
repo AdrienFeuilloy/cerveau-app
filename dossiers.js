@@ -2,7 +2,9 @@
 // Un dossier = une clé « Parent / Enfant » (comme `sub` d'une note). La racine est ''.
 export const SEP = ' / ';
 export const TAILLES = { l: [2, .5, 'Ligne'], s: [1, 1, 'Petite'], w: [2, 1, 'Large'], t: [1, 2, 'Haute'], b: [2, 2, 'Grande'] };
-export const COULEURS = ['--phant', '--salarie', '--perso', '--ember', '--acc', '--mut'];
+// Les rangs déjà choisis ne bougent jamais : on ajoute à la suite. ORDRE = ce qu'on propose (orange, vert, bleu, gris de l'appli, puis des couleurs bien à part).
+export const COULEURS = ['--phant', '--salarie', '--perso', '--ember', '--acc', '--mut', '--c-violet', '--c-jaune', '--c-rose', '--c-brun'];
+export const ORDRE = [0, 2, 1, 5, 6, 7, 8, 9];
 
 export const cle = (...p) => p.filter(Boolean).join(SEP);
 export const parent = k => k.split(SEP).slice(0, -1).join(SEP);
@@ -31,7 +33,7 @@ export function bouger(liste, k, cible) {
 // Renommer / déplacer `de` vers `vers` : applique le changement à une clé quelconque.
 export const remap = (k, de, vers) => k === de ? vers : k.startsWith(de + SEP) ? vers + k.slice(de.length) : k;
 export const remapObj = (o, de, vers) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [remap(k, de, vers), v]));
-export const couleurDe = k => COULEURS[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % COULEURS.length];
+export const couleurDe = k => COULEURS[[0, 1, 2, 0, 2, 5][[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % 6]]; // défaut : une des 4 couleurs de l'appli (ember→orange, acc→vert)
 export const nettoyer = s => String(s || '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/^[.\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
 
 // Sous-projets : `parent: [[Titre]]` dans l'en-tête d'un projet. Deux niveaux seulement (un sous-projet n'a pas de sous-projet).
