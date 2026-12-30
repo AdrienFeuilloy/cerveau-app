@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.87.2</p>
+      <p class="foot">Cerveau · v2.88.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1673,9 +1673,10 @@ const btnMasquer = id => `<button class="btn line" id="tH">${UI.cache?.[id] ? 'R
 function tileSheet(id) {
   const p = id.slice(2), n = titleOf(p), proj = id[0] === 'j', epingle = id[0] === 'p' && (UI.pins || []).includes(p);
   const pan = layer(n, `${proj ? `<span class="sub">Taille de la tuile</span>${tailles('tS', lay(id).s || 's')}` : ''}<span class="sub" style="margin-top:10px">Couleur</span>${swatches('tC', lay(id).c ?? -1)}
-    <div class="btns">${btnMasquer(id)}${id[0] === 'n' ? '<button class="btn line" id="tMv">Déplacer vers…</button>' : ''}${epingle ? '<button class="btn line" id="tP">Retirer le raccourci</button>' : ''}</div>`);
+    <div class="btns">${btnMasquer(id)}${proj && info(p).parent ? '<button class="btn line" id="tUp">Délier du projet parent</button>' : ''}${id[0] === 'n' ? '<button class="btn line" id="tMv">Déplacer vers…</button>' : ''}${epingle ? '<button class="btn line" id="tP">Retirer le raccourci</button>' : ''}</div>`);
   if (proj) chipGroup(pan, 'tS', v => { taille(id, v); render(); }); chipGroup(pan, 'tC', v => { (UI.bento ||= {})[id] = { ...lay(id), c: +v }; saveUI(); render(); });
   $('#tH', pan).onclick = () => closeLayer(() => masquer(id));
+  const up = $('#tUp', pan); if (up) up.onclick = () => closeLayer(() => delier(p));
   const mv = $('#tMv', pan); if (mv) mv.onclick = () => dirPick(`Déplacer « ${n} » vers…`, '', d => moveNoteToDir(p, d));
   const re = $('#tP', pan); if (re) re.onclick = () => { UI.pins = UI.pins.filter(x => x !== p); saveUI(); closeLayer(render); };
 }
@@ -2348,7 +2349,14 @@ function rayonsHTML(h, x) {
 const subsOf = (x, I = buildIndex()) => I.idx.filter(y => y.kind === 'projet' && y.parent && y.path !== x.path && norm(y.parent) === norm(x.title));
 function subsHTML(x) {
   const up = x.parent && findByTitle(x.parent);
-  return up && notes[up] ? `<p class="hint"><a href="#" data-open="${esc(up)}">‹ Sous-projet de « ${esc(titleOf(up))} »</a></p>` : '';
+  return up && notes[up] ? `<p class="hint"><a href="#" data-open="${esc(up)}">‹ Sous-projet de « ${esc(titleOf(up))} »</a> · <a href="#" data-delier="${esc(x.path)}">Délier</a></p>` : '';
+}
+// Délier un sous-projet : on retire seulement `parent:` (le fichier ne bouge pas, son chemin sert de clé) ; Annuler le remet tel quel
+function delier(p, reopen) {
+  const av = parse(notes[p].text).fm.parent; if (!av) return;
+  const rafraichir = () => { render(); if (reopen) openNote(p); };
+  setFm(p, { parent: undefined }); rafraichir();
+  undoToast(`« ${titleOf(p)} » n’est plus un sous-projet`, () => { setFm(p, { parent: av }); rafraichir(); });
 }
 // Page projet (v2.72.0) : compte à rebours, « À faire d'ici lundi » (tâches du projet et de ses sous-projets, ordre rangé à la main sur l'appareil), tuiles de sous-projets, bouton + Sous-projet
 const SPC = ['#2f7fa3', '#c4552d', '#7a5bb5', '#a88a1f', '#1f6b4f', '#b0407e'];
@@ -2524,6 +2532,7 @@ function openNote(path) {
   on('#nChat', () => chat('', path));
   on('#nGrill', () => chat(`Questionne-moi sur « ${x.title} » pour éprouver ce qu’il y a dedans : une seule question à la fois, avec ta réponse conseillée, et ne passe à la suivante qu’après ma réponse. Quand plus aucun point n’est flou, propose de ranger le résumé de mes réponses dans ma Boîte.`, path));
   on('#nSub', () => sousProjetSheet(path));
+  on('[data-delier]', () => delier(path, true));
   on('#nCli', () => relierSheet(path));
   if (isProj && x.fm.suivi) phantFrais(() => { if (same(cur, { path }) && $('#nMd', pan)) redraw0(); });
   on('#nMore', e => { const m = $('#nMenu', pan); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', String(!m.hidden)); });
