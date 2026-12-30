@@ -3678,19 +3678,19 @@ const POSES = {
   joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42'],
   domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45'],
   tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43'],
-  vexee: ['19', '20', '21', '22', '10', '41']
+  vexee: ['19', '20', '21', '22', '10', '41', '46', '47', '48', '49', '50']
 };
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
-const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42'], the: ['07', '08', '28', '39'], dos: ['06', '12', '34'], victoire: ['18', '25', '26'], boude: ['19', '20', '21', '41'], etonne: ['23', '38'] };
+const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42'], the: ['07', '08', '28', '39'], dos: ['06', '12', '34'], victoire: ['18', '25', '26'], boude: ['19', '20', '21', '41', '46', '47', '48'], etonne: ['23', '38', '52', '53', '54'] };
 const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
-  if (estDoux()) return '16';
+  if (estDoux()) return pick(['16', '55', '56'], SESSION);
   const h = new Date().getHours(), abs = absence(), s = SESSION;
-  if (abs > 36 * 36e5) return pick(['20', '19', '21', '41'], s);
+  if (abs > 36 * 36e5) return pick(['20', '19', '21', '41', '46', '47', '48'], s);
   if (done >= 3) return pick(['18', '25', '18'], s);
-  if (late > 3) return pick(['15', '22', '13'], s);
-  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return pick(['23', '38'], s);
+  if (late > 3) return pick(['15', '22', '13', '49', '50', '51'], s);
+  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return pick(['23', '38', '52', '53', '54'], s);
   if (h >= 21 || h < 5) return pick(['07', '08', '24', '07', '39'], s);
   if (h < 9) return pick(['09', '24', '03', '09', '33'], s);
   const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
