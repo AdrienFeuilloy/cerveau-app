@@ -587,7 +587,7 @@ function appendTo(path, { text, task, due }) {
   const n = notes[path]; if (!n) return;
   const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
   let block;
-  if (task) { const tl = lines.filter(l => TASK.test(l)); block = (tl.length ? tl : [`- [ ] ${lines.join(' — ')}`]).map(l => due && !/📅/u.test(l) ? `${l} 📅 ${due}` : l).join('\n'); }
+  if (task) { const tl = text.split('\n').filter(l => TASK.test(l.trim()) || (/^\s+\S/.test(l) && lines.some(m => TASK.test(m)))).map(l => /^\s/.test(l) ? l.replace(/\s+$/, '') : l.trim()); block = (tl.length ? tl : [`- [ ] ${lines.join(' — ')}`]).map(l => due && TASK.test(l) && !/📅/u.test(l) ? `${l} 📅 ${due}` : l).join('\n'); }
   else block = lines.length === 1 && !/^[-*+#>]/.test(lines[0]) ? `- ${lines[0]}` : text.trim();
   saveNote(path, insertUnder(n.text, task ? 'Tâches' : 'Notes', block));
 }
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.86.0</p>
+      <p class="foot">Cerveau · v2.86.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2216,15 +2216,16 @@ function capture(pre = {}) {
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
     const titre = $('#capTi', pan).value.replace(/[[\]]/g, '').trim();
-    if (task && !ask && (titre || courrier(plainText))) { // mail ou courrier : la note garde tout, la tâche y renvoie (titres différents : un lien se résout par titre)
-      const nom = titre || $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText), dm = dom || (to && notes[to] && info(to).dom) || undefined, np = uniquePath(grp ? groupDir(grp) : dirOf('ressource'), nom.replace(/…$/, ''));
+    const lignes = task ? (titre && !ask ? [ligneTache(titre, due), ...(norm(plainText) === norm(titre) ? [] : plainText.split('\n').filter(l => l.trim()).map(l => '  ' + l.trim()))].join('\n') : text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n')) : text; // un titre sur une tâche = le texte de la tâche, le détail en sous-lignes : jamais de note
+    if (task && !ask && !titre && courrier(plainText)) { // mail ou courrier : la note garde tout, la tâche y renvoie (titres différents : un lien se résout par titre)
+      const nom = $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText), dm = dom || (to && notes[to] && info(to).dom) || undefined, np = uniquePath(grp ? groupDir(grp) : dirOf('ressource'), nom.replace(/…$/, ''));
       createNote(np, build({ type: 'ressource', domaine: dm, cree: today() }, [plainText, embeds.join('\n')].filter(Boolean).join('\n\n') + '\n'));
       const l = `- [ ] ${titleOf(np) === nom.replace(/…$/, '') ? '' : nom + ' — '}[[${titleOf(np)}]]${due ? ' 📅 ' + due : ''}`;
       if (to && notes[to]) appendTo(to, { text: l, task: true }); else createNote(uniquePath(dirOf('boite'), 'Tâche - ' + nom.replace(/…$/, '')), build({ cree: today(), domaine: dm }, l + '\n'));
       toast('Une tâche, et le texte complet dans sa note');
-    } else if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: task ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
+    } else if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
-      let b = task && !(ask && courrier(text)) ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text;
+      let b = task && !(ask && courrier(text)) ? lignes : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
       createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), titre || firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
