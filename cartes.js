@@ -29,7 +29,7 @@ export function proches(mot, titres) {
   return titres.map(t => [t, score(t)]).filter(x => x[1] < 9).sort((a, b) => a[1] - b[1]).map(x => x[0]);
 }
 export const corpsCarte = (titre, date) => `---\ntype: carte\nsujet: ${titre}\nderniere: ${date}\nmentions: 0\ncree: ${date}\n---\n\n## Dernière fois\n\n\n## Ce qui s'est passé\n\n\n## Relié à\n`;
-export const ligneMention = (date, source, extrait) => `- ${date} : [[${source}]]${extrait ? ' : ' + extrait : ''}`;
+export const ligneMention = (date, source, extrait) => `- ${date} : [[${source}${source === date ? '|journal' : ''}]]${extrait ? ' : ' + extrait : ''}`; // note du jour : « journal », sinon la date se répète
 // Ajoute une mention (sauf si cette note y est déjà à cette date) et met à jour « derniere » et « mentions ». Rien d'autre n'est modifié.
 export function ajouterMention(texte, date, source, extrait) {
   const ligne = ligneMention(date, source, extrait);

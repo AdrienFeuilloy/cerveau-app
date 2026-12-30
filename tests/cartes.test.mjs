@@ -47,3 +47,9 @@ test('lierNieme : deuxième occurrence, hors liens et code', () => {
   assert.equal(r.texte, '---\nx: 1\n---\nRdv ostéopathe, voir [[ostéopathe]] puis `ostéopathe` et [[Ostéopathe]].');
   assert.equal(lierNieme('rien', 'ostéopathe', 0, 'X'), null);
 });
+
+import { ligneMention } from '../cartes.js';
+test('mention depuis le journal du jour : pas de date répétée', () => {
+  assert.equal(ligneMention('2026-12-30', '2026-12-30', 'x'), '- 2026-12-30 : [[2026-12-30|journal]] : x');
+  assert.equal(ligneMention('2026-12-30', 'Note', 'x'), '- 2026-12-30 : [[Note]] : x');
+});
