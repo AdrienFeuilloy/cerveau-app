@@ -42,3 +42,19 @@ export function ajouterMention(texte, date, source, extrait) {
   t = /^mentions:/m.test(t) ? t.replace(/^mentions:.*$/m, 'mentions: ' + n) : t;
   return /^derniere:/m.test(t) ? t.replace(/^derniere:.*$/m, 'derniere: ' + der) : t;
 }
+// Lie d'office chaque mot qui porte le titre d'une carte existante (hors [[liens]], `code`, liens Markdown, adresses, en-tête). Renvoie le texte et, par carte, le premier extrait.
+export function lierAuto(texte, titres, source = '') {
+  const lies = {}, ns = norm(source);
+  const cibles = [...new Set(titres)].filter(t => t.trim().length >= 3 && norm(t) !== ns).sort((a, b) => b.length - a.length);
+  if (!cibles.length) return { texte, liens: [] };
+  const fm = /^---\n[\s\S]*?\n---\n/.exec(texte)?.[0] || '', corps = texte.slice(fm.length);
+  const re = new RegExp(`(\\[\\[[^\\]]*\\]\\]|\`[^\`\\n]*\`|!?\\[[^\\]\\n]*\\]\\([^)\\n]*\\)|https?://\\S+)|(?<![\\p{L}\\p{N}_])(${cibles.map(echapper).join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
+  const out = corps.replace(re, (m, protege, mot, pos) => {
+    if (protege) return m;
+    const carte = cibles.find(t => t.toLowerCase() === mot.toLowerCase());
+    if (!carte) return m;
+    lies[carte] ??= contexte(corps, pos);
+    return mot === carte ? `[[${carte}]]` : `[[${carte}|${mot}]]`;
+  });
+  return { texte: fm + out, liens: Object.entries(lies).map(([carte, extrait]) => ({ carte, extrait })) };
+}

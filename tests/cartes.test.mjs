@@ -30,3 +30,12 @@ test('mention : ajoutée une fois, compteur et dernière fois à jour, reste int
   assert.match(b, /mentions: 2/); assert.match(b, /derniere: 2026-12-28/);
   assert.ok(b.includes('## Relié à') && b.includes('## Dernière fois') && b.includes('type: carte'));
 });
+
+import { lierAuto } from '../cartes.js';
+test('lier auto : tous les mots, hors liens/code/en-tête/titre de la note', () => {
+  const t = '---\ntitre: Runa\n---\nRuna a dit. runa encore, [[Runa]] et `Runa` et Runas, https://x.fr/Runa.\n';
+  const r = lierAuto(t, ['Runa', 'Gemini'], 'Autre');
+  assert.equal(r.texte, '---\ntitre: Runa\n---\n[[Runa]] a dit. [[Runa|runa]] encore, [[Runa]] et `Runa` et Runas, https://x.fr/Runa.\n');
+  assert.deepEqual(r.liens.map(l => l.carte), ['Runa']);
+  assert.equal(lierAuto('Runa', ['Runa'], 'Runa').liens.length, 0);
+});

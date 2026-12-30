@@ -9,7 +9,7 @@ import { SEP, TAILLES, COULEURS, cle, parent, nom, dans, enfants, trier, ranger,
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
 import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
-import { DOSSIER as CARTES, motChoisi, lierMot, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
+import { DOSSIER as CARTES, motChoisi, lierMot, lierAuto, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.88.0</p>
+      <p class="foot">Cerveau · v2.89.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1569,7 +1569,7 @@ function oldProjects() {
 /* ---------- Notes (PARA) ---------- */
 // Ce que montre l'écran Notes : notes à garder, journal et archives (les compteurs comptent exactement ça)
 function notesOf(I) {
-  const all = I.idx.filter(x => inS(x) && (x.kind === 'ressource' || x.kind === 'autre' || (x.kind === 'domaine' && !SPHERES.some(s => s.id === x.title)))).sort((a, b) => b.stamp - a.stamp);
+  const all = I.idx.filter(x => (inS(x) || isJ(x.path)) && (x.kind === 'ressource' || x.kind === 'autre' || (x.kind === 'domaine' && !SPHERES.some(s => s.id === x.title)))).sort((a, b) => b.stamp - a.stamp);
   const keep = all.filter(x => !isTip(x)), T = all.filter(isTip);
   const J = sphere ? [] : I.idx.filter(x => x.kind === 'journal').sort((a, b) => b.title.localeCompare(a.title));
   const A = I.idx.filter(x => x.kind === 'archive' && inS(x)).sort((a, b) => b.stamp - a.stamp);
@@ -2795,7 +2795,16 @@ function editNote(path, preset = {}) {
   const snap = () => JSON.stringify([tIn.value.trim(), getS(), ta.value, st() ?? '', ech() ?? '']), initial = snap();
   const changed = () => { const t = tIn.value.trim(), b = ta.value; if (isNew && !t && !b.trim()) return false; if (isNew && kind === 'projet' && !t && (b === PROJ_BODY || b === modele)) return false; return snap() !== initial; };
   if ($('#eK', pan)) chipGroup(pan, 'eK', v => { kind = v; pBox.innerHTML = v === 'projet' ? projFields() : ''; if (v === 'projet' && !ta.value.trim()) ta.value = PROJ_BODY; if (v !== 'projet' && ta.value === PROJ_BODY) ta.value = ''; });
-  const commit = () => { const p = commit0(); majCartes(liens, titleOf(p)); return p; };
+  const commit = () => {
+    const p = commit0(), src = titleOf(p); majCartes(liens, src);
+    if (info(p).fm.type === 'carte') return p;
+    const a = lierAuto(notes[p].text, cartesDe().map(titleOf), src); // les autres mots qui portent le nom d'une carte se relient d'office, annulable
+    if (!a.liens.length || a.texte === notes[p].text) return p;
+    const t0 = notes[p].text, ch = a.liens.map(l => cartesDe().find(k => norm(titleOf(k)) === norm(l.carte))).filter(Boolean), c0 = ch.map(k => notes[k].text);
+    saveNote(p, a.texte); majCartes(a.liens, src);
+    setTimeout(() => undoToast(`${plural(a.liens.length, 'carte')} reliée${a.liens.length > 1 ? 's' : ''} automatiquement : ${a.liens.map(l => l.carte).join(', ')}`, () => { if (notes[p]) saveNote(p, t0); ch.forEach((k, i) => notes[k] && saveNote(k, c0[i])); render(); toast('Liens retirés'); }), 300);
+    return p;
+  };
   function commit0() {
     const title = cleanTitle(tIn.value) || firstLine(ta.value) || 'Sans titre';
     const fm = { ...x.fm, domaine: getS() || undefined };
