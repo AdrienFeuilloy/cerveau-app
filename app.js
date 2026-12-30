@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.86.1</p>
+      <p class="foot">Cerveau · v2.86.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2157,7 +2157,7 @@ function capture(pre = {}) {
     <div class="thumbs" id="capI"></div>
     <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button>${LI.map(x => `<button type="button" class="chip" data-v="${esc(x.path)}">${esc(x.title)}</button>`).join('')}</div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
     <p class="hint lu" id="capH" aria-live="polite" hidden></p>
-    <div class="fld" id="capN" hidden><label for="capNt">Nom de la tâche (le texte va dans sa note)</label><input id="capNt" autocomplete="off"></div>
+    <div class="fld" id="capN" hidden><label for="capNt">Nom de la tâche (le texte passe dessous)</label><input id="capNt" autocomplete="off"></div>
     <label class="askchk"><input type="checkbox" id="capA" ${pre.ask ? 'checked' : ''}> ◆ Pour l’assistant <small>la note est la consigne</small></label>
     <div id="capD" ${task ? '' : 'hidden'}><span class="sub" style="margin-top:8px">Échéance</span>${dueChips('capDue', pre.due || '')}</div>
     <button class="btn block" id="capOk" style="margin-top:12px">Capturer</button>
@@ -2215,15 +2215,9 @@ function capture(pre = {}) {
     const plainText = text;
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
-    const titre = $('#capTi', pan).value.replace(/[[\]]/g, '').trim();
+    const titre = $('#capTi', pan).value.replace(/[[\]]/g, '').trim() || (task && !ask ? $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText) : ''); // mail collé : son objet = la tâche, le texte en sous-lignes
     const lignes = task ? (titre && !ask ? [ligneTache(titre, due), ...(norm(plainText) === norm(titre) ? [] : plainText.split('\n').filter(l => l.trim()).map(l => '  ' + l.trim()))].join('\n') : text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n')) : text; // un titre sur une tâche = le texte de la tâche, le détail en sous-lignes : jamais de note
-    if (task && !ask && !titre && courrier(plainText)) { // mail ou courrier : la note garde tout, la tâche y renvoie (titres différents : un lien se résout par titre)
-      const nom = $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText), dm = dom || (to && notes[to] && info(to).dom) || undefined, np = uniquePath(grp ? groupDir(grp) : dirOf('ressource'), nom.replace(/…$/, ''));
-      createNote(np, build({ type: 'ressource', domaine: dm, cree: today() }, [plainText, embeds.join('\n')].filter(Boolean).join('\n\n') + '\n'));
-      const l = `- [ ] ${titleOf(np) === nom.replace(/…$/, '') ? '' : nom + ' — '}[[${titleOf(np)}]]${due ? ' 📅 ' + due : ''}`;
-      if (to && notes[to]) appendTo(to, { text: l, task: true }); else createNote(uniquePath(dirOf('boite'), 'Tâche - ' + nom.replace(/…$/, '')), build({ cree: today(), domaine: dm }, l + '\n'));
-      toast('Une tâche, et le texte complet dans sa note');
-    } else if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
+    if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
       let b = task && !(ask && courrier(text)) ? lignes : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
@@ -2321,19 +2315,17 @@ function taskFormHTML(x, dom) {
   return `<div class="tform"><div class="fld"><label for="tfT">La tâche</label><input id="tfT" value="${esc(guess.replace(/^[-*+] \[ \] ?/, ''))}"></div>
     <div class="fld"><label for="tfTo">Rangée dans</label><select id="tfTo">${targetOptions(domNote(dom || x.dom))}</select></div>
     <span class="sub">Échéance</span>${dueChips('tfDue', due)}
-    <label class="askchk" style="color:var(--ink2);margin-top:10px"><input type="checkbox" id="tfKeep" ${single ? '' : 'checked'}> Garder aussi la note (reliée à la tâche)</label>
     <button class="btn block" id="tfGo" style="margin-top:8px">En faire une tâche</button></div>`;
 }
 function bindTaskForm(pan, path, after) {
   const getDue = dueGroup(pan, 'tfDue');
   $('#tfGo', pan).onclick = () => {
-    const x = info(path), to = $('#tfTo', pan).value, keep = $('#tfKeep', pan).checked;
+    const x = info(path), to = $('#tfTo', pan).value;
     let t = $('#tfT', pan).value.replace(/\s+/g, ' ').trim() || x.title;
     if (!to) return toast('Choisis où ranger la tâche');
-    let np = null;
-    if (keep) { np = x.kind === 'ressource' ? path : moveNote(path, uniquePath(dirOf('ressource'), x.title)); t += ` — [[${titleOf(np)}]]`; }
-    appendTo(to, { text: t, task: true, due: getDue() });
-    if (!keep) deleteNote(path);
+    const L = x.body.split('\n').filter(l => l.trim()), detail = L.length === 1 && !/!\[\[|https?:|\[\[/.test(x.body) ? [] : L.map(l => '  ' + l.trim()); // le détail passe sous la tâche, la note disparaît
+    appendTo(to, { text: [`- [ ] ${t}`, ...detail].join('\n'), task: true, due: getDue() });
+    deleteNote(path);
     vibrate(); after(`Tâche ajoutée dans « ${titleOf(to)} »`);
   };
 }
