@@ -513,7 +513,7 @@ Un seul endroit fiable pour tout ce qui compte, entre vie perso, boulot et [[Pha
 
 ## Notes
 `));
-  const dom = (name, intro, items) => N(`2-Domaines/${name}.md`, build({ type: 'domaine', domaine: name, cree: d }, `${intro}\n\n## À tenir\n${items.map(i => '- ' + i).join('\n')}\n\n## Tâches\n\n## Notes\n`));
+  const dom = (name, intro, items) => N(`2-Domaines/${name}.md`, build({ type: 'domaine', domaine: name, cree: d }, `${intro}\n\n## Tâches\n`));
   dom('Perso', 'La vie de famille et la maison : idées, envies, choses à ne pas oublier.', ['Famille', 'Maison', 'Santé', 'Finances', 'Loisirs']);
   dom('Salarié', 'Mon travail de salarié : ce que je dois suivre, les idées à proposer, les choses à ne pas oublier.', ['Missions en cours', 'Réunions et suivis', 'Montée en compétences']);
   dom('PhantStudio', "Mon activité d'illustration et d'identité graphique : clients, site, communication.", ['Clients et devis', 'Site et portfolio', 'Réseaux sociaux', 'Idées de créations']);
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.82.1</p>
+      <p class="foot">Cerveau · v2.83.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1622,7 +1622,7 @@ function blocs(I) {
   const { T, J, A } = notesOf(I), P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort(byTitle);
   return { '@boite': { n: 'Boîte de réception', X: I.box, c: 3 }, '@projets': { n: 'Projets', X: P, c: 4 }, ...(T.length ? { '@astuces': { n: 'Trucs et astuces', X: T, c: 5 } } : {}), ...(J.length ? { '@journal': { n: 'Ancien journal', X: J, c: 5 } } : {}), ...(A.length ? { '@archives': { n: 'Archives', X: A, c: 5 } } : {}) };
 }
-const pagesDom = I => sphere ? I.doms.filter(d => d.title === sphere) : []; // la page du domaine choisi en haut, sans liste de domaines en double
+const pagesDom = () => []; // plus de note de domaine dans les tuiles : la sphère filtre seulement
 const pins = () => (UI.pins || []).filter(p => notes[p]);
 // Tous les ids d'un niveau, tuiles masquées comprises : l'ordre choisi d'abord, puis l'ordre par défaut
 function idsIn(dir, I = buildIndex()) {
@@ -1681,7 +1681,7 @@ function tileSheet(id) {
 }
 // Épingler n'importe quelle note ou projet : la tuile est un raccourci, la note ne bouge pas
 function pinSheet(pick) {
-  const X = buildIndex().idx.filter(x => ['projet', 'domaine', 'ressource', 'autre'].includes(x.kind) && !pins().includes(x.path)).sort(byTitle); let L = [];
+  const X = buildIndex().idx.filter(x => ['projet', 'ressource', 'autre'].includes(x.kind) && !pins().includes(x.path)).sort(byTitle); let L = [];
   const pan = layer('Ajouter un raccourci', `<label class="search">${ico('search')}<input id="pQ" placeholder="Un projet, un domaine, une note…" autocomplete="off"></label><div class="list" id="pR"></div>`);
   const draw = () => { const q = norm($('#pQ', pan).value).split(/\s+/).filter(Boolean); L = X.filter(x => q.every(w => norm(x.title + ' ' + locOf(x)).includes(w))).slice(0, 30); $('#pR', pan).innerHTML = L.map((x, i) => `<button class="row" data-pi="${i}"><span class="gl">${dot(x.dom)}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(locOf(x))}</span></span></button>`).join('') || '<p class="empty">Rien trouvé.</p>'; };
   $('#pQ', pan).oninput = draw; draw();
