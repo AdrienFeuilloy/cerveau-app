@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.87.1</p>
+      <p class="foot">Cerveau · v2.87.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1529,9 +1529,9 @@ function vAFaire(I) {
     h += act.length ? pjGrid('@pj', projetsRacine(act, I), p => pjTile(p, I, { col: sc(p.dom) })) : `<p class="empty">Aucun projet en cours.</p>`;
     h += `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button>${!sphere || sphere === 'PhantStudio' ? '<button class="btn line" data-act="clients">Clients</button>' : ''}<button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>`;
     const D = I.doms.filter(x => inS(x) && tasksOf(x).some(t => !t.done)).sort(byTitle);
-    if (D.length) h += bt(lbl('Domaines · ce qui revient') + D.map(x => block(x, 'domaine')).join(''));
+    if (D.length) h += bt(lbl(sphere ? `Ponctuel ${sphere}` : 'Ponctuel par domaine') + D.map(x => block(x, 'domaine')).join(''));
     const loose = op.filter(t => !['projet', 'domaine'].includes(t.note.kind));
-    if (loose.length) h += bt(lbl(`Sans projet · ${loose.length}`) + `<div class="list">${loose.map(t => taskRow(t)).join('')}</div>`);
+    if (loose.length) h += bt(lbl(`Ponctuel · ${loose.length}`) + `<div class="list">${loose.map(t => taskRow(t)).join('')}</div>`);
     return h;
   }
   const G = [['En retard', op.filter(t => t.due && t.due < td), 'bad'], ["Aujourd'hui", op.filter(t => t.due === td)], ['Demain', op.filter(t => t.due === addDays(td, 1))],
