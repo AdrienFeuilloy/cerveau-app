@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.83.0</p>
+      <p class="foot">Cerveau · v2.84.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2155,6 +2155,7 @@ function capture(pre = {}) {
   const LI = listes(buildIndex()).slice(0, 3);
   const fresh = !pre.text && !pre.files?.length, draft = read('capture', '') || ''; // un partage n'est pas mélangé au brouillon en attente
   const pan = layer('Capturer', `
+    <div class="fld"><input id="capTi" placeholder="Titre (facultatif)" autocomplete="off" aria-label="Titre"></div>
     <div class="capw"><textarea class="big" id="capT" placeholder="Une idée, une tâche, un lien…">${esc(fresh ? draft : pre.text || '')}</textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
     <div class="thumbs" id="capI"></div>
     <div class="chiprow"><div class="chips" id="capK"><button type="button" class="chip ${task ? '' : 'on'}" data-v="note">Note</button><button type="button" class="chip ${task ? 'on' : ''}" data-v="tache">Tâche</button>${LI.map(x => `<button type="button" class="chip" data-v="${esc(x.path)}">${esc(x.title)}</button>`).join('')}</div><div class="chips"><button type="button" class="chip" id="capP">${ico('camera', 16)} Photo / fichier</button></div></div>
@@ -2178,6 +2179,8 @@ function capture(pre = {}) {
     $('#capSel', pan).textContent = dest.k === 'boite' ? 'Boîte de réception' : dest.label;
     const q = norm($('#capQ', pan).value).split(/\s+/).filter(Boolean);
     shown = (q.length ? TG.filter(t => q.every(w => norm(t.label + ' ' + t.sub).includes(w))) : TG.slice(0, 10)).slice(0, 10);
+    const nv = $('#capQ', pan).value.replace(/[[\]\\:*?"<>|]/g, '').replace(/\s*\/\s*/g, ' / ').trim(); // nouveau groupe : « A/B » = sous-dossier
+    if (nv && !TG.some(t => t.k === 'group' && norm(t.label) === norm(nv))) shown.unshift({ k: 'group', group: nv, label: nv, sub: 'Créer ce groupe dans Ressources' });
     $('#capR', pan).innerHTML = shown.map((t, i) => `<button type="button" class="row" data-pk="${i}"><span class="gl">${t.k === 'boite' ? ico('plus', 16) : t.k === 'group' ? ico('tag', 16) : (dot(t.x?.dom) || ico('task', 16))}</span><span class="m"><span class="t">${esc(t.label)}</span><span class="s">${esc(t.sub)}</span></span>${t === dest ? '<span class="r">✓</span>' : ''}</button>`).join('') || '<p class="empty">Aucun endroit ne correspond.</p>';
   };
   $('#capQ', pan).oninput = drawDest;
@@ -2215,8 +2218,9 @@ function capture(pre = {}) {
     const plainText = text;
     if (!text) text = `Photo du ${frDate(today(), { day: 'numeric', month: 'short' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}`;
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
-    if (task && !ask && courrier(plainText)) { // mail ou courrier : la note garde tout, la tâche y renvoie (titres différents : un lien se résout par titre)
-      const nom = $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText), dm = dom || (to && notes[to] && info(to).dom) || undefined, np = uniquePath(grp ? groupDir(grp) : dirOf('ressource'), nom.replace(/…$/, ''));
+    const titre = $('#capTi', pan).value.replace(/[[\]]/g, '').trim();
+    if (task && !ask && (titre || courrier(plainText))) { // mail ou courrier : la note garde tout, la tâche y renvoie (titres différents : un lien se résout par titre)
+      const nom = titre || $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText), dm = dom || (to && notes[to] && info(to).dom) || undefined, np = uniquePath(grp ? groupDir(grp) : dirOf('ressource'), nom.replace(/…$/, ''));
       createNote(np, build({ type: 'ressource', domaine: dm, cree: today() }, [plainText, embeds.join('\n')].filter(Boolean).join('\n\n') + '\n'));
       const l = `- [ ] ${titleOf(np) === nom.replace(/…$/, '') ? '' : nom + ' — '}[[${titleOf(np)}]]${due ? ' 📅 ' + due : ''}`;
       if (to && notes[to]) appendTo(to, { text: l, task: true }); else createNote(uniquePath(dirOf('boite'), 'Tâche - ' + nom.replace(/…$/, '')), build({ cree: today(), domaine: dm }, l + '\n'));
@@ -2225,7 +2229,7 @@ function capture(pre = {}) {
     else {
       let b = task && !(ask && courrier(text)) ? text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n') : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
-      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
+      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), titre || firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
     }
     sent = true; vibrate(); closeLayer(() => render()); render();
