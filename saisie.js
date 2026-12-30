@@ -167,5 +167,6 @@ export function recapFaites(done) {
   }
   const n = [...G.values()].reduce((a, v) => a + v.length, 0);
   if (!n) return [];
-  return [`- Tâches faites : ${n}`, ...[...G].sort(([a], [b]) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')).flatMap(([g, v]) => v.map(x => `- ✅ ${g} : ${x}`))];
+  // Un titre par projet, puis ses tâches (5 au plus, le reste est compté : les cases cochées restent dans les notes)
+  return [`- Tâches faites : ${n}`, ...[...G].sort(([a], [b]) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')).flatMap(([g, v]) => [`- **${g}** (${v.length})`, ...v.slice(0, 5).map(x => `- ${x}`), ...(v.length > 5 ? [`- … et ${v.length - 5} autres`] : [])])];
 }

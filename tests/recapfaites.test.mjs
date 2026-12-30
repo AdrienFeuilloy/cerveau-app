@@ -9,6 +9,7 @@ test('récap : une puce par tâche, groupée par projet, sans flèche ni suffixe
     { text: 'Ranger les notes · Cerveau ⏫', projet: '' },
     { text: 'Relancer Marie', projet: 'Clients' },
   ]);
-  assert.deepEqual(L, ['- Tâches faites : 4', '- ✅ Cerveau : Rendre les tuiles déplaçables (v2.74.0)', '- ✅ Cerveau : Ranger les notes', '- ✅ Clients : Relancer Marie', '- ✅ Autres : Acheter du foin']);
+  assert.deepEqual(L, ['- Tâches faites : 4', '- **Cerveau** (2)', '- Rendre les tuiles déplaçables (v2.74.0)', '- Ranger les notes', '- **Clients** (1)', '- Relancer Marie', '- **Autres** (1)', '- Acheter du foin']);
+  assert.equal(recapFaites(Array.from({ length: 9 }, (_, i) => ({ text: 't' + i, projet: 'P' }))).at(-1), '- … et 4 autres');
   assert.deepEqual(recapFaites([]), []);
 });
