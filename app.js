@@ -1297,7 +1297,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.90.4</p>
+      <p class="foot">Cerveau · v2.90.5</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1979,11 +1979,18 @@ function openNet(focus) {
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
       if (n.hub) { ctx.strokeStyle = C.paper; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, r * .55, 0, 7); ctx.stroke(); }
       if (n === sel || n === hover) { ctx.strokeStyle = C.hud; ctx.lineWidth = 1.4 / k; ctx.setLineDash([4 / k, 3 / k]); ctx.beginPath(); ctx.arc(n.x, n.y, r + 6 / k + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-      if (n.hub ? k > .55 : lvl !== 'domaines' && (k > .85 || n === hover || n === sel || fresh > .5)) {
-        const lab = n.hub ? n.title.toUpperCase() : n.title.length > 34 && k < 2 ? n.title.slice(0, 32) + '…' : n.title, ly = n.y + r + 15 / k;
-        ctx.globalAlpha = Math.min(1, age); ctx.textAlign = 'center'; ctx.font = n.hub ? `700 ${12 / k}px Orbitron, monospace` : `${13 / k}px ${getComputedStyle(document.documentElement).getPropertyValue('--serif')}`;
-        ctx.lineWidth = 3 / k; ctx.strokeStyle = C.paper; ctx.strokeText(lab, n.x, ly); ctx.fillStyle = n === sel ? C.hud : C.ink; ctx.fillText(lab, n.x, ly); ctx.globalAlpha = 1;
-      }
+    }
+    // Étiquettes : les plus importantes d'abord ; celle qui en chevauche une déjà posée est sautée (de près, il y a la place)
+    const rank = n => n === sel || n === hover ? 9 : n.hub ? 8 : n.kind === 'projet' ? 5 : 0, put = [];
+    const cand = N.filter(n => (n.hub ? k > .55 : lvl !== 'domaines' && (k > .85 || n === hover || n === sel || (Date.now() - n.stamp) / DAY < 3)) && now >= n.born)
+      .sort((x, y) => (rank(y) + Math.min(open(y), 4) * .3) - (rank(x) + Math.min(open(x), 4) * .3));
+    for (const n of cand) {
+      const r = rad(n), lab = n.hub ? n.title.toUpperCase() : n.title.length > 34 && k < 2 ? n.title.slice(0, 32) + '…' : n.title, ly = n.y + r + 15 / k;
+      ctx.font = n.hub ? `700 ${12 / k}px Orbitron, monospace` : `${13 / k}px ${getComputedStyle(document.documentElement).getPropertyValue('--serif')}`;
+      const w = ctx.measureText(lab).width, bx = n.x - w / 2, by = ly - 12 / k, bh = 16 / k;
+      if (rank(n) < 9 && put.some(p => bx < p[0] + p[2] && bx + w > p[0] && by < p[1] + p[3] && by + bh > p[1])) continue;
+      put.push([bx, by, w, bh]);
+      ctx.textAlign = 'center'; ctx.lineWidth = 3 / k; ctx.strokeStyle = C.paper; ctx.strokeText(lab, n.x, ly); ctx.fillStyle = n === sel ? C.hud : C.ink; ctx.fillText(lab, n.x, ly);
     }
     for (let i = pings.length - 1; i >= 0; i--) {
       const p = pings[i], u = (now - p.t) / 1400; if (u > 1) { pings.splice(i, 1); continue; }
