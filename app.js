@@ -1066,8 +1066,8 @@ function recapDay(force) {
   $('[data-act=maintenant]', pan)?.addEventListener('click', () => maintenant());
   pan.addEventListener('click', e => {
     const rm = e.target.closest('[data-rm]'); if (rm) return recapDay(rm.dataset.rm);
-    const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
-    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; const p = f.dataset.k === 'Demain' && prevoirDemain(v); if (p) render(); return toast(p ? `Prévu pour ${p}, et noté dans ton journal` : 'Noté dans ton journal'); }
+    const qf = e.target.closest('.qfait'); if (qf) { const f = qf.closest('.qa'), ta = $('textarea', f), v = ta.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(v, "Fait aujourd'hui"); flushLiens(f, today()); f.insertAdjacentHTML('beforebegin', `<p class="ans">✓ ${esc(v)}</p>`); ta.value = ''; return toast('Noté dans ton journal'); }
+    const qb = e.target.closest('.qsend'); if (qb) { const f = qb.closest('.qa'), v = $('textarea', f).value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return; noteJournal(`${f.dataset.k} : ${v}`); flushLiens(f, today()); f.innerHTML = `<p class="ans">✓ ${esc(v)}</p>`; const p = f.dataset.k === 'Demain' && prevoirDemain(v); if (p) render(); return toast(p ? `Prévu pour ${p}, et noté dans ton journal` : 'Noté dans ton journal'); }
     const c = e.target.closest('.chip'); if (!c || c.disabled) return;
     const q = c.parentElement.dataset.q;
     if (q) { noteJournal(`${q} : ${c.dataset.v}`); $$('.chip', c.parentElement).forEach(x => { x.disabled = true; x.classList.toggle('on', x === c); }); toast('Noté dans ton journal'); }
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.89.1</p>
+      <p class="foot">Cerveau · v2.90.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2218,11 +2218,11 @@ function capture(pre = {}) {
     const to = dest.k === 'note' ? dest.path : '', grp = dest.k === 'group' ? dest.group : '', due = task && !$('#capD', pan).hidden ? getDue() : '', dom = getS(), ask = $('#capA', pan).checked;
     const titre = $('#capTi', pan).value.replace(/[[\]]/g, '').trim() || (task && !ask ? $('#capNt', pan).value.replace(/[[\]]/g, '').trim() || courrier(plainText) : ''); // mail collé : son objet = la tâche, le texte en sous-lignes
     const lignes = task ? (titre && !ask ? [ligneTache(titre, due), ...(norm(plainText) === norm(titre) ? [] : plainText.split('\n').filter(l => l.trim()).map(l => '  ' + l.trim()))].join('\n') : text.split('\n').filter(l => l.trim()).map(l => ligneTache(l.trim(), due)).join('\n')) : text; // un titre sur une tâche = le texte de la tâche, le détail en sous-lignes : jamais de note
-    if (to && notes[to] && !ask) { if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
+    if (to && notes[to] && !ask) { flushLiens(pan, titleOf(to)); if (plainText || !embeds.length) appendTo(to, { text: lignes, task }); if (embeds.length) appendTo(to, { text: embeds.join('\n') + '\n', task: false }); toast(`Ajouté à « ${titleOf(to)} »`); }
     else {
       let b = task && !(ask && courrier(text)) ? lignes : text;
       if (embeds.length) b = (plainText ? b + '\n\n' : '') + embeds.join('\n');
-      createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), titre || firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n'));
+      const cp = createNote(uniquePath(grp ? groupDir(grp) : dirOf('boite'), titre || firstLine(task ? ligneTache(firstLine(text)).replace(TASK, '$3').replace(/ [📅⏰].*$/u, '') : text) || 'Capture'), build({ cree: today(), domaine: dom || undefined, ...(ask ? { assistant: 'à traiter', demande: today(), ...(to && notes[to] ? { consigne: `Concerne [[${titleOf(to)}]]` } : {}) } : {}) }, b + '\n')); flushLiens(pan, titleOf(cp));
       toast(ask ? 'Confiée à l’assistant ◆' : grp ? `Rangé dans Ressources › ${grp}` : phrase('rangee', String(Date.now())));
     }
     sent = true; vibrate(); closeLayer(() => render()); render();
@@ -2880,6 +2880,15 @@ function carteMenu(pan, mot, choisir) {
   pan.appendChild(m);
   $('button', m)?.focus();
 }
+// Double-clic sur un mot dans n'importe quel champ de texte (récap, capture, fil…) : même menu, sans passer en édition. L'éditeur de note a le sien.
+const LIENS = new WeakMap();
+document.addEventListener('dblclick', e => {
+  const ta = e.target; if (ta.tagName !== 'TEXTAREA' || ta.readOnly || ['eB', 'eT'].includes(ta.id) || ta.classList.contains('mout')) return;
+  const d = ta.selectionStart, f = ta.selectionEnd, mot = motChoisi(ta.value, d, f); if (!mot) return;
+  carteMenu(ta.closest('.ov') || document.body, mot, carte => { const r = lierMot(ta.value, d, f, mot, carte); LIENS.set(ta, [...(LIENS.get(ta) || []), { carte, extrait: contexte(ta.value, d) }]); ta.value = r.texte; ta.selectionStart = ta.selectionEnd = r.curseur; ta.focus(); });
+});
+// À l'envoi du champ : les cartes encore présentes dans le texte reçoivent la mention de `source`
+const flushLiens = (root, source) => { const L = []; $$('textarea', root).forEach(t => { L.push(...(LIENS.get(t) || []).filter(l => t.value.includes('[[' + l.carte))); LIENS.delete(t); }); if (L.length) majCartes(L, source); };
 // À l'enregistrement : chaque carte liée reçoit la mention (créée si besoin), sans toucher au reste
 function majCartes(liens, source) {
   const d = today();
