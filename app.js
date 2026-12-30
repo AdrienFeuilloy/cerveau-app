@@ -1297,7 +1297,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.90.3</p>
+      <p class="foot">Cerveau · v2.90.4</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3676,9 +3676,10 @@ const POSES = {
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
 const REAC = { clin: ['01', '02', '03', '05', '25', '28'], the: ['07', '08', '28'], dos: ['06', '12'], victoire: ['18', '25', '26'], boude: ['19', '20', '21'], etonne: ['23'] };
 const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
+const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
   if (estDoux()) return '16';
-  const h = new Date().getHours(), abs = absence(), s = today() + Math.floor(h / 3);
+  const h = new Date().getHours(), abs = absence(), s = SESSION;
   if (abs > 36 * 36e5) return pick(['20', '19', '21'], s);
   if (done >= 3) return pick(['18', '25', '18'], s);
   if (late > 3) return pick(['15', '22', '13'], s);
@@ -3709,7 +3710,7 @@ function reagirMots(t) {
   marquer('rea2'); apparaitre('clin', phraseR(m.dit));
 }
 function reagir(tache, note) { // une tâche vient d'être cochée
-  sedC.t = 0; if (estDoux() || !repos('rea', 15 * 6e4)) return;
+  sedC.t = 0; if (estDoux() || !repos('rea', 8 * 6e4)) return;
   const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
   if (delicate(tache + ' ' + note)) { if (r < .4) apparaitre('the', phraseR(tph.r_doux)); return; }
   if (n >= 3 && r < .1 && repos('dos', 4 * 864e5)) { marquer('dos'); return apparaitre('dos', phraseR(tph.r_dos)); }
