@@ -7,7 +7,7 @@
 
 import { SEP, TAILLES, COULEURS, ORDRE, cle, parent, nom, dans, enfants, trier, ranger, bouger, remap, remapObj, couleurDe, nettoyer, parentDe, sousTaches, dedenter } from './dossiers.js';
 import { bonjour, accueilVocal, phrase, parle, accueil, moment, prochaine, defi, minutes, presque, resteTxt, MESSAGES, TONS, message, PERSONA, hash, pick, choisir, complicite } from './runa.js';
-import { compter, somme, pastille, courbe, barres, demi, anneau, segments } from './graphes.js';
+import { compter, somme, pastille, courbe, barres, demi, anneau, segments, ilotDe, poserIlots, placeur, etiquette } from './graphes.js';
 import { TUILES, NUES, epingle, demiOk, largeur, visible, ordre, decaler } from './tuiles.js';
 import { DOSSIER as CARTES, motChoisi, lierMot, lierNieme, lierAuto, contexte, proches, corpsCarte, ajouterMention } from './cartes.js';
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
@@ -1297,7 +1297,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.90.5</p>
+      <p class="foot">Cerveau · v2.91.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1870,157 +1870,166 @@ function bindView() {
 
 /* ==========================================================
    Vue réseau : chaque note est un neurone, les [[liens]] (et donc les fils) sont les synapses.
-   De loin les domaines, au milieu les notes, de près les tâches. Les notes nouvelles naissent en direct.
+   Chaque dossier est un îlot, la note la plus reliée au centre. De loin les îlots, au milieu les notes, de près les tâches.
+   Une note sans lien est un rond creux. Les notes nouvelles naissent en direct.
    ========================================================== */
 let net = null;
 function openNet(focus) {
   if (net) return;
   const el = document.createElement('div'); el.className = 'net';
   el.innerHTML = `<canvas aria-label="Réseau des notes"></canvas>
-    <div class="net-top"><div class="net-st"><span><b data-nn>0</b>neurones</span><span><b data-nl>0</b>synapses</span><span><b data-nt>0</b>tâches</span></div>
+    <div class="net-top"><div class="net-st"><span><b data-nn>0</b>neurones</span><span><b data-nl>0</b>synapses</span><span><b data-nt>0</b>tâches</span><button data-ni aria-pressed="false"><b data-nis>0</b>isolées</button></div>
       <button class="ib" data-netx aria-label="Fermer la vue réseau">${ico('x')}</button></div>
-    <div class="net-bot"><span class="net-lv">Vue : <b data-nv>notes</b> · zoome pour voir les tâches</span>
+    <div class="net-bot"><span class="net-lv">Vue : <b data-nv>îlots</b> · touche un îlot pour l’ouvrir</span>
       <div class="net-btns"><button class="btn sm" data-cap>${ico('plus', 16)} Capturer</button><button class="btn sm line" data-netr>Rejouer</button><button class="btn sm line" data-netf>Recentrer</button></div></div>
     <div class="net-card" hidden></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   history[history.state?.ov ? 'replaceState' : 'pushState']({ net: 1 }, '');
   const cv = $('canvas', el), ctx = cv.getContext('2d'), card = $('.net-card', el), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ANCH = { Perso: [-1, .55], Salarié: [1, .55], PhantStudio: [0, -1], '': [0, .15] };
   const DAY = 864e5;
-  let N = [], L = [], C = {}, W = 0, H = 0, DPR = 1, cam = { x: 0, y: 0, k: 1 }, sel = null, hover = null, alive = true, fc = 0, first = true;
+  let N = [], L = [], I = [], C = {}, W = 0, H = 0, DPR = 1, cam = { x: 0, y: 0, k: 1 }, vers = null, sel = null, hover = null, isoOn = false, alive = true, fc = 0, first = true;
   const pulses = [], pings = [];
   const colors = () => {
     const s = getComputedStyle(document.documentElement), g = v => s.getPropertyValue(v).trim();
     C = { paper: g('--paper'), ink: g('--ink'), ink2: g('--ink2'), mut: g('--mut'), hud: g('--hud'), glow: g('--hud-glow'), Perso: g('--perso'), Salarié: g('--salarie'), PhantStudio: g('--phant'), '': g('--mut') };
-    C.kind = { boite: '#d9a300', projet: C.hud, domaine: C.ink, ressource: C.Salarié, fil: C.Perso, journal: C.PhantStudio, archive: C.mut };
+    C.fixe = { Boîte: g('--c-jaune'), Archives: C.mut, Domaines: C.ink, 'Projets Perso': C.Perso, 'Projets Salarié': C.Salarié, 'Projets PhantStudio': C.PhantStudio };
+    C.tour = ['--c-violet', '--hud', '--c-rose', '--salarie', '--c-brun', '--ember'].map(g); C.ember = g('--ember'); C.serif = g('--serif'); C.sans = g('--sans');
   };
   const rgba = (c, a) => { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) return c; const v = parseInt(m[1], 16); return `rgba(${v >> 16},${v >> 8 & 255},${v & 255},${a})`; };
   const open = n => n.tasks.filter(t => !t.done).length;
-  const rad = n => n.hub ? 15 : 5 + Math.min(open(n), 5) * 1.6;
-  const level = () => cam.k < .55 ? 'domaines' : cam.k < 1.7 ? 'notes' : 'tâches';
-  const pos = d => { const a = ANCH[d] || ANCH['']; return [a[0] * 260 + (Math.random() - .5) * 120, a[1] * 230 + (Math.random() - .5) * 120]; };
+  const rad = n => Math.max(n.hub ? 13 : 5 + Math.min(n.deg, 12) * .55, 3 / cam.k);
+  const level = () => cam.k < 1.25 ? 'îlots' : cam.k < 2.4 ? 'notes' : 'tâches';
 
   // Reconstruit le réseau depuis les notes ; garde la place des neurones connus, fait naître les nouveaux
-  function refresh(I = buildIndex(), born = performance.now()) {
+  function refresh(J = buildIndex(), born = performance.now()) {
     const old = new Map(N.map(n => [n.path, n])), oldL = new Set(L.map(l => l.key));
-    N = I.idx.map(x => {
+    N = J.idx.map(x => {
       let n = old.get(x.path);
-      if (!n) { const [px, py] = pos(x.dom); n = { path: x.path, x: px, y: py, vx: 0, vy: 0, born: first ? born - 9999 : born }; if (!first) pings.push({ n, t: born }); }
-      return Object.assign(n, { title: x.title, kind: x.kind, dom: x.dom, hub: x.kind === 'domaine', tasks: tasksOf(x), stamp: x.stamp, cree: Date.parse(x.fm.cree || '') || x.stamp });
+      if (!n) { n = { path: x.path, born: first ? born - 9999 : born }; if (!first) pings.push({ n, t: born }); }
+      return Object.assign(n, { title: x.title, kind: x.kind, dom: x.dom, ilot: ilotDe(x), deg: 0, hub: x.kind === 'domaine', tasks: tasksOf(x), stamp: x.stamp, cree: Date.parse(x.fm.cree || '') || x.stamp });
     });
     const by = new Map(N.map(n => [n.path, n])), seen = new Set(); L = [];
     const add = (a, b, weak) => { if (!a || !b || a === b) return; const key = [a.path, b.path].sort().join('|'); if (seen.has(key)) return; seen.add(key); L.push({ a, b, weak, key, born: oldL.has(key) || first ? born - 9999 : born }); };
     for (const n of N) for (const m of notes[n.path].text.matchAll(/(?<!!)\[\[([^\]|#]+)/g)) add(n, by.get(findByTitle(m[1].trim())), false);
     const hubs = Object.fromEntries(N.filter(n => n.hub).map(n => [n.title, n]));
     for (const n of N) if (n.dom && !n.hub) add(n, hubs[n.dom], true);
-    first = false;
+    for (const l of L) if (!l.weak) { l.a.deg++; l.b.deg++; }
+    ranger(); first = false;
+    if (sel) { sel = N.find(n => n.path === sel.path) || null; if (!sel) card.hidden = true; }
   }
+  // Donne sa place à chaque îlot et à chaque note ; un dossier de une ou deux notes rejoint « Ressources »
+  function ranger() {
+    const g = new Map(), nb = {}; for (const n of N) nb[n.ilot] = (nb[n.ilot] || 0) + 1;
+    for (const n of N) { if (n.kind === 'ressource' && nb[n.ilot] < 3) n.ilot = 'Ressources'; g.set(n.ilot, [...(g.get(n.ilot) || []), n]); }
+    I = poserIlots([...g].map(([nom, ns]) => ({ nom, notes: ns.sort((a, b) => b.deg - a.deg || a.title.localeCompare(b.title, 'fr')) })), W / H);
+    let t = 0; for (const i of I) i.tour = C.fixe[i.nom] ? -1 : t++;
+    for (const n of N) if (n.x === undefined) { n.x = n.hx; n.y = n.hy; }
+  }
+  const teinte = i => C.fixe[i.nom] || C.tour[i.tour % C.tour.length];
+  const isolees = () => N.filter(n => !n.deg);
+  const voisins = n => new Set([n, ...L.filter(l => (n.hub || !l.weak) && (l.a === n || l.b === n)).map(l => l.a === n ? l.b : l.a)]);
   function step() {
-    for (const n of N) { const a = ANCH[n.dom] || ANCH['']; n.vx += (a[0] * 260 - n.x) * .0016; n.vy += (a[1] * 230 - n.y) * .0016; }
-    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
-      const a = N[i], b = N[j]; let dx = b.x - a.x, dy = b.y - a.y; const q = dx * dx + dy * dy || 1; if (q > 90000) continue;
-      const min = (rad(a) + rad(b)) * 3.2 + 26, f = Math.min(1600 / q, 2) + (q < min * min ? .08 : 0), dd = Math.sqrt(q);
-      dx /= dd; dy /= dd; a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
-    }
-    for (const l of L) {
-      const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, dd = Math.hypot(dx, dy) || 1, f = (dd - (l.weak ? 150 : 85)) * (l.weak ? .0018 : .006);
-      l.a.vx += dx / dd * f; l.a.vy += dy / dd * f; l.b.vx -= dx / dd * f; l.b.vy -= dy / dd * f;
-    }
-    for (const n of N) { if (n === drag?.node) { n.vx = n.vy = 0; continue; } n.vx *= .82; n.vy *= .82; n.x += n.vx; n.y += n.vy; }
+    for (const n of N) if (n !== drag?.node) { n.x += (n.hx - n.x) * .14; n.y += (n.hy - n.y) * .14; }
+    if (vers) { const f = reduce ? 1 : .16; for (const c of ['x', 'y', 'k']) cam[c] += (vers[c] - cam[c]) * f; if (Math.abs(vers.k - cam.k) < .002 && Math.hypot(vers.x - cam.x, vers.y - cam.y) * cam.k < .5) vers = null; }
   }
   const ease = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t) * Math.cos(t * 7);
+  // Lien légèrement courbé, dessiné jusqu'à la fraction g
+  const courbeDe = l => { const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y; return [(l.a.x + l.b.x) / 2 - dy * .12, (l.a.y + l.b.y) / 2 + dx * .12]; };
+  const surLien = (l, u) => { const [cx, cy] = courbeDe(l), v = 1 - u; return [v * v * l.a.x + 2 * v * u * cx + u * u * l.b.x, v * v * l.a.y + 2 * v * u * cy + u * u * l.b.y]; };
   function draw(now) {
-    const k = cam.k;
+    const k = cam.k, vise = hover || sel, vif = vise ? voisins(vise) : isoOn ? new Set(isolees()) : null;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = C.paper; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = rgba(C.hud, .06); ctx.lineWidth = 1; const gs = 60 * k, ox = (W / 2 - cam.x * k) % gs, oy = (H / 2 - cam.y * k) % gs;
-    ctx.beginPath(); for (let x = ox; x < W; x += gs) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } for (let y = oy; y < H; y += gs) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
     ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * (W / 2 - cam.x * k), DPR * (H / 2 - cam.y * k));
-    // Régions des domaines, nommées de loin
-    const regA = Math.max(0, Math.min(1, (.8 - k) / .3));
-    for (const s of SPHERES) {
-      const ns = N.filter(n => n.dom === s.id); if (!ns.length) continue;
-      const cx = ns.reduce((a, n) => a + n.x, 0) / ns.length, cy = ns.reduce((a, n) => a + n.y, 0) / ns.length, r = 120 + Math.sqrt(ns.length) * 40, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, rgba(C[s.id], .16 * (.35 + regA))); g.addColorStop(1, rgba(C[s.id], 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
-      if (regA > .02) {
-        ctx.globalAlpha = regA; ctx.textAlign = 'center'; ctx.fillStyle = C[s.id]; ctx.font = `700 ${15 / k}px Orbitron, monospace`; ctx.fillText(s.id.toUpperCase(), cx, cy - r * .2);
-        ctx.font = `${11 / k}px "Share Tech Mono", monospace`; ctx.fillStyle = C.mut; ctx.fillText(`${ns.length} NOTES · ${ns.reduce((a, n) => a + open(n), 0)} TÂCHES`, cx, cy - r * .2 + 17 / k); ctx.globalAlpha = 1;
-      }
+    for (const i of I) {
+      const c = teinte(i); ctx.fillStyle = rgba(c, .07); ctx.strokeStyle = rgba(c, .3); ctx.lineWidth = 1 / k;
+      ctx.beginPath(); ctx.arc(i.x, i.y, i.r, 0, 7); ctx.fill(); ctx.stroke();
     }
     for (const l of L) {
-      const g = Math.min(1, (now - l.born) / 700); if (g <= 0) continue;
-      const hot = sel && (l.a === sel || l.b === sel);
-      ctx.strokeStyle = hot ? C.hud : rgba(l.weak ? C.mut : C.ink2, l.weak ? .22 : .5); ctx.lineWidth = (hot ? 2 : l.weak ? .6 : 1.3) / Math.max(k, .6);
-      ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(l.a.x + (l.b.x - l.a.x) * g, l.a.y + (l.b.y - l.a.y) * g); ctx.stroke();
+      const hot = vise && (l.a === vise || l.b === vise), g = Math.min(1, (now - l.born) / 700); if (g <= 0 || (l.weak && !(hot && vise.hub))) continue; // le lien au domaine ne se voit qu'en visant le domaine
+      const [cx, cy] = courbeDe(l), [ex, ey] = surLien(l, g);
+      ctx.strokeStyle = hot ? rgba(C.hud, l.weak ? .35 : .9) : rgba(C.ink2, vif ? .05 : l.a.ilot === l.b.ilot ? .3 : .13); ctx.lineWidth = (hot && !l.weak ? 1.8 : 1) / k;
+      ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.quadraticCurveTo(l.a.x + (cx - l.a.x) * g, l.a.y + (cy - l.a.y) * g, ex, ey); ctx.stroke();
     }
-    if (!reduce && Math.random() < .08) { const s = L.filter(l => !l.weak); if (s.length) pulses.push({ l: s[Math.random() * s.length | 0], t: now, rev: Math.random() < .5 }); }
+    if (!reduce && !vif && Math.random() < .08) { const s = L.filter(l => !l.weak); if (s.length) pulses.push({ l: s[Math.random() * s.length | 0], t: now, rev: Math.random() < .5 }); }
     for (let i = pulses.length - 1; i >= 0; i--) {
       const p = pulses[i], u = (now - p.t) / 1100; if (u > 1 || !N.includes(p.l.a)) { pulses.splice(i, 1); continue; }
-      const [a, b] = p.rev ? [p.l.b, p.l.a] : [p.l.a, p.l.b];
-      ctx.fillStyle = C.hud; ctx.shadowColor = C.glow; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, 2.2 / Math.max(k, .7), 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+      const [x, y] = surLien(p.l, p.rev ? 1 - u : u);
+      ctx.fillStyle = C.hud; ctx.beginPath(); ctx.arc(x, y, 2.2 / Math.max(k, .7), 0, 7); ctx.fill();
     }
-    // Tâches en dendrites, de près
-    const tA = Math.max(0, Math.min(1, (k - 1.4) / .5));
-    if (tA > 0) for (const [ni, n] of N.entries()) {
-      const m = n.tasks.length, R = rad(n) + 26;
-      n.tasks.forEach((t, i) => {
-        const ang = -Math.PI / 2 + (i - (m - 1) / 2) * .62 + (ni % 7) * .9, c = Math.cos(ang), tx = n.x + c * R, ty = n.y + Math.sin(ang) * R;
-        ctx.globalAlpha = tA; ctx.strokeStyle = t.done ? rgba(C.mut, .5) : rgba(C.hud, .7); ctx.lineWidth = .8 / k;
-        ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.quadraticCurveTo(n.x + c * R * .5 + 6, n.y + Math.sin(ang) * R * .5 - 6, tx, ty); ctx.stroke();
-        ctx.fillStyle = t.done ? C.mut : C.hud; ctx.beginPath(); ctx.arc(tx, ty, 3 / Math.sqrt(k), 0, 7); ctx.fill();
-        if (k > 2.2) { const lab = (t.done ? '✓ ' : '') + plain(t.text); ctx.font = `${11 / k}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = c < -.2 ? 'right' : 'left'; ctx.fillStyle = t.done ? C.mut : C.ink2; ctx.fillText(lab.length > 48 ? lab.slice(0, 46) + '…' : lab, tx + (c < -.2 ? -6 : 6) / k, ty + 3.5 / k); }
-        ctx.globalAlpha = 1;
-      });
-    }
-    const lvl = level();
-    for (const [ni, n] of N.entries()) {
+    const tA = Math.max(0, Math.min(1, (k - 2.2) / .3)), sat = []; // tâches ouvertes en satellites, de près
+    for (const i of I) for (const n of i.notes) {
       const age = (now - n.born) / 900; if (age < 0) continue;
-      const r = Math.max(0, rad(n) * ease(age)), col = C.kind[n.kind] || C.ink, fresh = Math.max(0, 1 - (Date.now() - n.stamp) / (6 * DAY)), br = reduce ? 0 : Math.sin(now / 900 + ni) * .5 + .5;
-      if (fresh > 0 || n === sel) { ctx.shadowColor = n === sel ? C.glow : rgba(col, .8); ctx.shadowBlur = (8 + 14 * fresh * (.6 + .4 * br)) * (n === sel ? 1.6 : 1); }
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-      if (n.hub) { ctx.strokeStyle = C.paper; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, r * .55, 0, 7); ctx.stroke(); }
-      if (n === sel || n === hover) { ctx.strokeStyle = C.hud; ctx.lineWidth = 1.4 / k; ctx.setLineDash([4 / k, 3 / k]); ctx.beginPath(); ctx.arc(n.x, n.y, r + 6 / k + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      const r = Math.max(0, rad(n) * ease(age)), col = teinte(i), flou = vif && !vif.has(n);
+      ctx.globalAlpha = flou ? .15 : 1;
+      if (n === sel) { ctx.shadowColor = C.hud; ctx.shadowBlur = 18; }
+      ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7);
+      if (n.deg) { ctx.fillStyle = col; ctx.fill(); } else { ctx.fillStyle = C.paper; ctx.fill(); ctx.strokeStyle = isoOn ? C.ember : col; ctx.lineWidth = (isoOn ? 2.2 : 1.5) / Math.max(k, .7); ctx.stroke(); }
+      ctx.shadowBlur = 0;
+      if (n === vise) { ctx.strokeStyle = C.hud; ctx.lineWidth = 1.4 / k; ctx.setLineDash([4 / k, 3 / k]); ctx.beginPath(); ctx.arc(n.x, n.y, r + 5 / k, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      if (tA && !flou) n.tasks.filter(t => !t.done).slice(0, 8).forEach((t, j) => {
+        const a = -Math.PI / 2 + j * .785, tx = n.x + Math.cos(a) * (r + 5), ty = n.y + Math.sin(a) * (r + 5);
+        ctx.globalAlpha = tA; ctx.fillStyle = C.ember; ctx.beginPath(); ctx.arc(tx, ty, 1.4, 0, 7); ctx.fill(); sat.push([t, tx, ty, Math.cos(a) < -.2]);
+      });
+      ctx.globalAlpha = 1;
     }
-    // Étiquettes : les plus importantes d'abord ; celle qui en chevauche une déjà posée est sautée (de près, il y a la place)
-    const rank = n => n === sel || n === hover ? 9 : n.hub ? 8 : n.kind === 'projet' ? 5 : 0, put = [];
-    const cand = N.filter(n => (n.hub ? k > .55 : lvl !== 'domaines' && (k > .85 || n === hover || n === sel || (Date.now() - n.stamp) / DAY < 3)) && now >= n.born)
-      .sort((x, y) => (rank(y) + Math.min(open(y), 4) * .3) - (rank(x) + Math.min(open(x), 4) * .3));
-    for (const n of cand) {
-      const r = rad(n), lab = n.hub ? n.title.toUpperCase() : n.title.length > 34 && k < 2 ? n.title.slice(0, 32) + '…' : n.title, ly = n.y + r + 15 / k;
-      ctx.font = n.hub ? `700 ${12 / k}px Orbitron, monospace` : `${13 / k}px ${getComputedStyle(document.documentElement).getPropertyValue('--serif')}`;
-      const w = ctx.measureText(lab).width, bx = n.x - w / 2, by = ly - 12 / k, bh = 16 / k;
-      if (rank(n) < 9 && put.some(p => bx < p[0] + p[2] && bx + w > p[0] && by < p[1] + p[3] && by + bh > p[1])) continue;
-      put.push([bx, by, w, bh]);
-      ctx.textAlign = 'center'; ctx.lineWidth = 3 / k; ctx.strokeStyle = C.paper; ctx.strokeText(lab, n.x, ly); ctx.fillStyle = n === sel ? C.hud : C.ink; ctx.fillText(lab, n.x, ly);
-    }
+    etiqueter(now, vise, vif, k > 3 ? sat : []);
+    ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * (W / 2 - cam.x * k), DPR * (H / 2 - cam.y * k));
     for (let i = pings.length - 1; i >= 0; i--) {
       const p = pings[i], u = (now - p.t) / 1400; if (u > 1) { pings.splice(i, 1); continue; }
       ctx.strokeStyle = rgba(C.hud, 1 - u); ctx.lineWidth = 2 / k;
       for (const o of [0, .3]) if (u > o) { ctx.beginPath(); ctx.arc(p.n.x, p.n.y, 8 + (u - o) * 90, 0, 7); ctx.stroke(); }
     }
   }
-  const nn = $('[data-nn]', el), nl = $('[data-nl]', el), nt = $('[data-nt]', el), nv = $('[data-nv]', el);
+  // Étiquettes, en pixels d'écran : îlots, note visée, puis les plus reliées ; aucune ne se pose sur un point ni sur une autre
+  function etiqueter(now, vise, vif, sat) {
+    const k = cam.k, X = x => (x - cam.x) * k + W / 2, Y = y => (y - cam.y) * k + H / 2, poser = placeur(), vu = N.filter(n => now >= n.born);
+    const ecrire = (s, x, y, c) => { ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = C.paper; ctx.strokeText(s, x, y); ctx.fillStyle = c; ctx.fillText(s, x, y); };
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.textAlign = 'center';
+    const noter = (n, force) => {
+      const L2 = etiquette(n.title, n.ilot), x = X(n.x), r = rad(n) * k + 4, h = L2.length * 15 + 2; let y = Y(n.y) + r; ctx.font = `${n === vise ? 600 : 400} 13px ${C.sans}`;
+      const w = Math.max(...L2.map(s => ctx.measureText(s).width)) + 6;
+      if (x + w < 0 || x - w > W || y < -40 || y > H + 40 ) return;
+      if (!poser(x - w / 2, y, w, h, force)) { y = Y(n.y) - r - h; if (!poser(x - w / 2, y, w, h)) return; } // sous le point, sinon au-dessus
+      L2.forEach((s, i) => ecrire(s, x, y + 12 + i * 15, n === vise ? C.hud : C.ink));
+    };
+    if (vise) noter(vise, true);
+    for (const i of I) {
+      const s = i.nom, x = X(i.x), haut = Y(i.y - i.r) - 7, bas = Y(i.y + i.r) + 17; ctx.font = `700 ${k < .6 ? 12 : 14}px ${C.sans}`; const w = ctx.measureText(s).width + 8;
+      const y = poser(x - w / 2, haut - 14, w, 18) ? haut : poser(x - w / 2, bas - 14, w, 18) ? bas : 0; if (y) { ctx.globalAlpha = vif && !i.notes.some(n => vif.has(n)) ? .35 : 1; ecrire(s, x, y, teinte(i)); ctx.globalAlpha = 1; }
+    }
+    for (const n of vu) { const r = rad(n) * k + 1; poser(X(n.x) - r, Y(n.y) - r, 2 * r, 2 * r, true); }
+    const cand = vif ? vu.filter(n => vif.has(n) && n !== vise) : level() !== 'îlots' ? vu : [];
+    for (const n of cand.sort((a, b) => b.deg - a.deg)) noter(n);
+    ctx.font = `11px ${C.sans}`;
+    for (const [t, tx, ty, g] of sat) {
+      const p = plain(t.text), s = p.length > 32 ? p.slice(0, 31) + '…' : p, w = ctx.measureText(s).width, x = X(tx) + (g ? -8 - w : 8), y = Y(ty);
+      if (poser(x, y - 7, w, 14)) { ctx.textAlign = 'left'; ecrire(s, x, y + 4, C.ink2); }
+    }
+  }
+  const nn = $('[data-nn]', el), nl = $('[data-nl]', el), nt = $('[data-nt]', el), nv = $('[data-nv]', el), nis = $('[data-nis]', el), ni = $('[data-ni]', el);
   function frame(now) {
     if (!alive) return;
     if (!(fc++ % 30)) colors();
     step(); draw(now);
     const on = N.filter(n => n.born <= now);
-    nn.textContent = on.length; nl.textContent = L.filter(l => !l.weak && l.born <= now).length; nt.textContent = on.reduce((a, n) => a + open(n), 0); nv.textContent = level();
+    nn.textContent = on.length; nl.textContent = L.filter(l => !l.weak && l.born <= now).length; nt.textContent = on.reduce((a, n) => a + open(n), 0); nv.textContent = level(); nis.textContent = isolees().length;
     requestAnimationFrame(frame);
   }
-  const size = () => { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; };
+  const size = () => { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; if (N.length) { ranger(); vers = tout(); } };
   const toW = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];
-  const zoomAt = (sx, sy, f) => { const [wx, wy] = toW(sx, sy); cam.k = Math.max(.25, Math.min(4.5, cam.k * f)); cam.x = wx - (sx - W / 2) / cam.k; cam.y = wy - (sy - H / 2) / cam.k; };
-  const pick = (sx, sy) => { const [x, y] = toW(sx, sy); let b = null, bd = 1e9; for (const n of N) { const q = Math.hypot(n.x - x, n.y - y); if (q < rad(n) + 10 / cam.k && q < bd) { bd = q; b = n; } } return b; };
-  function fit() {
-    if (!N.length) return; const xs = N.map(n => n.x), ys = N.map(n => n.y), w = Math.max(...xs) - Math.min(...xs) + 160, h = Math.max(...ys) - Math.min(...ys) + 240;
-    cam.k = Math.max(.3, Math.min(1.2, Math.min(W / w, H / h))); cam.x = (Math.max(...xs) + Math.min(...xs)) / 2; cam.y = (Math.max(...ys) + Math.min(...ys)) / 2;
-  }
+  const zoomAt = (sx, sy, f) => { vers = null; const [wx, wy] = toW(sx, sy); cam.k = Math.max(.25, Math.min(4.5, cam.k * f)); cam.x = wx - (sx - W / 2) / cam.k; cam.y = wy - (sy - H / 2) / cam.k; };
+  const pick = (sx, sy) => { const [x, y] = toW(sx, sy); let b = null, bd = 1e9; for (const n of N) { const q = Math.hypot(n.x - x, n.y - y); if (q < rad(n) + (level() === 'îlots' ? 3 : 10) / cam.k && q < bd) { bd = q; b = n; } } return b; };
+  const cadre = (x0, y0, x1, y1, max) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.max(.25, Math.min(max, (isoOn && W > 640 ? W - 370 : W) / (x1 - x0), (H - 150) / (y1 - y0))) }); // 150 : barres du haut et du bas
+  const tout = () => { const c = vueEntiere(); if (isoOn && W > 640) c.x += 185 / c.k; return c; }; // la liste des isolées occupe la droite sur ordinateur
+  const vueEntiere = () => cadre(Math.min(...I.map(i => i.x - i.r)) - 20, Math.min(...I.map(i => i.y - i.r)) - 40, Math.max(...I.map(i => i.x + i.r)) + 20, Math.max(...I.map(i => i.y + i.r)) + 20, 1.2);
+  const surIlot = i => { const c = cadre(i.x - i.r - 12, i.y - i.r - 24, i.x + i.r + 12, i.y + i.r + 24, 3); return { ...c, k: Math.max(c.k, 1.7) }; }; // au moins 1,7 : en dessous, trop peu de titres tiennent
+  const surNote = n => ({ x: n.hx, y: n.hy + (W < 641 ? 60 : 0), k: Math.max(cam.k, 1.6) }); // sur téléphone, la fiche couvre le bas
   // Déplacer, pincer, molette, toucher un neurone
   const pts = new Map(); let drag = null, pinch = null;
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: cam.k }; drag = null; return; }
-    drag = { node: pick(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+    vers = null; drag = { node: pick(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
   });
   cv.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) { hover = pick(e.clientX, e.clientY); cv.style.cursor = hover ? 'pointer' : 'grab'; return; }
@@ -2029,12 +2038,20 @@ function openNet(focus) {
     if (!drag) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; if (Math.hypot(dx, dy) > 4) drag.moved = true;
     if (drag.node) [drag.node.x, drag.node.y] = toW(e.clientX, e.clientY); else { cam.x = drag.cx - dx / cam.k; cam.y = drag.cy - dy / cam.k; }
   });
-  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (drag && !drag.moved) { sel = drag.node; showCard(); } drag = null; };
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+    if (e.type === 'pointerup' && drag && !drag.moved) {
+      const [x, y] = toW(e.clientX, e.clientY), i = I.find(i => Math.hypot(i.x - x, i.y - y) < i.r || (Math.abs(i.x - x) < 60 / cam.k && Math.abs(i.y - i.r - 12 / cam.k - y) < 12 / cam.k)), avant = sel || isoOn; if (i && !avant && e.pointerType !== 'mouse' && level() === 'îlots') drag.node = null; // au doigt, de loin : on ouvre l'îlot, les points sont trop serrés
+      if (!drag.node && !sel) iso(false);
+      sel = drag.node; showCard(); if (!sel && !avant && i) vers = surIlot(i);
+    }
+    drag = null; if (e.pointerType !== 'mouse') hover = null;
+  };
+  cv.addEventListener('pointerleave', () => { hover = null; });
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
   // Fiche de la note touchée : cocher une tâche, ouvrir la note, sauter vers un voisin
   function showCard() {
-    const n = sel; card.hidden = !n; if (!n) return;
+    const n = sel; card.hidden = !n && !isoOn; if (!n) { if (isoOn) listeIso(); return; }
     const nb = L.filter(l => !l.weak && (l.a === n || l.b === n)).map(l => l.a === n ? l.b : l.a), o = open(n);
     card.innerHTML = `<div class="kick">${esc(KIND(n.kind)?.short || 'Note')}${n.dom ? ' · ' + esc(n.dom) : ''}</div><h3>${esc(n.title)}</h3>
       <div class="net-meta">${o} tâche${o > 1 ? 's' : ''} ouverte${o > 1 ? 's' : ''} · modifiée ${frDate(new Date(n.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' })}</div>
@@ -2042,25 +2059,34 @@ function openNet(focus) {
       ${nb.length ? `<div class="net-nb">${nb.map(m => `<button data-nj="${esc(m.path)}">↳ ${esc(m.title)}</button>`).join('')}</div>` : ''}
       <div class="net-ca"><button class="btn sm" data-no>Ouvrir la note</button><button class="btn sm line" data-nc>Fermer</button></div>`;
   }
+  // Notes sans aucun lien, rangées par îlot : toucher un nom y emmène
+  function listeIso() {
+    const n = isolees().length;
+    card.innerHTML = `<div class="kick">Sans aucun lien</div><h3>${n} note${n > 1 ? 's' : ''} isolée${n > 1 ? 's' : ''}</h3>
+      ${n ? '' : '<div class="net-meta">Tout est relié.</div>'}${I.map(i => { const ns = i.notes.filter(m => !m.deg); return ns.length ? `<div class="net-meta">${esc(i.nom)} · ${ns.length}</div><div class="net-nb">${ns.map(m => `<button data-nj="${esc(m.path)}">${esc(m.title)}</button>`).join('')}</div>` : ''; }).join('')}
+      <div class="net-ca"><button class="btn sm line" data-nc>Fermer</button></div>`;
+  }
+  function iso(v) { isoOn = v; ni.setAttribute('aria-pressed', v); }
+  ni.onclick = () => { iso(!isoOn || !!sel); sel = null; if (isoOn) vers = tout(); showCard(); card.scrollTop = 0; };
   card.addEventListener('click', e => {
-    const n = sel; if (!n) return; e.stopPropagation();
-    const ck = e.target.closest('[data-nk]'); if (ck) { const t = n.tasks[+ck.dataset.nk]; if (toggleLine(t.path, t.line, t.raw)) pings.push({ n, t: performance.now() }); render(); return showCard(); }
-    const j = e.target.closest('[data-nj]'); if (j) { sel = N.find(m => m.path === j.dataset.nj) || null; if (sel) { cam.x = sel.x; cam.y = sel.y; } return showCard(); }
+    e.stopPropagation(); const n = sel;
+    const ck = e.target.closest('[data-nk]'); if (ck && n) { const t = n.tasks[+ck.dataset.nk]; if (toggleLine(t.path, t.line, t.raw)) pings.push({ n, t: performance.now() }); render(); return showCard(); }
+    const j = e.target.closest('[data-nj]'); if (j) { sel = N.find(m => m.path === j.dataset.nj) || null; if (sel) vers = surNote(sel); card.scrollTop = 0; return showCard(); }
     if (e.target.closest('[data-no]')) return openNote(n.path);
-    if (e.target.closest('[data-nc]')) { sel = null; showCard(); }
+    if (e.target.closest('[data-nc]')) { if (!sel) iso(false); sel = null; showCard(); }
   });
   $('[data-netx]', el).onclick = () => history.state?.net ? history.back() : close();
-  $('[data-netf]', el).onclick = fit;
+  $('[data-netf]', el).onclick = () => { vers = tout(); };
   $('[data-netr]', el).onclick = () => {
     const t0 = performance.now(), order = [...N].sort((a, b) => a.cree - b.cree), step = Math.min(260, 9000 / (order.length || 1));
     order.forEach((n, i) => { n.born = t0 + 300 + i * step; if (i % 3 === 0) setTimeout(() => alive && pings.push({ n, t: performance.now() }), 300 + i * step); });
     for (const l of L) l.born = Math.max(l.a.born, l.b.born);
-    sel = null; showCard();
+    iso(false); sel = null; showCard(); vers = tout();
   };
   function close() { alive = false; removeEventListener('resize', size); el.remove(); document.body.style.overflow = ''; net = null; }
   addEventListener('resize', size); size(); colors();
-  refresh(); for (let i = 0; i < 260; i++) step(); fit();
-  { const f = focus && N.find(m => m.path === focus); if (f) { sel = f; cam.x = f.x; cam.y = f.y; cam.k = Math.max(cam.k, 1.4); showCard(); } } // depuis une note : on arrive sur elle, la fiche liste ses voisins directs
+  refresh(); cam = tout();
+  { const f = focus && N.find(m => m.path === focus); if (f) { sel = f; cam = surNote(f); showCard(); } } // depuis une note : on arrive sur elle, la fiche liste ses voisins directs
   requestAnimationFrame(frame);
   net = { refresh, close };
 }

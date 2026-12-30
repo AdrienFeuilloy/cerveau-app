@@ -1,7 +1,8 @@
 // Test des petits graphiques : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compter, somme, variation, pastille, courbe, barres, demi, anneau, segments } from '../graphes.js';
+import { readFileSync } from 'node:fs';
+import { compter, somme, variation, pastille, courbe, barres, demi, anneau, segments, ilotDe, poserIlots, placeur, etiquette } from '../graphes.js';
 
 test('compter : une valeur par jour demandé', () => {
   assert.deepEqual(compter(['a', 'b', 'b', 'x'], ['a', 'b', 'c']), [1, 2, 0]);
@@ -26,4 +27,27 @@ test('segments : arrondi, aucun total = rien', () => {
   assert.equal((segments(3, 4).match(/class="on"/g) || []).length, 3);
   assert.equal((segments(0, 0).match(/class="on"/g) || []).length, 0);
   assert.equal((segments(9, 4).match(/class="on"/g) || []).length, 4);
+});
+test('réseau : chaque note va dans un îlot, aucun îlot n’en touche un autre', () => {
+  assert.equal(ilotDe({ kind: 'ressource', sub: 'PhantStudio / Hero TCG / Synthèses' }), 'Hero TCG');
+  assert.equal(ilotDe({ kind: 'ressource', sub: 'Runa / Récaps' }), 'Runa');
+  assert.equal(ilotDe({ kind: 'ressource', sub: '' }), 'Ressources');
+  assert.equal(ilotDe({ kind: 'projet', dom: 'Perso' }), 'Projets Perso');
+  for (const forme of [.5, 1.6]) {
+    const I = poserIlots([48, 43, 24, 19, 1, 3, 9].map((n, i) => ({ nom: 'g' + i, notes: Array.from({ length: n }, () => ({})) })), forme);
+    for (const a of I) {
+      for (const b of I) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r);
+      for (const n of a.notes) assert.ok(Math.hypot(n.hx - a.x, n.hy - a.y) < a.r);
+    }
+  }
+});
+test('réseau : étiquettes courtes, jamais l’une sur l’autre', () => {
+  assert.deepEqual(etiquette('Hero TCG - synthèse Zentara', 'Hero TCG'), ['synthèse Zentara']);
+  assert.deepEqual(etiquette('2026-12-21 16-24 - Notes'), ['21/12 Notes']); assert.deepEqual(etiquette('2026-12-21'), ['21/12']);
+  const l = etiquette('Augmenter les phrases d’accueil de Runa partout'); assert.equal(l.length, 2); assert.ok(l.every(x => x.length <= 18));
+  const poser = placeur(); assert.ok(poser(0, 0, 10, 10)); assert.ok(!poser(5, 5, 10, 10)); assert.ok(poser(10, 0, 10, 10)); assert.ok(poser(5, 5, 1, 1, true));
+});
+test('version : la même dans app.js et sw.js, sinon la mise à jour ne s’installe jamais', () => {
+  const lire = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.equal(/Cerveau · v([\d.]+)/.exec(lire('app.js'))[1], /VERSION = "([\d.]+)"/.exec(lire('sw.js'))[1]);
 });

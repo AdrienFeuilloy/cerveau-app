@@ -34,3 +34,40 @@ export function anneau(parts, r = 24) {
 }
 // Avancement en n segments (ex. 3 sur 4)
 export const segments = (fait, total, n = 4) => { const on = total ? Math.round(fait * n / total) : 0; return `<span class="seg" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`; };
+
+// ---------- Vue réseau : îlots, place des notes et étiquettes ----------
+// Nom de l'îlot d'une note { kind, dom, sub } : son type, ou son premier dossier de Ressources (le second si le premier porte le nom d'un domaine)
+export function ilotDe({ kind, dom, sub }) {
+  if (kind !== 'ressource') return { boite: 'Boîte', archive: 'Archives', domaine: 'Domaines', fil: 'Fils de tâches', journal: 'Journal' }[kind] || (dom ? 'Projets ' + dom : 'Projets');
+  const [a, b] = (sub || '').split('/').map(s => s.trim());
+  return (['Perso', 'Salarié', 'PhantStudio'].includes(a) ? b : a) || 'Ressources';
+}
+// Pose les îlots sans qu'ils se touchent, le plus grand au centre. `forme` = largeur / hauteur de l'écran.
+// Reçoit [{ nom, notes }], renvoie [{ nom, notes, x, y, r }] et donne à chaque note sa place { hx, hy } en spirale (la première au centre).
+export function poserIlots(groupes, forme = 1.6, pas = 30, marge = 34) {
+  const faits = [], e = Math.sqrt(forme);
+  for (const g of [...groupes].sort((a, b) => b.notes.length - a.notes.length || a.nom.localeCompare(b.nom))) {
+    const r = Math.max(66, pas * Math.sqrt(g.notes.length) + 16); let x = 0, y = 0;
+    for (let t = 0; faits.some(f => Math.hypot(f.x - x, f.y - y) < f.r + r + marge); t += .12) { const d = 6 * t; x = Math.cos(t) * d * e; y = Math.sin(t) * d / e; }
+    g.notes.forEach((n, i) => { const d = pas * Math.sqrt(i), a = i * 2.39996; n.hx = x + Math.cos(a) * d; n.hy = y + Math.sin(a) * d; });
+    faits.push({ ...g, x, y, r });
+  }
+  return faits;
+}
+// Rectangles déjà occupés : poser(x, y, l, h) réserve la place et répond vrai, ou faux si quelque chose y est déjà
+export function placeur() {
+  const pris = [];
+  return (x, y, l, h, force) => {
+    if (!force && pris.some(p => x < p[0] + p[2] && x + l > p[0] && y < p[1] + p[3] && y + h > p[1])) return false;
+    pris.push([x, y, l, h]); return true;
+  };
+}
+// Titre court dans son îlot, sur deux lignes au plus : sans le nom de l'îlot en tête, date abrégée (« 2026-12-21 16-24 - Sujet » → « 21/12 Sujet »)
+export function etiquette(titre, ilot = '', max = 18) {
+  let t = titre.toLowerCase().startsWith(ilot.toLowerCase() + ' - ') ? titre.slice(ilot.length + 3) : titre;
+  t = t.replace(/^\d{4}-(\d\d)-(\d\d)( \d\d-\d\d)?( - |$)/, (_, m, j) => `${j}/${m} `).trim();
+  const L = [''];
+  for (const mot of t.split(/\s+/)) { const s = L.at(-1); if (!s) L[L.length - 1] = mot; else if ((s + ' ' + mot).length <= max) L[L.length - 1] = s + ' ' + mot; else L.push(mot); }
+  const court = s => s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
+  return L.length > 2 ? [court(L[0]), court(L[1] + ' ' + L[2])] : L.map(court);
+}
