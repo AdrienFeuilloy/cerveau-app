@@ -1282,7 +1282,6 @@ function shell() {
       <div class="sep">Domaines</div>
       <div id="sideDoms"></div>
       <div class="sep">Outils</div>
-      <button class="nav" data-act="journal">${ico('journal', 18)}Journal du jour</button>
       <button class="nav" data-act="review">${ico('review', 18)}Revue de la semaine</button>
       <button class="nav" data-act="search">${ico('search', 18)}Aller à<span class="c">/</span></button>
       <button class="nav" data-act="maintenant">${ico('sowilo', 18)}Et maintenant ?</button>
@@ -1298,7 +1297,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.90.2</p>
+      <p class="foot">Cerveau · v2.90.3</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1395,7 +1394,7 @@ function vToday(I, lateAll) {
   W.maint = { n: 'Et maintenant ?', h: `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b>'}</span></button>` };
   W.ajout = { n: 'Ajouter une tâche', h: ajoutHTML(I) };
   const rac = (act, ic, nom, plus = '') => `<button class="rchip" data-act="${act}" aria-label="${nom}" title="${nom}">${ico(ic, 22)}${plus}</button>`;
-  W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips">${rac('presque', 'berkano', `Presque finis : ${nin.length}`, nin.length ? `<b>${nin.length}</b>` : '')}${rac('delicat', 'othala', 'Message délicat')}${rac('recap', 'dagaz', mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour')}${rac('journal', 'ansuz', 'Journal du jour')}${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer" aria-label="Musique" title="Musique"><span aria-hidden="true">♪</span></a>` : ''}</div>` };
+  W.acces = { n: 'Raccourcis de Runa', h: `<div class="rchips">${rac('presque', 'berkano', `Presque finis : ${nin.length}`, nin.length ? `<b>${nin.length}</b>` : '')}${rac('delicat', 'othala', 'Message délicat')}${rac('recap', 'dagaz', mo === 'matin' ? 'Briefing' : mo === 'soir' ? 'Récap du soir' : 'Récap du jour')}${!localStorage.getItem(MUS) && /^https:\/\//i.test(cfg.musique || '') ? `<a class="rchip" href="${esc(cfg.musique)}" target="_blank" rel="noopener noreferrer" aria-label="Musique" title="Musique"><span aria-hidden="true">♪</span></a>` : ''}</div>` };
   W.n_faire = { n: TUILES.n_faire[0], h: stat('data-go="taches"', 'À faire', nT, late.length ? `dont ${late.length} en retard` : nT ? 'rien en retard' : 'journée libre', late.length, mot(late.length ? 'retard' : nT ? 'faire' : 'libre')) };
   const rdv = prochainRdv();
   W.n_rdv = { n: TUILES.n_rdv[0], h: stat('data-go="agenda"', 'Prochain rendez-vous', rdv ? rdv.h : '—', rdv ? esc(rdv.t) : ext['JSON_AGENDA.json'] ? 'plus rien à venir' : 'agenda non relié') };
@@ -1426,7 +1425,7 @@ function vToday(I, lateAll) {
   W.perso = { n: TUILES.perso[0], h: persoHTML() };
   W.boulot = { n: TUILES.boulot[0], h: boulotHTML(stat) };
   W.pills = { n: TUILES.pills[0], h: todayPills() };
-  W.duo = { n: TUILES.duo[0], h: `<div class="duo">${sphere ? '' : `<button data-act="journal"><b>Journal du jour</b><small>${cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></button>`}<button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>` };
+  W.duo = { n: TUILES.duo[0], h: `<div class="duo"><button data-act="review"><b>Revue de la semaine</b><small>${UI.review ? 'Dernière le ' + frDate(UI.review, { day: 'numeric', month: 'short' }) : 'Jamais faite'}${revDue ? ' · <span style="color:var(--acc);font-weight:700">à faire</span>' : ''}</small></button></div>` };
   W.asks = { n: TUILES.asks[0], h: I.asks.length ? lbl(`Pour l’assistant · ${I.asks.length}`, 'Lancer Claude', 'lancer') + `<div class="list">${I.asks.map(askRow).join('')}</div>` : '' };
   (UI.tod?.pins || []).forEach(p => {
     const x = I.idx.find(y => y.path === p); if (!x) return;
@@ -2071,7 +2070,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), journal: () => journal(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
@@ -2912,12 +2911,6 @@ function majCartes(liens, source) {
   }
 }
 
-/* ---------- Journal ---------- */
-function journal() {
-  const p = `${JDIR()}/${today()}.md`;
-  editNote(p, { title: today(), kind: 'ressource', body: `## Notes du jour\n\n\n## Fait aujourd'hui\n` }); // créée seulement si on écrit dedans
-}
-
 /* ---------- Revue de la semaine ---------- */
 function review() {
   const I = buildIndex(), T = I.tasks.filter(t => !t.done);
@@ -2948,7 +2941,6 @@ function review() {
 /* ---------- Aller à (ouverture rapide) ----------
    Quelques lettres d'un titre : Entrée ouvre la première note ; si aucun titre ne correspond, Entrée la crée. */
 const GOTO = [
-  ['Journal du jour', 'journal', () => journal()],
   ['Capturer', 'inbox', () => capture()],
   ['Vue réseau', 'net', () => leaveLayers(() => openNet())],
   ['Nouveau projet', 'proj', () => newProject()],

@@ -100,7 +100,7 @@ button.row:hover,.row.clk:hover{background:linear-gradient(90deg,transparent,var
 /* ---------- Bloc « phrase du jour » ---------- */
 .lead{font:400 19px/1.45 var(--serif);color:var(--ink2);margin:14px 0 4px}
 .lead em{font-style:normal;background:linear-gradient(transparent 58%,var(--mark) 58%);color:var(--ink)}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.duo{display:grid;grid-template-columns:1fr;gap:10px;margin-top:22px}
 .duo button{border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;background:var(--sheet)}
 .duo button:hover{border-color:var(--ink2)}
 .duo b{display:block;font:600 16px var(--serif)}
