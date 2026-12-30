@@ -196,7 +196,7 @@ function moveNote(from, to) {
   deleteNote(from); createNote(to, text);
   [cur, ...pile].forEach(c => { if (c?.path === from) c.path = to; });
   const id = i => i === 'n:' + from ? 'n:' + to : i === 'p:' + from ? 'p:' + to : i, cles = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id(k), v]));
-  UI.fmt = remapObj(UI.fmt, from, to); UI.bento = cles(UI.bento); UI.cache = cles(UI.cache); UI.pins = (UI.pins || []).map(p => p === from ? to : p); UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([d, l]) => [d, l.map(id)])); saveUI();
+  UI.bento = cles(UI.bento); UI.cache = cles(UI.cache); UI.pins = (UI.pins || []).map(p => p === from ? to : p); UI.ord = Object.fromEntries(Object.entries(UI.ord || {}).map(([d, l]) => [d, l.map(id)])); saveUI();
   if (titleOf(from) !== titleOf(to)) relink(titleOf(from), titleOf(to));
   return to;
 }
@@ -782,7 +782,7 @@ function undoToast(msg, undo) {
 /* ==========================================================
    Écrans
    ========================================================== */
-const UI = read('ui', {}) || {};
+const UI = read('ui', {}) || {}; UI.open ||= {};
 // Trois mondes bien séparés : ce qui est à FAIRE (cases à cocher), ce qui est à TRIER (boîte), ce qui est à GARDER (notes)
 const VIEWS = { today: "Aujourd'hui", agenda: 'Agenda', afaire: 'À faire', boite: 'Boîte', notes: 'Retrouver' };
 const ALIAS = { taches: ['afaire', 'date'], projets: ['afaire', 'projet'] };
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.85.0</p>
+      <p class="foot">Cerveau · v2.86.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1536,7 +1536,6 @@ function vAFaire(I) {
   }
   const G = [['En retard', op.filter(t => t.due && t.due < td), 'bad'], ["Aujourd'hui", op.filter(t => t.due === td)], ['Demain', op.filter(t => t.due === addDays(td, 1))],
     ['Cette semaine', op.filter(t => t.due > addDays(td, 1) && t.due <= addDays(td, 7))], ['Plus tard', op.filter(t => t.due > addDays(td, 7))], ['Sans date', op.filter(t => !t.due).sort((a, b) => b.note.stamp - a.note.stamp)]];
-  UI.open ||= {};
   const sd = dernier && op.some(t => !t.due && t.path === dernier.path && t.text === dernier.text), bloc = (l, L, c, html) => ['Plus tard', 'Sans date'].includes(l) ? `<details class="para bt" data-k="${l}" ${UI.open[l] || (sd && l === 'Sans date') ? 'open' : ''}><summary><b>${l}</b><span class="c">${L.length}</span></summary>${html}</details>` : bt(lbl(`${l} · ${L.length}`, '', '', c || '') + html);
   const body = G.filter(g => g[1].length).map(([l, L, c]) => bloc(l, L, c, `<div class="list">${L.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(t => taskRow(t, true, !["Aujourd'hui", 'Demain'].includes(l))).join('')}</div>`)).join('');
   return h + (body ? `<div class="btg">${body}</div>` : `<p class="empty bt">Aucune tâche à faire${sphere ? ' ici' : ''}.</p>`);
@@ -1584,7 +1583,7 @@ function vNotes(I) {
     if (X.length) return h + (c ? `<p class="hint">Rien pour « ${esc(nq.trim())} ». Voici « ${esc(c)} » :</p>` : '') + `<div class="list">${X.map((x, i) => noteRow(x, i, extrait(x, c || nq))).join('')}</div>`;
     return h + `<p class="empty">Rien trouvé.</p><div class="btns"><button class="btn line" id="nqNew">＋ Créer « ${esc(nq.trim())} »</button></div>`;
   }
-  if (ndir[0] !== '@') return h + bento(I) + `<div class="btns"><button class="btn line" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Nouvelle note</button></div>`;
+  if (ndir[0] !== '@') return h + (ndir ? '' : teteNotes(I)) + bento(I) + (ndir ? '' : plusNotes(I));
   // Tuile « spéciale » ouverte : projets, astuces, journal, archives
   const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
   h += filAriane();
@@ -1592,8 +1591,8 @@ function vNotes(I) {
   return h + (X.length ? liste(X) : '<p class="empty">Rien ici.</p>') + (ndir === '@projets' ? `<div class="btns"><button class="btn line" data-act="newproj">＋ Nouveau projet</button>${!sphere || sphere === 'PhantStudio' ? '<button class="btn line" data-act="clients">Clients</button>' : ''}<button class="btn line" data-act="oldproj">Projets en pause / terminés</button></div>` : '');
 }
 /* ---------- Notes en tuiles (bento) : dossiers, sous-dossiers, taille et place au choix ---------- */
-// Une tuile = un id : clé de dossier, « n:chemin » (note), « p:chemin » (raccourci épinglé), « @nom » (boîte, projets, astuces…).
-// Réglages gardés sur l'appareil (UI) : bento = { id: { s: taille, c: couleur } }, ord = { parent: [ids dans l'ordre] }, cache = { id: 1 }, pins = [chemins], dirs = dossiers vides.
+// Une tuile = un id : clé de dossier, « n:chemin » (note), « p:chemin » (raccourci épinglé).
+// Réglages gardés sur l'appareil (UI) : bento = { id: { c: couleur } }, fmtDir = { dossier: 'l' liste | 's' vignettes }, ord = { parent: [ids dans l'ordre] }, cache = { id: 1 }, pins = [chemins], dirs = dossiers vides.
 let ndir = '', nedit = false;
 const lay = k => (UI.bento ||= {})[k] || {};
 const dirKeys = () => [...notesOf(buildIndex()).keep.filter(x => x.sub).map(x => x.sub), ...(UI.dirs || [])];
@@ -1601,34 +1600,37 @@ const allDirs = () => { const S = new Set(); dirKeys().forEach(k => k.split(SEP)
 // Galerie (dossier Inspiration ou dossier surtout fait d'images) : vignettes plutôt qu'une liste de titres
 const firstImg = x => { const re = /!\[\[([^\]|]+?)(?:\|[^\]]*)?\]\]/g; let m; while ((m = re.exec(x.body))) if (isImgName(m[1].trim())) return m[1].trim(); return ''; };
 const isGallery = (dir, X) => X.length > 0 && (/inspiration/i.test(nom(dir || '')) || X.filter(firstImg).length * 2 > X.length);
-// Format de chaque note ou dossier : ligne → demi-largeur → grande image. Le bandeau coloré passe au suivant.
-// UI.fmt = { chemin de note: format }, UI.fmtDir = { dossier: format par défaut de ses notes } ; dossiers : UI.bento[k].s
-const FMT = [['l', '☰', 'Ligne'], ['s', '▦', 'Demi'], ['b', '▣', 'Image']];
-const fmtNext = f => FMT[(FMT.findIndex(v => v[0] === f) + 1) % 3][0], fmtOf = f => FMT.find(v => v[0] === f) || FMT[1];
-const hereOf = dir => notesOf(buildIndex()).keep.filter(x => (x.sub || '') === dir);
-const fmtDir = (dir, X) => UI.fmtDir?.[dir || '/'] || (isGallery(dir, X) ? 's' : 'l');
-const sizeOf = (k, n) => lay(k).s || (n >= 12 ? 'w' : 's');
-const band = (attr, f, name) => `<button class="tv" ${attr} aria-label="${esc(name)} : affichage ${fmtOf(f)[2]}, toucher pour changer">${fmtOf(f)[1]}</button>`;
+// Un seul format par dossier, pour toutes ses notes : liste ou vignettes
+const fmtDir = (dir, X) => { const f = UI.fmtDir?.[dir || '/']; return f ? (f === 'l' ? 'l' : 's') : isGallery(dir, X) ? 's' : 'l'; };
 const timg = n => `<img class="att" data-att="${esc(n)}" alt="">`;
 const noteTile = (x, def, pin) => {
-  const id = (pin ? 'p:' : 'n:') + x.path, f = (pin ? lay(id).s : UI.fmt?.[x.path]) || def, col = COULEURS[lay(id).c], im = f === 'l' ? '' : firstImg(x), host = (/https?:\/\/(?:www\.)?([^\s/)]+)/.exec(x.body) || [])[1], ex = excerpt(x);
+  const id = (pin ? 'p:' : 'n:') + x.path, f = def, col = COULEURS[lay(id).c], im = f === 'l' ? '' : firstImg(x), host = (/https?:\/\/(?:www\.)?([^\s/)]+)/.exec(x.body) || [])[1], ex = excerpt(x);
   const doc = /^\W*$/.test(ex) && /!?\[\[([^\]|]+\.\w+)\]\]/.exec(x.body)?.[1];
   const sub = doc ? '📎 ' + doc : (!ex || /^https?:|^!\[/.test(ex)) && host ? '🔗 ' + host : ex;
-  return `<div class="tile nt z${f}${im ? ' im' : ''}${UI.cache?.[id] ? ' cache' : ''}" style="--c:${col ? `var(${col})` : sc(x.dom)}" data-id="${esc(id)}"${pin ? '' : ` data-dn="${esc(x.path)}"`}>${band(`data-fmt="${esc(id)}" data-f="${f}"`, f, x.title)}<button class="tl" data-open="${esc(x.path)}">${im ? timg(im) : ''}<b>${x.ask ? '◆ ' : ''}${esc(x.title)}</b>${im ? '' : `<span class="tp">${esc(sub)}</span>`}</button>${regl(id, x.title)}</div>`;
+  return `<div class="tile nt z${f}${im ? ' im' : ''}${UI.cache?.[id] ? ' cache' : ''}" style="--c:${col ? `var(${col})` : sc(x.dom)}" data-id="${esc(id)}"${pin ? '' : ` data-dn="${esc(x.path)}"`}><button class="tl" data-open="${esc(x.path)}">${im ? timg(im) : ''}<b>${x.ask ? '◆ ' : ''}${esc(nomCourt(x.title))}</b>${im ? '' : `<span class="tp">${esc(sub)}</span>`}</button>${regl(id, x.title)}</div>`;
 };
 const regl = (id, n) => nedit ? `<button class="tx" data-fmenu="${esc(id)}" aria-label="Réglages de ${esc(n)}">⋯</button>` : '';
 // Tuiles « spéciales » de la racine
 function blocs(I) {
   const { T, J, A } = notesOf(I), P = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort(byTitle);
-  return { '@boite': { n: 'Boîte de réception', X: I.box, c: 3 }, '@projets': { n: 'Projets', X: P, c: 4 }, ...(T.length ? { '@astuces': { n: 'Trucs et astuces', X: T, c: 5 } } : {}), ...(J.length ? { '@journal': { n: 'Ancien journal', X: J, c: 5 } } : {}), ...(A.length ? { '@archives': { n: 'Archives', X: A, c: 5 } } : {}) };
+  return { '@boite': { n: 'Boîte', X: I.box, c: 3 }, '@projets': { n: 'Projets', X: P, c: 4 }, ...(T.length ? { '@astuces': { n: 'Astuces', X: T, c: 5 } } : {}), ...(J.length ? { '@journal': { n: 'Ancien journal', X: J, c: 5 } } : {}), ...(A.length ? { '@archives': { n: 'Archives', X: A, c: 5 } } : {}) };
 }
-const pagesDom = () => []; // plus de note de domaine dans les tuiles : la sphère filtre seulement
-const hauts = () => buildIndex().idx.filter(x => x.fm.haut === 'oui').map(x => x.path); // en-tête `haut: oui` : tuile toujours épinglée tout en haut
-const pins = () => [...new Set([...hauts(), ...(UI.pins || [])])].filter(p => notes[p]);
+// En-tête `haut: oui` : la note reste en tête de page tant qu'on ne l'a pas rangée
+const hauts = (I = buildIndex()) => I.idx.filter(x => x.fm.haut === 'oui' && inS(x));
+const pins = () => (UI.pins || []).filter(p => notes[p]);
+// Haut de page fixe : ce qui attend d'être rangé, puis la Boîte et les Projets
+function teteNotes(I) {
+  const B = blocs(I), b = (id, attr) => `<button class="nt-b" ${attr} style="--c:var(${COULEURS[B[id].c]})"><b>${esc(B[id].n)}</b><span>${B[id].X.length}</span></button>`;
+  return `<div class="ntete">${hauts(I).map(x => `<div class="nt-h"><button data-open="${esc(x.path)}"><b>${esc(x.title)}</b><span>${esc(excerpt(x))}</span></button><button class="nt-x" data-unhaut="${esc(x.path)}" aria-label="Ne plus garder « ${esc(x.title)} » en haut">✕</button></div>`).join('')}${b('@boite', 'data-view="boite"')}${b('@projets', 'data-ndir="@projets"')}</div>`;
+}
+// Bas de page : ce qu'on ouvre rarement, replié
+function plusNotes(I) {
+  const L = Object.entries(blocs(I)).filter(([id]) => !['@boite', '@projets'].includes(id));
+  return L.length ? `<details class="para nplus" data-k="NotesPlus" ${UI.open.NotesPlus ? 'open' : ''}><summary><b>Plus</b><span class="c">${esc(L.map(([, b]) => b.n).join(' · '))}</span></summary><div class="list">${L.map(([id, b]) => `<button class="row" data-ndir="${id}"><span class="m"><span class="t">${esc(b.n)}</span></span><span class="c">${b.X.length}</span></button>`).join('')}</div></details>` : '';
+}
 // Tous les ids d'un niveau, tuiles masquées comprises : l'ordre choisi d'abord, puis l'ordre par défaut
 function idsIn(dir, I = buildIndex()) {
-  const B = dir ? [] : Object.keys(blocs(I)), fin = ['@astuces', '@journal', '@archives'];
-  const L = [...(dir ? [] : hauts().map(p => 'p:' + p)), ...B.filter(b => !fin.includes(b)), ...(dir ? [] : [...pagesDom(I).map(x => x.path), ...pins()].map(p => 'p:' + p)), ...trier(enfants(dirKeys(), dir)), ...notesOf(I).keep.filter(x => (x.sub || '') === dir).map(x => 'n:' + x.path), ...B.filter(b => fin.includes(b))];
+  const L = [...(dir ? [] : pins().map(p => 'p:' + p)), ...trier(enfants(dirKeys(), dir)), ...notesOf(I).keep.filter(x => (x.sub || '') === dir && (dir || x.fm.haut !== 'oui')).map(x => 'n:' + x.path)];
   return ranger([...new Set(L)], UI.ord?.[dir || '/']);
 }
 function filAriane() {
@@ -1636,46 +1638,43 @@ function filAriane() {
   return ndir ? `<nav class="crumb">${[['', VIEWS.notes], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
 }
 function bento(I) {
-  const { keep } = notesOf(I), cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), def = fmtDir(ndir, here), B = blocs(I), parId = new Map(I.idx.map(x => [x.path, x]));
-  const cadre = (id, size, col, n, clic, nb, dedans, plus = '') => `<div class="tile z${size}${UI.cache?.[id] ? ' cache' : ''}" style="--c:var(${col})" data-id="${esc(id)}" ${plus}>${band(`data-fmt="${esc(id)}" data-f="${size}"`, size, n)}<button class="tl" ${clic}><b>${esc(n)}</b><span class="tn">${nb}</span>${dedans}</button>${regl(id, n)}</div>`;
+  const { keep } = notesOf(I), cles = dirKeys(), here = keep.filter(x => (x.sub || '') === ndir), def = fmtDir(ndir, here), parId = new Map(I.idx.map(x => [x.path, x]));
   const tile = id => {
     if (id[1] === ':' && 'np'.includes(id[0])) { const x = parId.get(id.slice(2)); return x ? noteTile(x, id[0] === 'p' ? 'l' : def, id[0] === 'p') : ''; }
-    if (id[0] === '@') { const b = B[id], size = lay(id).s || 'l'; return cadre(id, size, COULEURS[lay(id).c ?? b.c], b.n, id === '@boite' ? 'data-view="boite"' : `data-ndir="${id}"`, b.X.length, `<span class="tp">${esc(b.X.slice(0, size === 's' ? 2 : 5).map(x => x.title).join(' · ')) || (id === '@boite' ? 'Tout est rangé' : 'Vide')}</span>`); }
-    const U = keep.filter(x => x.sub && dans(x.sub, id)), subs = enfants(cles, id), size = sizeOf(id, U.length), ims = size === 'b' ? U.map(firstImg).filter(Boolean).slice(0, 4) : [];
-    const pv = (subs.length ? subs.map(nom) : keep.filter(x => x.sub === id).map(x => x.title)).slice(0, size === 's' ? 2 : 5).join(' · ');
-    return cadre(id, size, COULEURS[lay(id).c] ?? couleurDe(id), nom(id), `data-ndir="${esc(id)}"`, U.length, (ims.length ? `<span class="tims n${ims.length}">${ims.map(timg).join('')}</span>` : `<span class="tp">${esc(pv) || 'Vide'}</span>`) + (subs.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''), `data-tdir="${esc(id)}"`);
+    const U = keep.filter(x => x.sub && dans(x.sub, id)), subs = enfants(cles, id), ims = isGallery(id, U) ? U.map(firstImg).filter(Boolean).slice(0, 3) : [];
+    const pv = ims.length ? `<span class="tims n${ims.length}">${ims.map(timg).join('')}</span>` : U.slice(0, 2).map(x => `<span class="tp">${esc(nomCourt(x.title))}</span>`).join('') || '<span class="tp">Vide</span>';
+    return `<div class="tile dos${UI.cache?.[id] ? ' cache' : ''}" style="--c:var(${COULEURS[lay(id).c] ?? couleurDe(id)})" data-id="${esc(id)}" data-tdir="${esc(id)}"><button class="tl" data-ndir="${esc(id)}"><b>${esc(nom(id))}</b><span class="tn">${U.length}</span>${pv}${subs.length && !ims.length ? `<span class="tf">${subs.length} sous-dossier${subs.length > 1 ? 's' : ''}</span>` : ''}</button>${regl(id, nom(id))}</div>`;
   };
   const ids = idsIn(ndir, I), nc = ids.filter(i => UI.cache?.[i]).length, L = nedit ? ids : ids.filter(i => !UI.cache?.[i]);
-  return `${filAriane()}<div class="ntools"><button class="chip ${nedit ? 'on' : ''}" data-nedit>${nedit ? '✓ Terminé' : '✎ Organiser'}</button><button class="chip" data-nnew>＋ Dossier</button>${nedit ? `${ndir ? '' : '<button class="chip" data-npin>＋ Raccourci</button>'}${here.length ? `<button class="chip" data-vue>${fmtOf(fmtNext(def))[1]} Notes en ${fmtOf(fmtNext(def))[2].toLowerCase()}</button>` : ''}<button class="chip" data-nraz>↺ D’origine</button>` : nc ? `<button class="chip" data-nedit>${nc} masquée${nc > 1 ? 's' : ''}</button>` : ''}</div>
-    ${nedit ? '<p class="hint notes-hint">Maintiens une tuile et glisse-la : sur le bord d’une autre pour prendre sa place, au centre d’un dossier pour la ranger dedans. ⋯ : taille, couleur, masquer.</p>' : ''}
-    ${L.length ? `<div class="bento${nedit ? ' org' : ''}">${L.map(tile).join('')}</div>` : '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>'}`;
+  return `${filAriane()}<div class="ntools">${nedit ? '' : `<button class="chip" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Note</button>`}<button class="chip" data-nnew>＋ Dossier</button>${here.length && !nedit ? `<button class="chip" data-vue="${def === 'l' ? 's' : 'l'}" aria-label="Afficher les notes en ${def === 'l' ? 'vignettes' : 'liste'}">${def === 'l' ? '▦' : '☰'}</button>` : ''}${nedit ? `${ndir ? '' : '<button class="chip" data-npin>＋ Raccourci</button>'}<button class="chip" data-nraz>↺ D’origine</button>` : ''}<button class="chip ${nedit ? 'on' : ''}" data-nedit>${nedit ? '✓ Terminé' : '✎ Organiser' + (nc ? ` · ${nc} masquée${nc > 1 ? 's' : ''}` : '')}</button></div>
+    ${nedit ? '<p class="hint notes-hint">Maintiens une tuile et glisse-la : sur le bord d’une autre pour prendre sa place, au centre d’un dossier pour la ranger dedans. ⋯ : nom, couleur, masquer.</p>' : ''}
+    ${L.length ? `<div class="bento nb${nedit ? ' org' : ''}">${L.map(tile).join('')}</div>` : '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>'}`;
 }
-const GARDE = ['bento', 'ord', 'fmt', 'fmtDir', 'cache', 'pins'];
+// « 2026-12-29 » → « 29 déc. » ; « 2026-12-28 08-39 - Titre » → « Titre »
+const nomCourt = t => isISO(t) ? frDate(t, { day: 'numeric', month: 'short', ...(t.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }) }) : t.replace(/^\d{4}-\d\d-\d\d( \d\d-\d\d)? - /, '');
+const GARDE = ['bento', 'ord', 'fmtDir', 'cache', 'pins'];
 function bindBento() {
   $$('[data-ndir]').forEach(b => b.onclick = () => { markScroll(); ndir = b.dataset.ndir; track(); scrollTo({ top: 0 }); render(); });
   const on = (q, f) => $$(q).forEach(b => b.onclick = () => f(b));
-  on('[data-vue]', () => { // tout le dossier d'un coup : les formats choisis note par note sont oubliés
-    const X = hereOf(ndir), P = new Set(X.map(x => x.path)); (UI.fmtDir ||= {})[ndir || '/'] = fmtNext(fmtDir(ndir, X));
-    UI.fmt = Object.fromEntries(Object.entries(UI.fmt || {}).filter(([p]) => !P.has(p))); saveUI(); render();
-  });
-  on('[data-fmt]', b => { taille(b.dataset.fmt, fmtNext(b.dataset.f)); render(); });
+  on('[data-vue]', b => { (UI.fmtDir ||= {})[ndir || '/'] = b.dataset.vue; saveUI(); render(); });
+  on('[data-unhaut]', b => { const p = b.dataset.unhaut; setFm(p, { haut: undefined }); render(); undoToast(`« ${titleOf(p)} » rejoint les autres notes`, () => { setFm(p, { haut: 'oui' }); render(); }); });
   on('[data-nedit]', () => { nedit = !nedit; render(); });
   on('[data-nnew]', () => newDirSheet(ndir));
   on('[data-npin]', () => pinSheet());
   on('[data-nraz]', () => { const av = JSON.stringify(GARDE.map(k => UI[k])); GARDE.forEach(k => delete UI[k]); saveUI(); render(); undoToast('Disposition d’origine', () => { JSON.parse(av).forEach((v, i) => { if (v) UI[GARDE[i]] = v; }); saveUI(); render(); }); });
-  on('[data-fmenu]', b => /^(@|[npj]:)/.test(b.dataset.fmenu) ? tileSheet(b.dataset.fmenu) : folderSheet(b.dataset.fmenu));
+  on('[data-fmenu]', b => /^[npj]:/.test(b.dataset.fmenu) ? tileSheet(b.dataset.fmenu) : folderSheet(b.dataset.fmenu));
 }
-function taille(id, s) { if (id.startsWith('n:')) (UI.fmt ||= {})[id.slice(2)] = s; else (UI.bento ||= {})[id] = { ...lay(id), s }; saveUI(); }
+function taille(id, s) { (UI.bento ||= {})[id] = { ...lay(id), s }; saveUI(); }
 function masquer(id) {
   const c = (UI.cache ||= {}), av = c[id]; if (av) delete c[id]; else c[id] = 1; saveUI(); render();
   if (av) toast('Tuile affichée'); else undoToast('Tuile masquée, rien n’est supprimé', () => { delete c[id]; saveUI(); render(); });
 }
 const btnMasquer = id => `<button class="btn line" id="tH">${UI.cache?.[id] ? 'Réafficher' : 'Masquer'}</button>`;
 function tileSheet(id) {
-  const p = id.slice(2), sp = id[0] === '@', n = sp ? blocs(buildIndex())[id]?.n : titleOf(p), T0 = id[0] === 'n' ? UI.fmt?.[p] || fmtDir(ndir, hereOf(ndir)) : lay(id).s || (id[0] === 'j' ? 's' : 'l'), epingle = id[0] === 'p' && (UI.pins || []).includes(p);
-  const pan = layer(n, `<span class="sub">Taille de la tuile</span>${tailles('tS', T0)}<span class="sub" style="margin-top:10px">Couleur</span>${swatches('tC', lay(id).c ?? -1)}
+  const p = id.slice(2), n = titleOf(p), proj = id[0] === 'j', epingle = id[0] === 'p' && (UI.pins || []).includes(p);
+  const pan = layer(n, `${proj ? `<span class="sub">Taille de la tuile</span>${tailles('tS', lay(id).s || 's')}` : ''}<span class="sub" style="margin-top:10px">Couleur</span>${swatches('tC', lay(id).c ?? -1)}
     <div class="btns">${btnMasquer(id)}${id[0] === 'n' ? '<button class="btn line" id="tMv">Déplacer vers…</button>' : ''}${epingle ? '<button class="btn line" id="tP">Retirer le raccourci</button>' : ''}</div>`);
-  chipGroup(pan, 'tS', v => { taille(id, v); render(); }); chipGroup(pan, 'tC', v => { (UI.bento ||= {})[id] = { ...lay(id), c: +v }; saveUI(); render(); });
+  if (proj) chipGroup(pan, 'tS', v => { taille(id, v); render(); }); chipGroup(pan, 'tC', v => { (UI.bento ||= {})[id] = { ...lay(id), c: +v }; saveUI(); render(); });
   $('#tH', pan).onclick = () => closeLayer(() => masquer(id));
   const mv = $('#tMv', pan); if (mv) mv.onclick = () => dirPick(`Déplacer « ${n} » vers…`, '', d => moveNoteToDir(p, d));
   const re = $('#tP', pan); if (re) re.onclick = () => { UI.pins = UI.pins.filter(x => x !== p); saveUI(); closeLayer(render); };
@@ -1723,16 +1722,15 @@ function newDirSheet(def = '', then) {
   const pan = layer('Nouveau dossier', `<div class="fld"><label for="dN">Nom</label><input id="dN" placeholder="Ex. Journal, Maison, Janvier 2027…" autocomplete="off"></div>
     <div class="chips" id="dG">${GROUPES.map(g => g[0]).filter(g => !D.some(d => norm(d) === norm(g))).map(g => `<button type="button" class="chip" data-v="${esc(g)}">${esc(g)}</button>`).join('')}</div>
     <div class="fld" style="margin-top:12px"><label for="dP">Où ?</label><select id="dP"><option value="">Tout en haut</option>${D.map(d => `<option value="${esc(d)}" ${d === def ? 'selected' : ''}>${'— '.repeat(d.split(SEP).length - 1)}${esc(nom(d))}</option>`).join('')}</select></div>
-    <span class="sub" style="margin-top:12px">Taille de la tuile</span>${tailles('dS', 's')}
     <span class="sub" style="margin-top:10px">Couleur</span>${swatches('dC', 0)}
     <button class="btn block" id="dOk">Créer le dossier</button>`);
   chipGroup(pan, 'dG', v => { $('#dN', pan).value = v; });
-  const gs = chipGroup(pan, 'dS'), gc = chipGroup(pan, 'dC');
+  const gc = chipGroup(pan, 'dC');
   $('#dOk', pan).onclick = () => {
     const n = nettoyer($('#dN', pan).value); if (!n) return toast('Donne un nom au dossier');
     const k = cle($('#dP', pan).value, n);
     if (dirKeys().some(s => dans(s, k))) return toast(`« ${n} » existe déjà`);
-    (UI.dirs ||= []).push(k); (UI.bento ||= {})[k] = { s: gs(), c: +gc() }; saveUI();
+    (UI.dirs ||= []).push(k); (UI.bento ||= {})[k] = { c: +gc() }; saveUI();
     closeLayer(() => { toast(`Dossier « ${n} » créé`); if (then) return then(k); ndir = parent(k); if (view === 'notes') { trail.at(-1)[1] = ndir; history.replaceState({ nav: trail }, ''); } render(); });
   };
   setTimeout(() => $('#dN', pan)?.focus(), 60);
@@ -1740,14 +1738,13 @@ function newDirSheet(def = '', then) {
 function folderSheet(k) {
   const L = lay(k), vide = !notesOf(buildIndex()).keep.some(x => x.sub && dans(x.sub, k)) && !enfants(dirKeys(), k).length;
   const pan = layer('Dossier', `<div class="fld"><label for="fN">Nom</label><input id="fN" value="${esc(nom(k))}" autocomplete="off"></div>
-    <span class="sub" style="margin-top:12px">Taille de la tuile</span>${tailles('fS', L.s || 's')}
     <span class="sub" style="margin-top:10px">Couleur</span>${swatches('fC', L.c ?? COULEURS.indexOf(couleurDe(k)))}
     <button class="btn block" id="fOk">Enregistrer</button>
     <div class="btns"><button class="btn line" id="fMv">Déplacer vers…</button>${btnMasquer(k)}${vide ? '<button class="btn bad" id="fDel">Supprimer</button>' : ''}</div>`);
-  const gs = chipGroup(pan, 'fS'), gc = chipGroup(pan, 'fC');
+  const gc = chipGroup(pan, 'fC');
   $('#fOk', pan).onclick = () => {
     const n = nettoyer($('#fN', pan).value) || nom(k), kk = n === nom(k) ? k : moveDir(k, parent(k), n); if (kk === null) return;
-    (UI.bento ||= {})[kk] = { s: gs(), c: +gc() }; saveUI(); closeLayer(render);
+    (UI.bento ||= {})[kk] = { c: +gc() }; saveUI(); closeLayer(render);
   };
   $('#tH', pan).onclick = () => closeLayer(() => masquer(k));
   $('#fMv', pan).onclick = () => dirPick(`Déplacer « ${nom(k)} » vers…`, k, d => { if (d !== parent(k) && moveDir(k, d, nom(k)) !== null) toast('Dossier déplacé'); render(); });
@@ -1840,7 +1837,6 @@ function plier() {
 function bindView() {
   bindBento(); bindTuiles(); plier();
   $$('[data-pedit]').forEach(b => b.onclick = () => { pedit = !pedit; render(); });
-  $$('[data-fmenu]').forEach(b => b.onclick = () => tileSheet(b.dataset.fmenu));
   $$('[data-praz]').forEach(b => b.onclick = () => { const I = buildIndex(); pjReset(b.dataset.praz, projetsRacine(I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)), I)); render(); });
   $$('[data-tm]').forEach(b => b.onclick = () => { todoMode = b.dataset.tm; saveUI(); boot = true; render(); });
   $$('[data-fold]').forEach(b => b.onclick = () => { const f = (UI.fold ||= {}), k = b.dataset.fold; f[k] = f[k] ? 0 : 1; b.closest('.pblock').classList.toggle('fold', !!f[k]); b.setAttribute('aria-expanded', f[k] ? 'false' : 'true'); saveUI(); plier(); });
