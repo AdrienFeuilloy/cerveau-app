@@ -1623,11 +1623,12 @@ function blocs(I) {
   return { '@boite': { n: 'Boîte de réception', X: I.box, c: 3 }, '@projets': { n: 'Projets', X: P, c: 4 }, ...(T.length ? { '@astuces': { n: 'Trucs et astuces', X: T, c: 5 } } : {}), ...(J.length ? { '@journal': { n: 'Ancien journal', X: J, c: 5 } } : {}), ...(A.length ? { '@archives': { n: 'Archives', X: A, c: 5 } } : {}) };
 }
 const pagesDom = () => []; // plus de note de domaine dans les tuiles : la sphère filtre seulement
-const pins = () => (UI.pins || []).filter(p => notes[p]);
+const hauts = () => buildIndex().idx.filter(x => x.fm.haut === 'oui').map(x => x.path); // en-tête `haut: oui` : tuile toujours épinglée tout en haut
+const pins = () => [...new Set([...hauts(), ...(UI.pins || [])])].filter(p => notes[p]);
 // Tous les ids d'un niveau, tuiles masquées comprises : l'ordre choisi d'abord, puis l'ordre par défaut
 function idsIn(dir, I = buildIndex()) {
   const B = dir ? [] : Object.keys(blocs(I)), fin = ['@astuces', '@journal', '@archives'];
-  const L = [...B.filter(b => !fin.includes(b)), ...(dir ? [] : [...pagesDom(I).map(x => x.path), ...pins()].map(p => 'p:' + p)), ...trier(enfants(dirKeys(), dir)), ...notesOf(I).keep.filter(x => (x.sub || '') === dir).map(x => 'n:' + x.path), ...B.filter(b => fin.includes(b))];
+  const L = [...(dir ? [] : hauts().map(p => 'p:' + p)), ...B.filter(b => !fin.includes(b)), ...(dir ? [] : [...pagesDom(I).map(x => x.path), ...pins()].map(p => 'p:' + p)), ...trier(enfants(dirKeys(), dir)), ...notesOf(I).keep.filter(x => (x.sub || '') === dir).map(x => 'n:' + x.path), ...B.filter(b => fin.includes(b))];
   return ranger([...new Set(L)], UI.ord?.[dir || '/']);
 }
 function filAriane() {
