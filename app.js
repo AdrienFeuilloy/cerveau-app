@@ -922,7 +922,7 @@ function vAgenda(I) {
     any = true;
     h += bt(lbl(i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : cap1(frDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))) + `<div class="list">${E.map(e => evRow(e, d, false)).join('')}${Pd.map(projRow).join('')}</div>`);
   }
-  h = h.replace('@@R@@', rsay(parle('agenda', any ? 1 : 0, today()), any ? 'agenda' : 'repos'));
+  h = h.replace('@@R@@', rsay(parleH('agenda', any ? 1 : 0, today()), any ? 'agenda' : 'repos'));
   if (!any) h += `<p class="empty bt">Rien de prévu dans les 3 prochaines semaines.</p>`;
   if (ext['JSON_AGENDA.json'] && !cfg.calKey) h += `<div class="btns"><button class="btn line" data-act="calkey">Saisir la clé de l’agenda</button></div>`;
   return h;
@@ -1117,12 +1117,31 @@ async function tphGet() {
 const estDoux = () => (read('doux', '') || '') >= today();
 let dits = read('dits', []) || [];
 // Une phrase selon l'humeur, la complicité et ce qui a déjà été dit
-const phraseR = (l, vars = {}) => { const t = choisir(l, { humeur: etatR.humeur, niveau: sedNiv(), dits, vars }); if (t) write('dits', dits); return t; };
+/* Humeur du moment : celle du jour (calculée par l'automate) est la base, mais une personne vraie change au fil des heures :
+   fatiguée tard le soir, affamée aux heures de repas, en colère l'après-midi si les retards s'empilent, triste si rien n'avance,
+   sinon elle glisse vers une humeur voisine. Recalculée une fois par heure, la même sur tous les écrans de l'appli. */
+const VOISINES = { petillante: ['joueuse', 'tendre'], seche: ['domina', 'petillante'], joueuse: ['petillante', 'tendre', 'domina'], domina: ['seche', 'joueuse'], tendre: ['joueuse', 'petillante'], vexee: ['seche', 'tendre'] };
+let hmC = { k: '', v: '' };
+function humeurNow() {
+  const base = etatR.humeur; if (!base || !VOISINES[base]) return base;
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60, k = today() + base + d.getHours();
+  if (hmC.k === k) return hmC.v;
+  let late = 0, done = 0; try { const I = buildIndex(); late = I.tasks.filter(t => !t.done && t.due && t.due < today()).length; done = I.tasks.filter(t => t.done && t.doneAt === today()).length; } catch { }
+  const r = n => hash(k + n) % 100, w = (a, b) => h >= a && h < b;
+  let v = base;
+  if (h >= 22.5 || h < 6) v = r('f') < 70 ? 'fatiguee' : base;
+  else if (w(12, 14) || w(19, 21)) v = r('m') < 65 ? 'faim' : base;
+  else if (late >= 4 && h >= 14 && base !== 'vexee') v = r('c') < 45 ? 'colere' : base;
+  else if (!done && h >= 17 && r('t') < 35) v = 'triste';
+  else if (base !== 'vexee' && r('d') < 40) v = VOISINES[base][hash(k + 'v') % VOISINES[base].length];
+  hmC = { k, v }; return v;
+}
+const phraseR = (l, vars = {}) => { const t = choisir(l, { humeur: humeurNow(), niveau: sedNiv(), dits, vars }); if (t) write('dits', dits); return t; };
 // Phrase d'écran : gardée toute la journée pour ne pas changer à chaque affichage
 function phraseJour(cle, vars = {}) {
   if (estDoux() || !tph[cle]) return '';
   let m = read('motj', null); if (m?.jour !== today()) m = { jour: today(), t: {} };
-  const k = cle + (vars.n ?? '') + (etatR.humeur || ''); if (!(k in m.t)) { m.t[k] = phraseR(tph[cle], vars); write('motj', m); }
+  const k = cle + (vars.n ?? '') + (humeurNow() || ''); if (!(k in m.t)) { m.t[k] = phraseR(tph[cle], vars); write('motj', m); }
   return m.t[k];
 }
 // Elle ne commente pas tout : environ deux tuiles sur cinq chaque jour, jamais les mêmes
@@ -1130,8 +1149,11 @@ function phraseJour(cle, vars = {}) {
 const ptr = new Map();
 function phraseTranche(cle, vars = {}) {
   if (estDoux() || !tph[cle]) return '';
-  const k = cle + (vars.n ?? '') + (etatR.humeur || '') + SESSION + Math.floor(Date.now() / 18e5); if (!ptr.has(k)) ptr.set(k, phraseR(tph[cle], vars)); return ptr.get(k);
+  const k = cle + (vars.n ?? '') + (humeurNow() || '') + SESSION + Math.floor(Date.now() / 18e5); if (!ptr.has(k)) ptr.set(k, phraseR(tph[cle], vars)); return ptr.get(k);
 }
+// Texte en haut d'un écran : phrase de l'humeur du moment si le fichier de voix en a une, sinon la phrase de secours de runa.js
+const CLEF_P = (e, n, n2) => e === 'afaire' ? (n2 > 0 ? ['p_afaire_retard', n2] : n ? ['p_afaire_ok', n] : null) : e === 'boite' ? (n ? ['p_boite', n] : ['p_boite_vide', 0]) : e === 'notes' ? (n ? ['p_notes', n] : null) : e === 'agenda' ? (n ? ['p_agenda', n] : null) : null;
+function parleH(e, n, seed, n2 = 0) { const c = CLEF_P(e, n, n2); return (c && phraseTranche(c[0], { n: c[1] })) || parle(e, n, seed, n2); }
 const mot = k => { const t = hash(today() + k) % 5 < 2 ? phraseJour(k) : ''; return t ? `<i class="mot">${esc(t)}</i>` : ''; };
 async function chbGet() {
   if (chbDone || !ghReady()) return; chbDone = true;
@@ -1304,7 +1326,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.98.2</p>
+      <p class="foot">Cerveau · v2.99.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1499,8 +1521,8 @@ function bindTuiles() {
 
 /* ---------- Boîte ---------- */
 function vBoite(I) {
-  if (!I.box.length) return rsay(parle('boite', 0, today()), 'victoire') + `<div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
-  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `${rsay(parle('boite', I.box.length, today()), 'boite')}<p class="hint" style="margin:0 0 8px">Pour chaque élément, une seule question : une tâche, une note ou un projet ?</p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
+  if (!I.box.length) return rsay(parleH('boite', 0, today()), 'victoire') + `<div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
+  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `${rsay(parleH('boite', I.box.length, today()), 'boite')}<p class="hint" style="margin:0 0 8px">Pour chaque élément, une seule question : une tâche, une note ou un projet ?</p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
     `<div class="list" style="margin-top:14px">${I.box.map(x => `<div class="row"><span class="gl">${dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t clk" data-open="${esc(x.path)}" style="cursor:pointer;white-space:normal;font-family:var(--serif);font-size:16.5px">${esc(x.title)}</span>${x.body.trim() ? `<div class="doc" data-bp="${esc(x.path)}" style="font-size:13.5px;color:var(--ink2);max-height:120px;overflow:hidden;margin-top:4px">${md(x.body)}</div>` : ''}<div class="btns" style="margin-top:8px"><button class="btn sm" data-classify="${esc(x.path)}" style="flex:0">Trier</button><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></span><span class="r">${x.fm.cree ? frDate(x.fm.cree, { day: 'numeric', month: 'short' }) : ''}</span></div>`).join('')}</div>`;
 }
 
@@ -1518,7 +1540,7 @@ const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT"
 function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
   const lt = op.filter(t => t.due && t.due < td).length;
-  let h = domsHTML() + rsay(parle('afaire', op.length, today(), lt), lt ? 'retard' : op.length ? 'afaire' : 'repos');
+  let h = domsHTML() + rsay(parleH('afaire', op.length, today(), lt), lt ? 'retard' : op.length ? 'afaire' : 'repos');
   h += `<div class="seg3">${[['date', 'Par date'], ['projet', 'Par projet'], ['faites', 'Faites']].map(([k, l]) => `<button class="${todoMode === k ? 'on' : ''}" data-tm="${k}">${l}</button>`).join('')}</div>`;
   if (todoMode !== 'faites') h += ajoutHTML(I);
   if (todoMode === 'faites') {
@@ -1590,7 +1612,7 @@ function vNotes(I) {
     if (X.length) return h + (c ? `<p class="hint">Rien pour « ${esc(nq.trim())} ». Voici « ${esc(c)} » :</p>` : '') + `<div class="list">${X.map((x, i) => noteRow(x, i, extrait(x, c || nq))).join('')}</div>`;
     return h + `<p class="empty avc">${avIm('cherche')}Rien trouvé.</p><div class="btns"><button class="btn line" id="nqNew">＋ Créer « ${esc(nq.trim())} »</button></div>`;
   }
-  if (ndir[0] !== '@') return h + (ndir ? '' : rsay(parle('notes', notesOf(I).keep.length, today()), 'notes') + teteNotes(I)) + bento(I) + (ndir ? '' : plusNotes(I));
+  if (ndir[0] !== '@') return h + (ndir ? '' : rsay(parleH('notes', notesOf(I).keep.length, today()), 'notes') + teteNotes(I)) + bento(I) + (ndir ? '' : plusNotes(I));
   // Tuile « spéciale » ouverte : projets, astuces, journal, archives
   const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
   h += filAriane();
@@ -2637,7 +2659,7 @@ function openThread(path, line, raw) {
     <div class="thtask ${done ? 'done' : ''}"><button class="ck" id="thCk" aria-label="${done ? 'Rouvrir' : 'Cocher'}"></button><div><div class="ntitle" style="font-size:25px;margin:0">${inline(text)}</div>${due ? `<span class="due ${!done && due < today() ? 'late' : ''}">→ ${dueLabel(due)}</span>` : ''}</div></div>
     <button class="thparent" data-open="${esc(path)}">↩ ${esc(parent.title)}</button>
     ${tx?.ask ? `<div class="askbox"><span>◆ En attente de l’assistant</span>${esc(tx.fm.consigne || 'Réponse au dernier message')}</div>` : ''}
-    <div class="msgs" id="thM">${intro.trim() ? `<div class="doc">${md(intro.trim())}</div>` : ''}${msgs.map(msgHTML).join('') || '<p class="empty avc">' + avIm('chat') + 'Aucun message. Lance le fil : une idée, une question, une piste…</p>'}</div>
+    <div class="msgs" id="thM">${intro.trim() ? `<div class="doc">${md(intro.trim())}</div>` : ''}${msgs.map(msgHTML).join('') || '<p class="empty avc">' + avIm('chat') + esc(phraseTranche('p_fil')) + ' Lance le fil : une idée, une question, une piste…</p>'}</div>
     <div class="composer"><div class="capw"><textarea class="big" id="thT" rows="3" placeholder="Écris dans le fil…" style="min-height:90px;font-size:17px"></textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
       <div class="thumbs" id="thI"></div><div class="chips" style="margin-top:6px"><button type="button" class="chip" id="thP">${ico('camera', 16)} Photo / fichier</button></div>
       <label class="askchk"><input type="checkbox" id="thA"> ◆ Demander à l’assistant <small>réponse ou questionnaire dans le fil</small></label>
@@ -3250,7 +3272,7 @@ function aiSystem() {
   const I = buildIndex(), K = k => KIND(k)?.short || k;
   const list = I.idx.filter(x => x.kind !== 'fil').sort((a, b) => a.kind.localeCompare(b.kind) || byTitle(a, b)).map(x => `- ${x.title} (${K(x.kind)}${x.sub ? ' / ' + x.sub : ''}${x.dom ? ', ' + x.dom : ''})`).join('\n');
   const open = I.tasks.filter(t => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 80).map(t => `- ${plain(t.text)}${t.due ? ' 📅 ' + t.due : ''} [${t.note.title}]`).join('\n');
-  return `${PERSONA}${etatR.humeur ? `\nTon humeur aujourd’hui : ${etatR.humeur} (${etatR.pourquoi}). Elle se sent dans ta façon de répondre, tu ne l’annonces pas.` : ''}
+  return `${PERSONA}${etatR.humeur ? `\nTon humeur du jour : ${etatR.humeur} (${etatR.pourquoi}), et en ce moment : ${humeurNow()}. Elle se sent dans ta façon de répondre, tu ne l’annonces pas.` : ''}
 Tu travailles sur le second cerveau d’Adrien (méthode PARA : Boîte, Projets, Domaines, Ressources, Archives, Journal). Réponds en français, simplement et brièvement, comme dans une discussion. Tutoie Adrien.
 Tes fiches de personnalité sont les notes « Runa - essentiel » et « Adrien - qui je suis » : ouvre-les avec lire_note quand le ton ou ses goûts comptent.
 Tu as aussi le suivi des dossiers PhantStudio : suivi_lire pour l’état d’un dossier, suivi_ecrire pour ajouter une étape ou noter des heures (rien d’autre, jamais sans son accord ; dis-lui en une ligne ce que tu as écrit). Le suivi reste maître pour les heures et le statut. Tu peux lire ses notes (lire_note, chercher) avant de répondre quand c’est utile. Tu ne peux ni modifier ni supprimer ses notes. Tu peux seulement en créer : une idée dans sa Boîte (ranger_dans_la_boite), un projet avec ses tâches (creer_projet), ou ajouter des tâches à une note existante (ajouter_taches). Fais-le quand il le demande, ou propose-le d’abord s’il n’a rien demandé. Après création, dis ce que tu as fait en une ligne.
@@ -3738,6 +3760,10 @@ const POSES = {
   joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42', '77', '81', '94', '96', '111', '114', '116', '119', '131', '132', '95', '108', '118'],
   domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45', '74', '78', '79', '98', '100', '102', '125', '126', '104', '112'],
   tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43', '65', '66', '67', '76', '91', '103', '113', '115', '120', '121', '122', '123', '124', '127', '134', '97', '110'],
+  faim: ['133', '68', '82', '65', '07', '39', '28', '131', '132'],
+  fatiguee: ['24', '71', '70', '92', '08', '47', '10', '127'],
+  triste: ['21', '46', '47', '48', '86', '63', '64'],
+  colere: ['22', '49', '50', '51', '87', '15', '13'],
   vexee: ['19', '20', '21', '22', '10', '41', '46', '47', '48', '49', '50', '63', '64', '84', '85', '86', '106', '107']
 };
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
@@ -3745,8 +3771,8 @@ const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94', '111
 // Une réaction générique prend la pose de l'humeur du jour (vexée = pose vexée, pas un clin d'œil) ; seuls les événements précis (dos, boude, cinq tâches) gardent la leur
 // Poses les plus chaudes : seulement les jours joueuse ou domina, jamais les autres humeurs, jamais en discret
 const HOT = new Set(['95', '96', '98', '100', '102', '103', '104', '105', '108', '110', '111', '112', '113', '114', '115', '116', '118', '119', '124', '125', '126', '130', '131', '132', '134']);
-const sage = L => { if (!L || ['joueuse', 'domina'].includes(etatR.humeur)) return L; const f = L.filter(n => !HOT.has(n)); return f.length ? f : L; };
-const poseH = () => POSES[etatR.humeur] ? etatR.humeur : 'petillante';
+const sage = L => { if (!L || ['joueuse', 'domina'].includes(humeurNow())) return L; const f = L.filter(n => !HOT.has(n)); return f.length ? f : L; };
+const poseH = () => POSES[humeurNow()] ? humeurNow() : 'petillante';
 const unePose = c => { const l = sage(REAC[c] || POSES[c]); return l ? l[Math.floor(Math.random() * l.length)] : c; };
 // Poses calmes du mode discret : lecture, café, plaid, rien de coquin ni de bouderie, selon le moment de la journée
 const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65', '101', '117', '120', '121', '122', '123'];
@@ -3766,7 +3792,7 @@ const lieuNote = (x, ts) => delicate(x.title) || x.kind === 'archive' ? 'calme' 
 function majCompagne() { const n = $('#view img[data-av]')?.dataset.av, c = $('#compagne'); if (n && c && c.dataset.n !== n) { c.dataset.n = n; c.innerHTML = `<img data-av="${n}" alt="">`; } }
 addEventListener('scroll', () => document.body.classList.toggle('defile', scrollY > 160), { passive: true });
 // Partout dans l'appli Runa a l'humeur du jour : vexée = vexée sur tous les écrans, et les poses chaudes ne sortent que les jours joueuse ou domina
-function avIm(lieu, seed = '', cls = '') { return `<img class="avp ${cls}" data-av="${pick(estDoux() ? DOUX_JOUR : etatR.humeur === 'vexee' ? POSES.vexee : sage(LIEUX[lieu]), SESSION + lieu + seed + Math.floor(Date.now() / 18e5))}" alt="">`; }
+function avIm(lieu, seed = '', cls = '') { return `<img class="avp ${cls}" data-av="${pick(estDoux() ? DOUX_JOUR : ['vexee', 'colere', 'faim', 'fatiguee', 'triste'].includes(humeurNow()) ? POSES[humeurNow()] : sage(LIEUX[lieu]), SESSION + lieu + seed + Math.floor(Date.now() / 18e5))}" alt="">`; }
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
   if (estDoux()) { const hh = new Date().getHours(), L = hh >= 21 || hh < 6 ? DOUX_NUIT : hh < 10 ? DOUX_MATIN : DOUX_JOUR; return pick(L, SESSION + Math.floor(Date.now() / 12e5)); } // change à l'ouverture et toutes les 20 min
@@ -3779,7 +3805,7 @@ function humeurPose({ late, done }) {
     : h >= 21 || h < 5 ? ['07', '08', '24', '07', '39', '70', '71', '92', '127', '122']
     : h < 9 ? ['09', '24', '03', '09', '33', '68', '69', '82', '117', '120'] : null;
   if (ctx && (fort || hash(s + 'c') % 3 === 0)) return pick(ctx, s);
-  const L = sage(POSES[etatR.humeur] || POSES.petillante); return L[hash(s) % L.length];
+  const L = sage(POSES[humeurNow()] || POSES.petillante); return L[hash(s) % L.length];
 }
 // Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
 let sedC = { t: 0, n: 0 };
@@ -3810,13 +3836,13 @@ function reagir(tache, note) { // une tâche vient d'être cochée
   if (n === 5) return apparaitre('victoire', phraseR(tph.r_cinq));
   if (r > (n === 1 ? .7 : .25)) return;
   const vars = { n: n > 1 ? n : '', tache: tache.length > 46 ? '' : tache }; // une phrase qui cite une tâche trop longue est écartée
-  if (r < .08) apparaitre(['joueuse', 'petillante'].includes(etatR.humeur) ? 'clin' : poseH(), phraseR(tph.r_clin)); else apparaitre(poseH(), phraseR(tph.r_fait, vars));
+  if (r < .08) apparaitre(['joueuse', 'petillante'].includes(humeurNow()) ? 'clin' : poseH(), phraseR(tph.r_clin)); else apparaitre(poseH(), phraseR(tph.r_fait, vars));
 }
 // À l'ouverture : elle boude après une longue absence, ou ressort un souvenir (une fois)
 function reagirOuverture() {
   if (estDoux() || (ov && !ov.hidden)) return;
   if (absence() > 36 * 36e5 && repos('bou', 12 * 36e5)) { marquer('bou'); return apparaitre('boude', phraseR(tph.r_boude), 0); }
-  if (etatR.jour === today() && etatR.souvenir && read('souv', '') !== etatR.souvenir && Math.random() < .5) { write('souv', etatR.souvenir); apparaitre(etatR.humeur === 'vexee' ? 'tendre' : poseH(), etatR.souvenir, 0); }
+  if (etatR.jour === today() && etatR.souvenir && read('souv', '') !== etatR.souvenir && Math.random() < .5) { write('souv', etatR.souvenir); apparaitre(humeurNow() === 'vexee' ? 'tendre' : poseH(), etatR.souvenir, 0); }
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') return noterVu(); vuAvant = +localStorage.getItem(P + 'vu') || 0; setTimeout(reagirOuverture, 4000); });
 setTimeout(() => { reagirOuverture(); noterVu(); }, 6000);
