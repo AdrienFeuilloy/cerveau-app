@@ -1304,7 +1304,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.98.1</p>
+      <p class="foot">Cerveau · v2.98.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3743,8 +3743,11 @@ const POSES = {
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
 const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94', '111', '114', '119', '128'], the: ['07', '08', '28', '39', '65', '66', '121', '122', '127'], dos: ['06', '12', '34', '57', '58', '59', '115', '123', '130'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90', '133'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86', '106', '107'], etonne: ['23', '38', '52', '53', '54', '88'] };
 // Une réaction générique prend la pose de l'humeur du jour (vexée = pose vexée, pas un clin d'œil) ; seuls les événements précis (dos, boude, cinq tâches) gardent la leur
+// Poses les plus chaudes : seulement les jours joueuse ou domina, jamais les autres humeurs, jamais en discret
+const HOT = new Set(['95', '96', '98', '100', '102', '103', '104', '105', '108', '110', '111', '112', '113', '114', '115', '116', '118', '119', '124', '125', '126', '130', '131', '132', '134']);
+const sage = L => { if (!L || ['joueuse', 'domina'].includes(etatR.humeur)) return L; const f = L.filter(n => !HOT.has(n)); return f.length ? f : L; };
 const poseH = () => POSES[etatR.humeur] ? etatR.humeur : 'petillante';
-const unePose = c => { const l = REAC[c] || POSES[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
+const unePose = c => { const l = sage(REAC[c] || POSES[c]); return l ? l[Math.floor(Math.random() * l.length)] : c; };
 // Poses calmes du mode discret : lecture, café, plaid, rien de coquin ni de bouderie, selon le moment de la journée
 const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65', '101', '117', '120', '121', '122', '123'];
 const DOUX_MATIN = ['68', '69', '09', '82', '16', '55', '56', '93', '17', '37', '32', '117', '120', '123'];
@@ -3762,7 +3765,8 @@ const lieuNote = (x, ts) => delicate(x.title) || x.kind === 'archive' ? 'calme' 
 // Grand écran : la Runa du haut de l'écran descend dans la marge dès qu'on défile, pour rester en vue
 function majCompagne() { const n = $('#view img[data-av]')?.dataset.av, c = $('#compagne'); if (n && c && c.dataset.n !== n) { c.dataset.n = n; c.innerHTML = `<img data-av="${n}" alt="">`; } }
 addEventListener('scroll', () => document.body.classList.toggle('defile', scrollY > 160), { passive: true });
-function avIm(lieu, seed = '', cls = '') { return `<img class="avp ${cls}" data-av="${pick(estDoux() ? DOUX_JOUR : LIEUX[lieu], SESSION + lieu + seed + Math.floor(Date.now() / 18e5))}" alt="">`; }
+// Partout dans l'appli Runa a l'humeur du jour : vexée = vexée sur tous les écrans, et les poses chaudes ne sortent que les jours joueuse ou domina
+function avIm(lieu, seed = '', cls = '') { return `<img class="avp ${cls}" data-av="${pick(estDoux() ? DOUX_JOUR : etatR.humeur === 'vexee' ? POSES.vexee : sage(LIEUX[lieu]), SESSION + lieu + seed + Math.floor(Date.now() / 18e5))}" alt="">`; }
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
   if (estDoux()) { const hh = new Date().getHours(), L = hh >= 21 || hh < 6 ? DOUX_NUIT : hh < 10 ? DOUX_MATIN : DOUX_JOUR; return pick(L, SESSION + Math.floor(Date.now() / 12e5)); } // change à l'ouverture et toutes les 20 min
@@ -3775,7 +3779,7 @@ function humeurPose({ late, done }) {
     : h >= 21 || h < 5 ? ['07', '08', '24', '07', '39', '70', '71', '92', '127', '122']
     : h < 9 ? ['09', '24', '03', '09', '33', '68', '69', '82', '117', '120'] : null;
   if (ctx && (fort || hash(s + 'c') % 3 === 0)) return pick(ctx, s);
-  const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
+  const L = sage(POSES[etatR.humeur] || POSES.petillante); return L[hash(s) % L.length];
 }
 // Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
 let sedC = { t: 0, n: 0 };
