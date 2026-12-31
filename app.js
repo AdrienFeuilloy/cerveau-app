@@ -1275,7 +1275,7 @@ const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' �
 const noteRow = (x, _i, sub) => `<button class="row" data-open="${esc(x.path)}" data-dn="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(sub || [locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
 function shell() {
-  document.body.innerHTML = `<div id="fond" aria-hidden="true"></div><div class="app">
+  document.body.innerHTML = `<div id="fond" aria-hidden="true"></div><div id="compagne" aria-hidden="true"></div><div class="app">
     <aside class="side">
       <div class="brand">${ring()}Cerveau</div><div class="kick">Avec Runa · PARA</div>
       <button class="btn capb" data-cap>${ico('plus', 18)} Capturer <span style="margin-left:auto;font:500 11px var(--mono);opacity:.6">N</span></button>
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.96.0</p>
+      <p class="foot">Cerveau · v2.96.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1332,7 +1332,8 @@ function render() {
   if (!splashing && boot && meta.last) { boot = false; bootFX($('#view')); }
   if (!splashing && view === 'today' && !typingDone && meta.last && !$('.lead')?.dataset.t) typeLead(); // relance si l'écran a été redessiné en pleine frappe
   paint(sstate, serr);
-  $('#orgaB').hidden = view !== 'today'; majFond(); majAvatar();
+  $('#orgaB').hidden = view !== 'today'; majFond(); majCompagne(); majAvatar();
+  const cp = $('[data-cpt]', ov || document), tc = cp && notes[cp.dataset.cpt] ? tasksOf(info(cp.dataset.cpt)) : []; if (tc.length) cp.textContent = `${tc.filter(t => t.done).length}/${tc.length} faites`; // cocher ne redessine que le corps de la note
   $$('[data-act=chat]').forEach(b => b.hidden = !cfg.aiKey); // sans clé API, seul 🛠️ reste
   net?.refresh(I);
   document.title = (I.box.length ? `(${I.box.length}) ` : '') + 'Cerveau';
@@ -2469,13 +2470,12 @@ function openNote(path) {
     x.fm.type === 'projet' ? `<span>${esc(x.fm.statut || 'actif')}</span>` : '',
     isProj && !x.parent ? (n => n ? `<span>${n} sous-projet${n > 1 ? 's' : ''}</span>` : '')(subsOf(x).length) : '',
     isISO(x.fm.echeance) ? `<span class="${x.fm.echeance < today() && x.fm.statut !== 'terminé' ? 'late' : ''}">échéance ${frDate(x.fm.echeance)}</span>` : '',
-    ts.length ? `<span>${ts.filter(t => t.done).length}/${ts.length} faites</span>` : '',
+    ts.length ? `<span data-cpt="${esc(path)}">${ts.filter(t => t.done).length}/${ts.length} faites</span>` : '',
     x.ask ? '<span class="askb">◆ Assistant · à traiter</span>' : x.asked ? `<span class="askb done">◆ Traité${isISO(x.fm.traite) ? ' le ' + frDate(x.fm.traite, { day: 'numeric', month: 'short' }) : ''}</span>` : '',
     ...[].concat(x.fm.tags || []).map(t => `<span>#${esc(t)}</span>`)].filter(Boolean).join('');
   const pan = layer('', `
     ${hudm(`Fichier ▸ ${esc(KIND(x.kind)?.short || 'Note')}`, `${z3(notes[path].text.split('\n').length)} lignes · ${(new Blob([notes[path].text]).size / 1024).toFixed(1).replace('.', ',')} Ko`)}
-    <div class="ntitle">${esc(x.title)}</div>
-    <div class="nmeta">${metaBits}</div>
+    <div class="nhaut"><div><div class="ntitle">${esc(x.title)}</div><div class="nmeta">${metaBits}</div></div>${avIm(lieuNote(x, ts), path)}</div>
     ${subsHTML(x)}
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
     <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}${isProj ? ' pdoc' : ''}" id="nMd">${docHTML(x) || '<p class="empty avc">' + avIm('vide') + 'Note vide. Touche le crayon pour écrire.</p>'}</div>
@@ -3746,8 +3746,14 @@ const LIEUX = {
   agenda: ['75', '83', '37', '32'], repos: ['33', '66', '91', '08', '28', '76'], retard: ['15', '50', '13', '51', '87', '79'], afaire: ['72', '16', '82', '10', '27'],
   boite: ['17', '31', '51', '40'], notes: ['56', '16', '93', '59', '30'], chat: ['11', '31', '03', '78', '65'], presque: ['79', '75', '78', '04'], memoire: ['30', '56', '80', '02'],
   defi: ['15', '94', '27', '74', '04', '44', '89', '29'], victoire: ['18', '25', '60', '62'], delicat: ['65', '83', '37', '17'], matin: ['09', '24', '33', '68', '69', '82'], soir: ['07', '08', '39', '57', '70', '92'],
+  calme: DOUX_JOUR, note: ['56', '16', '93', '37', '17', '65', '66'], projet: ['72', '16', '80', '27', '75', '44', '82'],
   vide: ['40', '31', '71', '24', '88'], cherche: ['17', '32', '38', '53', '54']
 };
+// Note ouverte : sujet délicat = pose calme, sinon selon l'avancement
+const lieuNote = (x, ts) => delicate(x.title) || x.kind === 'archive' ? 'calme' : x.kind !== 'projet' ? 'note' : ts.length && ts.every(t => t.done) ? 'victoire' : ts.some(t => !t.done && t.due && t.due < today()) ? 'retard' : 'projet';
+// Grand écran : la Runa du haut de l'écran descend dans la marge dès qu'on défile, pour rester en vue
+function majCompagne() { const n = $('#view img[data-av]')?.dataset.av, c = $('#compagne'); if (n && c && c.dataset.n !== n) { c.dataset.n = n; c.innerHTML = `<img data-av="${n}" alt="">`; } }
+addEventListener('scroll', () => document.body.classList.toggle('defile', scrollY > 160), { passive: true });
 function avIm(lieu, seed = '', cls = '') { return `<img class="avp ${cls}" data-av="${pick(estDoux() ? DOUX_JOUR : LIEUX[lieu], SESSION + lieu + seed + Math.floor(Date.now() / 18e5))}" alt="">`; }
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {

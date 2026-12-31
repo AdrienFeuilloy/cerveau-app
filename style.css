@@ -1022,3 +1022,9 @@ body.fond #view:has(>.bento) .search,body.fond[data-ecran="agenda"] #view>.calse
 .empty.avc{text-align:center}.avc .avp{display:block;width:120px;height:140px;margin:0 auto 12px}
 .avp:not([src]),.avc .avp:not([src]){display:none}
 .ov.page .pb>.avs{margin:0 14px 10px max(0px,calc((100% - 720px)/2))}.ov.page .pb>.avs[src]+.say-b{margin-right:max(0px,calc((100% - 720px)/2));max-width:none}
+.nhaut{display:flex;gap:16px;align-items:flex-start}.nhaut>div{flex:1;min-width:0}.nhaut .avp{flex:none;width:84px;height:104px;margin-top:4px}
+@media(min-width:960px){.rsay .rn.av,.rsay .rn .avp{width:92px;height:112px}.nhaut .avp{width:112px;height:136px}}
+/* Marge de gauche entre le menu (248px) et la colonne centrale */
+#compagne{display:none}
+@media(min-width:1500px){#compagne{display:block;position:fixed;left:276px;bottom:28px;width:clamp(150px,calc((100vw - 1050px)/2 - 60px),300px);opacity:0;transform:translateY(20px);transition:opacity .35s,transform .35s;pointer-events:none}
+body.defile #compagne{opacity:1;transform:none}#compagne img{display:block;width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.28)}#compagne img:not([src]){display:none}}
