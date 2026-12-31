@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.94.0</p>
+      <p class="foot">Cerveau · v2.94.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1625,7 +1625,7 @@ function teteNotes(I) {
 }
 // PROVISOIRE (tri de fin décembre 2026) : toutes les notes, de la plus courte à la plus longue. À retirer avec son bouton `data-act="longueurs"` et sa ligne dans ACTS.
 function longueursSheet() {
-  const idx = buildIndex().idx.filter(x => x.kind !== 'fil' && x.body.split('\n').some(l => l.trim() && !/^([-*] \[.\]|#)/.test(l.trim()))), relie = new Set(); // ni fils, ni notes réduites à des tâches
+  const idx = buildIndex().idx.filter(x => x.kind !== 'fil' && x.fm.type !== 'carte' && x.body.split('\n').some(l => l.trim() && !/^([-*] \[.\]|#)/.test(l.trim()))), relie = new Set(); // ni fils, ni cartes, ni notes réduites à des tâches
   for (const x of idx) for (const m of notes[x.path].text.matchAll(/(?<!!)\[\[([^\]|#]+)/g)) { const p = findByTitle(m[1].trim()); if (p && p !== x.path) relie.add(p).add(x.path); }
   const X = idx.map(x => ({ x, c: x.body.trim().length, n: x.body.split(/\s+/).filter(Boolean).length })).sort((a, b) => a.n - b.n || a.c - b.c || byTitle(a.x, b.x)), seules = X.filter(o => !relie.has(o.x.path)).length;
   const lus = UI.lus ||= {}, cache = X.filter(o => lus[o.x.path]).length, rows = X.filter(o => montrerLus || !lus[o.x.path]);
