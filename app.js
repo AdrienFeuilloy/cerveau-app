@@ -1318,7 +1318,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.1.0</p>
+      <p class="foot">Cerveau · v3.1.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1402,7 +1402,7 @@ function poserFete() {
   fx.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 7.3 + 3) % 100}%;animation-delay:${-(i * 1.7 % 11).toFixed(1)}s;animation-duration:${9 + i % 5 * 2}s;font-size:${14 + i % 4 * 5}px">${f.e[i % f.e.length]}</i>`).join('');
   b.appendChild(fx);
 }
-function feteHTML() { const f = feteDuJour(); return f ? `<div class="fete"><span class="fe">${f.e[0]}</span><p>${esc(f.mot)}</p><button class="fx" data-act="fetoff" aria-label="Masquer l’accueil de fête">×</button></div>` : ''; }
+function feteHTML() { const f = feteDuJour(); return f ? `<div class="fete"><span class="fe">${f.e[0]}</span><p>${esc(phraseTranche('f_' + f.id) || f.mot)}</p><button class="fx" data-act="fetoff" aria-label="Masquer l’accueil de fête">×</button></div>` : ''; }
 function vToday(I, lateAll) {
   if (!ghReady() && !Object.keys(notes).length) return `<p class="lead">Bienvenue. Pour retrouver tes notes sur le téléphone <em>et</em> l'ordinateur, connecte-toi.</p><div class="btns"><button class="btn" data-act="login">Se connecter</button><button class="btn line" data-act="settings">Réglages</button></div>`;
   if (ghReady() && !meta.last && !Object.keys(notes).length) return sstate === 'err' ? `<p class="lead">Impossible d'ouvrir le dépôt : ${esc(serr)}.</p><div class="btns"><button class="btn" data-act="settings">Vérifier les réglages</button></div>` : `<div class="spin"></div><p class="hint" style="text-align:center">Chargement de tes notes…</p>`;
