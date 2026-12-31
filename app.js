@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.97.0</p>
+      <p class="foot">Cerveau · v2.97.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3729,9 +3729,9 @@ async function avCharge(pose) {
 const POSES = {
   petillante: ['03', '11', '25', '25', '01', '28', '26', '31', '33', '73', '80', '81', '109', '117', '128', '133'],
   seche: ['10', '16', '17', '13', '13', '29', '32', '37', '40', '72', '75', '82', '83', '99', '105', '129'],
-  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42', '77', '81', '94', '96', '111', '114', '116', '119', '131', '132'],
-  domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45', '74', '78', '79', '98', '100', '102', '125', '126'],
-  tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43', '65', '66', '67', '76', '91', '103', '113', '115', '120', '121', '122', '123', '124', '127', '134'],
+  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42', '77', '81', '94', '96', '111', '114', '116', '119', '131', '132', '95', '108', '118'],
+  domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45', '74', '78', '79', '98', '100', '102', '125', '126', '104'],
+  tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43', '65', '66', '67', '76', '91', '103', '113', '115', '120', '121', '122', '123', '124', '127', '134', '97', '110'],
   vexee: ['19', '20', '21', '22', '10', '41', '46', '47', '48', '49', '50', '63', '64', '84', '85', '86', '106', '107']
 };
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
