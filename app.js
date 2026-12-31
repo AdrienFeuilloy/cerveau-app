@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.95.1</p>
+      <p class="foot">Cerveau · v2.95.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3743,13 +3743,15 @@ const DOUX_NUIT = ['70', '71', '92', '08', '39', '07', '24', '55', '56', '93', '
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
   if (estDoux()) { const hh = new Date().getHours(), L = hh >= 21 || hh < 6 ? DOUX_NUIT : hh < 10 ? DOUX_MATIN : DOUX_JOUR; return pick(L, SESSION + Math.floor(Date.now() / 12e5)); } // change à l'ouverture et toutes les 20 min
-  const h = new Date().getHours(), abs = absence(), s = SESSION;
+  const h = new Date().getHours(), abs = absence(), s = SESSION + Math.floor(Date.now() / 18e5);
   if (abs > 36 * 36e5) return pick(['20', '19', '21', '41', '46', '47', '48', '86'], s);
-  if (done >= 3) return pick(['18', '25', '18', '60', '61', '62', '89', '90'], s);
-  if (late > 3) return pick(['15', '22', '13', '49', '50', '51', '87'], s);
-  if (abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0) return pick(['23', '38', '52', '53', '54', '88'], s);
-  if (h >= 21 || h < 5) return pick(['07', '08', '24', '07', '39', '70', '71', '92'], s);
-  if (h < 9) return pick(['09', '24', '03', '09', '33', '68', '69', '82'], s);
+  // Le contexte ne prend la main qu'une fois sur trois : le reste du temps, la tête du jour (l'humeur) se voit
+  const ctx = done >= 3 ? ['18', '25', '18', '60', '61', '62', '89', '90']
+    : late > 3 ? ['15', '22', '13', '49', '50', '51', '87']
+    : abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0 ? ['23', '38', '52', '53', '54', '88']
+    : h >= 21 || h < 5 ? ['07', '08', '24', '07', '39', '70', '71', '92']
+    : h < 9 ? ['09', '24', '03', '09', '33', '68', '69', '82'] : null;
+  if (ctx && hash(s + 'c') % 3 === 0) return pick(ctx, s);
   const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
 }
 // Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
