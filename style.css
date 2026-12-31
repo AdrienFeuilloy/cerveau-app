@@ -1008,3 +1008,6 @@ body.fond #view:has(>.bento) .search,body.fond[data-ecran="agenda"] #view>.calse
 .nb .zl .tl{padding:4px 12px}.nb .nt b{font-family:var(--sans);flex:none;height:auto;min-height:0;padding-bottom:0}.nb .nt:not(.zl) b{max-height:2.4em}.nb .nt.im .tl{padding:0}
 .nplus{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:0 14px}.nplus summary{align-items:center}.nplus summary b{font:600 14px var(--sans)}
 .nplus .list{margin-left:0}.nplus summary b{flex:none}.nplus summary .c{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nplus .row{justify-content:space-between}.nplus .row .c{font:600 14px var(--mono);color:var(--ink2)}
+
+.relpast{position:fixed;z-index:9999;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--ink,#222);color:#fff;font:600 14px system-ui;box-shadow:0 2px 10px #0004}
+.relpast[hidden]{display:none}

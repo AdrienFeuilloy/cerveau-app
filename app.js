@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.93.5</p>
+      <p class="foot">Cerveau · v2.94.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2946,6 +2946,24 @@ document.addEventListener('dblclick', e => {
   const d = ta.selectionStart, f = ta.selectionEnd, mot = motChoisi(ta.value, d, f); if (!mot) return;
   carteMenu(ta.closest('.ov') || document.body, mot, carte => { NEUVES.add(carte); const r = lierMot(ta.value, d, f, mot, carte); ta.value = r.texte; ta.selectionStart = ta.selectionEnd = r.curseur; ta.focus(); });
 });
+// Sélection de plusieurs mots (lecture, titre, champs de texte) : pastille « Relier » qui rejoue le double-clic, donc le même menu de cartes
+{
+  const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'relpast'; bt.hidden = true; bt.textContent = '🔗 Relier'; document.body.appendChild(bt);
+  let cible = null, tm;
+  const cache = () => { bt.hidden = true; cible = null; };
+  const montre = () => {
+    const a = document.activeElement, champ = a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && a.selectionStart !== a.selectionEnd ? a : null, sel = getSelection();
+    let txt, r;
+    if (champ) { if (champ.type === 'password' || champ.readOnly || SANS_CARTE.has(champ.id) || champ.closest('.search')) return cache(); txt = champ.value.slice(champ.selectionStart, champ.selectionEnd); cible = champ; r = champ.getBoundingClientRect(); }
+    else if (sel.rangeCount && !sel.isCollapsed) { const n = sel.anchorNode?.parentElement?.closest('#nMd, .ntitle'); if (!n || n !== sel.focusNode?.parentElement?.closest('#nMd, .ntitle')) return cache(); txt = sel.toString(); cible = n; r = sel.getRangeAt(0).getBoundingClientRect(); }
+    else return cache();
+    if (!/\S\s+\S/.test(txt.trim())) return cache();
+    bt.hidden = false; bt.style.left = Math.max(8, Math.min(innerWidth - 100, r.left)) + 'px'; bt.style.top = Math.max(8, r.top - 44) + 'px';
+  };
+  document.addEventListener('selectionchange', () => { clearTimeout(tm); tm = setTimeout(montre, 300); });
+  bt.addEventListener('pointerdown', e => e.preventDefault()); // garde la sélection
+  bt.addEventListener('click', () => { const c = cible; cache(); c?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+}
 // Toute note enregistrée avec un nouveau lien vers une carte (posé en double-clic ailleurs que dans l'éditeur) : la carte reçoit la mention, dedupliquée par jour et par note
 function suivreLiens(p, avant, apres) {
   if (!apres.includes('[[') || p.startsWith(R() + CARTES + '/')) return;
