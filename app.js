@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.97.1</p>
+      <p class="foot">Cerveau · v2.98.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3736,7 +3736,9 @@ const POSES = {
 };
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
 const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94', '111', '114', '119', '128'], the: ['07', '08', '28', '39', '65', '66', '121', '122', '127'], dos: ['06', '12', '34', '57', '58', '59', '115', '123', '130'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90', '133'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86', '106', '107'], etonne: ['23', '38', '52', '53', '54', '88'] };
-const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
+// Une réaction générique prend la pose de l'humeur du jour (vexée = pose vexée, pas un clin d'œil) ; seuls les événements précis (dos, boude, cinq tâches) gardent la leur
+const poseH = () => POSES[etatR.humeur] ? etatR.humeur : 'petillante';
+const unePose = c => { const l = REAC[c] || POSES[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
 // Poses calmes du mode discret : lecture, café, plaid, rien de coquin ni de bouderie, selon le moment de la journée
 const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65', '101', '117', '120', '121', '122', '123'];
 const DOUX_MATIN = ['68', '69', '09', '82', '16', '55', '56', '93', '17', '37', '32', '117', '120', '123'];
@@ -3761,12 +3763,12 @@ function humeurPose({ late, done }) {
   const h = new Date().getHours(), abs = absence(), s = SESSION + Math.floor(Date.now() / 18e5);
   if (abs > 36 * 36e5) return pick(['20', '19', '21', '41', '46', '47', '48', '86'], s);
   // Le contexte ne prend la main qu'une fois sur trois : le reste du temps, la tête du jour (l'humeur) se voit
-  const ctx = done >= 3 ? ['18', '25', '18', '60', '61', '62', '89', '90', '133']
+  const fort = done >= 3 || late > 3, ctx = done >= 3 ? ['18', '25', '18', '60', '61', '62', '89', '90', '133']
     : late > 3 ? ['15', '22', '13', '49', '50', '51', '87']
     : abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0 ? ['23', '38', '52', '53', '54', '88']
     : h >= 21 || h < 5 ? ['07', '08', '24', '07', '39', '70', '71', '92', '127', '122']
     : h < 9 ? ['09', '24', '03', '09', '33', '68', '69', '82', '117', '120'] : null;
-  if (ctx && hash(s + 'c') % 3 === 0) return pick(ctx, s);
+  if (ctx && (fort || hash(s + 'c') % 3 === 0)) return pick(ctx, s);
   const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
 }
 // Complicité : tâches cochées ces 14 derniers jours, lue dans les notes, donc la même sur tous les appareils
@@ -3788,7 +3790,7 @@ function apparaitre(pose, texte, attente = 700) { if (!texte) return; marquer('r
 function reagirMots(t) {
   if (estDoux() || delicate(t) || !repos('rea2', 20 * 6e4) || Math.random() > .7) return;
   const m = (tph.mots || []).find(x => { try { return new RegExp(x.re, 'iu').test(t); } catch { return false; } }); if (!m) return;
-  marquer('rea2'); apparaitre('clin', phraseR(m.dit));
+  marquer('rea2'); apparaitre(poseH(), phraseR(m.dit));
 }
 function reagir(tache, note) { // une tâche vient d'être cochée
   sedC.t = 0; if (estDoux() || !repos('rea', 8 * 6e4)) return;
@@ -3798,13 +3800,13 @@ function reagir(tache, note) { // une tâche vient d'être cochée
   if (n === 5) return apparaitre('victoire', phraseR(tph.r_cinq));
   if (r > (n === 1 ? .7 : .25)) return;
   const vars = { n: n > 1 ? n : '', tache: tache.length > 46 ? '' : tache }; // une phrase qui cite une tâche trop longue est écartée
-  if (r < .08) apparaitre('clin', phraseR(tph.r_clin)); else apparaitre(etatR.humeur === 'joueuse' ? 'clin' : etatR.humeur === 'tendre' ? 'the' : 'victoire', phraseR(tph.r_fait, vars));
+  if (r < .08) apparaitre(['joueuse', 'petillante'].includes(etatR.humeur) ? 'clin' : poseH(), phraseR(tph.r_clin)); else apparaitre(poseH(), phraseR(tph.r_fait, vars));
 }
 // À l'ouverture : elle boude après une longue absence, ou ressort un souvenir (une fois)
 function reagirOuverture() {
   if (estDoux() || (ov && !ov.hidden)) return;
   if (absence() > 36 * 36e5 && repos('bou', 12 * 36e5)) { marquer('bou'); return apparaitre('boude', phraseR(tph.r_boude), 0); }
-  if (etatR.jour === today() && etatR.souvenir && read('souv', '') !== etatR.souvenir && Math.random() < .5) { write('souv', etatR.souvenir); apparaitre(Math.random() < .5 ? 'clin' : 'the', etatR.souvenir, 0); }
+  if (etatR.jour === today() && etatR.souvenir && read('souv', '') !== etatR.souvenir && Math.random() < .5) { write('souv', etatR.souvenir); apparaitre(etatR.humeur === 'vexee' ? 'tendre' : poseH(), etatR.souvenir, 0); }
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') return noterVu(); vuAvant = +localStorage.getItem(P + 'vu') || 0; setTimeout(reagirOuverture, 4000); });
 setTimeout(() => { reagirOuverture(); noterVu(); }, 6000);
