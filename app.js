@@ -1326,7 +1326,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.99.0</p>
+      <p class="foot">Cerveau · v2.99.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3761,7 +3761,7 @@ const POSES = {
   domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45', '74', '78', '79', '98', '100', '102', '125', '126', '104', '112'],
   tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43', '65', '66', '67', '76', '91', '103', '113', '115', '120', '121', '122', '123', '124', '127', '134', '97', '110'],
   faim: ['133', '68', '82', '65', '07', '39', '28', '131', '132'],
-  fatiguee: ['24', '71', '70', '92', '08', '47', '10', '127'],
+  fatiguee: ['24', '24', '71', '71', '127', '08', '47', '40', '09', '92'],
   triste: ['21', '46', '47', '48', '86', '63', '64'],
   colere: ['22', '49', '50', '51', '87', '15', '13'],
   vexee: ['19', '20', '21', '22', '10', '41', '46', '47', '48', '49', '50', '63', '64', '84', '85', '86', '106', '107']
