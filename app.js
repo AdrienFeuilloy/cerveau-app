@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.96.1</p>
+      <p class="foot">Cerveau · v2.97.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3701,7 +3701,7 @@ function givre() {
   for (let i = 0; i < 30; i++) br(r() * 780, r() * 1688, -.9 + r() * .5 + (r() > .5 ? Math.PI / 2 : -Math.PI / 2), 70 + r() * 70, 2.4, 0);
   return c.toDataURL('image/jpeg', .82);
 }
-/* Avatar de Runa : 30 poses numérotées, stockées dans le dépôt privé (Avatar/v2/NN-nom.png), gardées sur l'appareil après le premier chargement.
+/* Avatar de Runa : 134 poses numérotées, stockées dans le dépôt privé (Avatar/v2/NN-nom.png), gardées sur l'appareil après le premier chargement.
    Le code ne connaît que les numéros : les noms de fichiers viennent de la liste du dossier. La pose suit l'humeur du jour et ce qui se passe, sans qu'on puisse la commander. Toucher l'avatar = mode discret. */
 let vuAvant = +localStorage.getItem(P + 'vu') || 0; // dernière fois que l'appli était à l'écran
 const noterVu = () => { try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { } };
@@ -3711,7 +3711,7 @@ let avNoms = null; // numéro → nom de fichier, lu une fois dans le dépôt pr
 async function avFichier(n) {
   if (!avNoms) { try { avNoms = JSON.parse(localStorage.getItem(P + 'avl') || 'null'); } catch { } }
   if (!avNoms?.[n] && ghReady()) {
-    try { const l = await gh(`/contents/Avatar/v2?ref=${encodeURIComponent(cfg.branch)}`); avNoms = {}; for (const f of l) { const m = /^(\d\d)-.*\.png$/.exec(f.name); if (m) avNoms[m[1]] = f.name; } localStorage.setItem(P + 'avl', JSON.stringify(avNoms)); } catch { }
+    try { const l = await gh(`/contents/Avatar/v2?ref=${encodeURIComponent(cfg.branch)}`); avNoms = {}; for (const f of l) { const m = /^(\d{2,3})-.*\.png$/.exec(f.name); if (m) avNoms[m[1]] = f.name; } localStorage.setItem(P + 'avl', JSON.stringify(avNoms)); } catch { }
   }
   return avNoms?.[n];
 }
@@ -3727,27 +3727,27 @@ async function avCharge(pose) {
 }
 // Une humeur par pose ; les favorites d'Adrien (04, 13, 07, 28, 25) reviennent deux fois dans leurs listes.
 const POSES = {
-  petillante: ['03', '11', '25', '25', '01', '28', '26', '31', '33', '73', '80', '81'],
-  seche: ['10', '16', '17', '13', '13', '29', '32', '37', '40', '72', '75', '82', '83'],
-  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42', '77', '81', '94'],
-  domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45', '74', '78', '79'],
-  tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43', '65', '66', '67', '76', '91'],
-  vexee: ['19', '20', '21', '22', '10', '41', '46', '47', '48', '49', '50', '63', '64', '84', '85', '86']
+  petillante: ['03', '11', '25', '25', '01', '28', '26', '31', '33', '73', '80', '81', '109', '117', '128', '133'],
+  seche: ['10', '16', '17', '13', '13', '29', '32', '37', '40', '72', '75', '82', '83', '99', '105', '129'],
+  joueuse: ['01', '02', '04', '04', '05', '12', '25', '25', '29', '28', '28', '36', '42', '77', '81', '94', '96', '111', '114', '116', '119', '131', '132'],
+  domina: ['04', '04', '13', '13', '14', '15', '27', '30', '44', '45', '74', '78', '79', '98', '100', '102', '125', '126'],
+  tendre: ['07', '07', '08', '05', '28', '28', '26', '35', '43', '65', '66', '67', '76', '91', '103', '113', '115', '120', '121', '122', '123', '124', '127', '134'],
+  vexee: ['19', '20', '21', '22', '10', '41', '46', '47', '48', '49', '50', '63', '64', '84', '85', '86', '106', '107']
 };
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
-const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94'], the: ['07', '08', '28', '39', '65', '66'], dos: ['06', '12', '34', '57', '58', '59'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86'], etonne: ['23', '38', '52', '53', '54', '88'] };
+const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94', '111', '114', '119', '128'], the: ['07', '08', '28', '39', '65', '66', '121', '122', '127'], dos: ['06', '12', '34', '57', '58', '59', '115', '123', '130'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90', '133'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86', '106', '107'], etonne: ['23', '38', '52', '53', '54', '88'] };
 const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
 // Poses calmes du mode discret : lecture, café, plaid, rien de coquin ni de bouderie, selon le moment de la journée
-const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65'];
-const DOUX_MATIN = ['68', '69', '09', '82', '16', '55', '56', '93', '17', '37', '32'];
-const DOUX_NUIT = ['70', '71', '92', '08', '39', '07', '24', '55', '56', '93', '57', '58', '16'];
+const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65', '101', '117', '120', '121', '122', '123'];
+const DOUX_MATIN = ['68', '69', '09', '82', '16', '55', '56', '93', '17', '37', '32', '117', '120', '123'];
+const DOUX_NUIT = ['70', '71', '92', '08', '39', '07', '24', '55', '56', '93', '57', '58', '16', '121', '122', '127'];
 // Runa ailleurs que sur l'accueil : quelques poses par lieu ; en mode discret, seulement les calmes
 const LIEUX = {
-  agenda: ['75', '83', '37', '32'], repos: ['33', '66', '91', '08', '28', '76'], retard: ['15', '50', '13', '51', '87', '79'], afaire: ['72', '16', '82', '10', '27'],
-  boite: ['17', '31', '51', '40'], notes: ['56', '16', '93', '59', '30'], chat: ['11', '31', '03', '78', '65'], presque: ['79', '75', '78', '04'], memoire: ['30', '56', '80', '02'],
-  defi: ['15', '94', '27', '74', '04', '44', '89', '29'], victoire: ['18', '25', '60', '62'], delicat: ['65', '83', '37', '17'], matin: ['09', '24', '33', '68', '69', '82'], soir: ['07', '08', '39', '57', '70', '92'],
-  calme: DOUX_JOUR, note: ['56', '16', '93', '37', '17', '65', '66'], projet: ['72', '16', '80', '27', '75', '44', '82'],
-  vide: ['40', '31', '71', '24', '88'], cherche: ['17', '32', '38', '53', '54']
+  agenda: ['75', '83', '37', '32'], repos: ['33', '66', '91', '08', '28', '76', '121', '122', '127', '111'], retard: ['15', '50', '13', '51', '87', '79', '100', '125'], afaire: ['72', '16', '82', '10', '27'],
+  boite: ['17', '31', '51', '40', '99', '105'], notes: ['56', '16', '93', '59', '30', '101', '122'], chat: ['11', '31', '03', '78', '65', '109', '128', '121'], presque: ['79', '75', '78', '04', '119', '126'], memoire: ['30', '56', '80', '02', '123', '122'],
+  defi: ['15', '94', '27', '74', '04', '44', '89', '29', '100', '126', '125'], victoire: ['18', '25', '60', '62', '133', '128'], delicat: ['65', '83', '37', '17', '121', '127'], matin: ['09', '24', '33', '68', '69', '82', '117', '120', '123'], soir: ['07', '08', '39', '57', '70', '92', '127', '122', '121'],
+  calme: DOUX_JOUR, note: ['56', '16', '93', '37', '17', '65', '66', '101', '122', '123'], projet: ['72', '16', '80', '27', '75', '44', '82', '117', '120'],
+  vide: ['40', '31', '71', '24', '88', '107', '123'], cherche: ['17', '32', '38', '53', '54', '105', '129']
 };
 // Note ouverte : sujet délicat = pose calme, sinon selon l'avancement
 const lieuNote = (x, ts) => delicate(x.title) || x.kind === 'archive' ? 'calme' : x.kind !== 'projet' ? 'note' : ts.length && ts.every(t => t.done) ? 'victoire' : ts.some(t => !t.done && t.due && t.due < today()) ? 'retard' : 'projet';
@@ -3761,11 +3761,11 @@ function humeurPose({ late, done }) {
   const h = new Date().getHours(), abs = absence(), s = SESSION + Math.floor(Date.now() / 18e5);
   if (abs > 36 * 36e5) return pick(['20', '19', '21', '41', '46', '47', '48', '86'], s);
   // Le contexte ne prend la main qu'une fois sur trois : le reste du temps, la tête du jour (l'humeur) se voit
-  const ctx = done >= 3 ? ['18', '25', '18', '60', '61', '62', '89', '90']
+  const ctx = done >= 3 ? ['18', '25', '18', '60', '61', '62', '89', '90', '133']
     : late > 3 ? ['15', '22', '13', '49', '50', '51', '87']
     : abs && abs < 10 * 6e4 && hash(vuAvant) % 3 === 0 ? ['23', '38', '52', '53', '54', '88']
-    : h >= 21 || h < 5 ? ['07', '08', '24', '07', '39', '70', '71', '92']
-    : h < 9 ? ['09', '24', '03', '09', '33', '68', '69', '82'] : null;
+    : h >= 21 || h < 5 ? ['07', '08', '24', '07', '39', '70', '71', '92', '127', '122']
+    : h < 9 ? ['09', '24', '03', '09', '33', '68', '69', '82', '117', '120'] : null;
   if (ctx && hash(s + 'c') % 3 === 0) return pick(ctx, s);
   const L = POSES[etatR.humeur] || POSES.petillante; return L[hash(s) % L.length];
 }
