@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.93.1</p>
+      <p class="foot">Cerveau · v2.93.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1628,8 +1628,12 @@ function longueursSheet() {
   const { idx } = buildIndex(), relie = new Set();
   for (const x of idx) for (const m of notes[x.path].text.matchAll(/(?<!!)\[\[([^\]|#]+)/g)) { const p = findByTitle(m[1].trim()); if (p && p !== x.path) relie.add(p).add(x.path); }
   const X = idx.map(x => ({ x, c: x.body.trim().length, n: x.body.split(/\s+/).filter(Boolean).length })).sort((a, b) => a.n - b.n || a.c - b.c || byTitle(a.x, b.x)), seules = X.filter(o => !relie.has(o.x.path)).length;
-  layer('Toutes les notes', `<p class="say-b">${X.length} notes, de la plus courte à la plus longue, dont ${seules} isolées.</p><div class="list">${X.map(({ x, n }, i) => noteRow(x, 0, `${i + 1} · ${n} mot${n > 1 ? 's' : ''}${relie.has(x.path) ? '' : ' · isolée'} · ${locOf(x)}`)).join('')}</div>`, { page: true, re: { path: '@longueurs', ouvre: longueursSheet } });
+  const lus = UI.lus ||= {}, cache = X.filter(o => lus[o.x.path]).length, rows = X.filter(o => montrerLus || !lus[o.x.path]);
+  layer('Toutes les notes', `<p class="say-b">${X.length} notes, de la plus courte à la plus longue, dont ${seules} isolées.</p>${cache ? `<div class="btns"><button class="btn sm line" id="luBtn">${montrerLus ? 'Masquer' : 'Afficher'} les ${cache} lue${cache > 1 ? 's' : ''}</button></div>` : ''}<div class="list">${rows.map(({ x, n }) => `<div style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-lu="${esc(x.path)}" ${lus[x.path] ? 'checked' : ''} aria-label="Masquer « ${esc(x.title)} » de cette liste" style="width:22px;height:22px;flex:none;margin-left:8px"><div style="flex:1;min-width:0">${noteRow(x, 0, `${n} mot${n > 1 ? 's' : ''}${relie.has(x.path) ? '' : ' · isolée'} · ${locOf(x)}`)}</div></div>`).join('')}</div>`, { page: true, re: { path: '@longueurs', ouvre: longueursSheet } });
+  $$('[data-lu]', ov).forEach(c => c.onchange = () => { if (c.checked) lus[c.dataset.lu] = 1; else lus[c.dataset.lu] = 0; if (!lus[c.dataset.lu]) Reflect.deleteProperty(lus, c.dataset.lu); saveUI(); longueursSheet(); });
+  $('#luBtn', ov)?.addEventListener('click', () => { montrerLus = !montrerLus; longueursSheet(); });
 }
+let montrerLus = false;
 // Bas de page : ce qu'on ouvre rarement, replié
 function plusNotes(I) {
   const L = Object.entries(blocs(I)).filter(([id]) => !['@boite', '@projets'].includes(id));
