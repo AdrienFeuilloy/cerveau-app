@@ -794,7 +794,7 @@ const inS = x => !sphere || x.dom === sphere;
 const inS2 = t => inS(t.note) || (!t.note.dom && t.note.kind === 'boite'); // une tâche tout juste ajoutée (Boîte, sans domaine) ne disparaît pas quand une sphère est choisie
 const inF = t => inS2(t) || !t.note.dom; // victoires : une tâche cochée dans la Boîte (note sans domaine) compte dans toutes les sphères
 let TK = [];
-const rsay = t => `<p class="rsay"><span class="rn">${runeSvg('raidho')}</span><span>${esc(t)}</span></p>`;
+const rsay = (t, lieu) => `<p class="rsay"><span class="rn">${runeSvg('raidho')}${avIm(lieu)}</span><span>${esc(t)}</span></p>`;
 const dot = s => s ? `<span class="dot" style="--c:${sc(s)}"></span>` : '';
 const lbl = (t, more = '', go = '', cls = '') => `<div class="lbl ${cls}"><b>${esc(t)}</b>${more ? `<a class="more" href="#" data-go="${go}">${esc(more)}</a>` : ''}</div>`;
 const domsHTML = () => `<div class="doms" role="tablist">${[['', 'Tout'], ...SPHERES.map(s => [s.id, s.id])].map(([k, l]) => `<button class="${sphere === k ? 'on' : ''}" data-sph="${esc(k)}" style="--c:${k ? sc(k) : 'var(--ink)'}">${dot(k)}${esc(l)}</button>`).join('')}</div>`;
@@ -922,7 +922,7 @@ function vAgenda(I) {
     any = true;
     h += bt(lbl(i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : cap1(frDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))) + `<div class="list">${E.map(e => evRow(e, d, false)).join('')}${Pd.map(projRow).join('')}</div>`);
   }
-  h = h.replace('@@R@@', rsay(parle('agenda', any ? 1 : 0, today())));
+  h = h.replace('@@R@@', rsay(parle('agenda', any ? 1 : 0, today()), any ? 'agenda' : 'repos'));
   if (!any) h += `<p class="empty bt">Rien de prévu dans les 3 prochaines semaines.</p>`;
   if (ext['JSON_AGENDA.json'] && !cfg.calKey) h += `<div class="btns"><button class="btn line" data-act="calkey">Saisir la clé de l’agenda</button></div>`;
   return h;
@@ -1041,7 +1041,7 @@ function recapDay(force) {
   qs += `<h3>Hors Runa</h3>${jfait.length ? ul(jfait.map(l => li('✎', plain(l))).join('')) : ''}<div class="qa"><textarea rows="2" aria-label="Ce que tu as fait hors Runa" placeholder="Ce que tu as vécu ou fait aujourd’hui, en vrac…"></textarea><button class="btn sm line qfait">Ajouter</button></div>`;
   if (mo !== 'matin') {
     const T2 = I.tasks.filter(t => !t.done && t.due === d2 && inS2(t)), E2 = evs(d2);
-    html = `<div class="br">${tabs}<p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
+    html = `<div class="br">${tabs}${avIm('soir', '', 'avs')}<p class="boost">${esc(phrase('soir', seed))}</p>${nums([done.length, 'faites', G('taches')], [T.length, 'restent', G('taches')], [T2.length + E2.length, 'demain', G('agenda')])}
       <h3>Fait aujourd’hui</h3>${ul(done.slice(0, 8).map(t => li('✓', plain(t.text), '', O(t.path))).join('')) || '<p class="empty">Rien de coché aujourd’hui. Ça arrive. Demain on se rattrape.</p>'}
       ${jl.length ? `<h3>Dans ton journal</h3>${ul(jl.slice(0, 6).map(l => li('✎', l)).join(''))}` : ''}
       ${T.length ? `<h3>Reste à faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '', O(t.path))).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`, '', G('taches')) : ''))}` : ''}
@@ -1051,7 +1051,7 @@ function recapDay(force) {
       <p class="wink">${esc(phrase('soirVanne', seed))}</p></div>`;
   } else {
     const nxt = E.find(e => !e.ad && e.s.slice(11, 16) >= now);
-    html = `<div class="br">${tabs}<p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV', G('agenda')], [T.length, 'à faire', G('taches')], [late.length, 'en retard', G('taches')])}
+    html = `<div class="br">${tabs}${avIm('matin', '', 'avs')}<p class="boost">${esc(phrase(mo, seed))}</p>${nums([E.length, 'RDV', G('agenda')], [T.length, 'à faire', G('taches')], [late.length, 'en retard', G('taches')])}
       ${nxt ? `<p class="hint" style="margin:10px 0 0">▸ Prochain : <b>${esc(ttl(nxt))}</b> à ${hm(nxt.s)}</p>` : ''}
       <h3>La journée</h3>${ul(rhythm(d) + E.map(e => li(e.ad ? 'JOUR' : hm(e.s), ttl(e), !e.ad && (e.e || e.s).slice(11, 16) < now ? 'past' : '', G('agenda'))).join('')) || '<p class="empty">Aucun rendez-vous.</p>'}
       ${T.length ? `<h3>À faire</h3>${ul(T.slice(0, 5).map(t => li(t.due < d ? '⚠' : '□', plain(t.text), t.due < d ? 'bad' : '', O(t.path))).join('') + (T.length > 5 ? li('', `+ ${T.length - 5} autres`, '', G('taches')) : ''))}` : ''}
@@ -1082,7 +1082,7 @@ const ninetyItems = I => I.projs.filter(p => (p.fm.statut || 'actif') === 'actif
 const ninRow = p => `<button class="row" data-open="${esc(p.path)}"><span class="gl" style="color:${sc(p.dom)}">${ico('proj', 18)}</span><span class="m nin"><span class="t" style="font-family:var(--serif);font-size:16.5px">${esc(p.title)}</span><span class="s">${esc(resteTxt(p.reste))}${p.next ? ' Prochaine : ' + esc(p.next) : ''}</span><span class="bar" style="--c:${sc(p.dom)}"><i style="width:${p.pc}%"></i></span></span><span class="pcb">${p.pc}%</span></button>`;
 function presqueSheet() {
   const L = presque(ninetyItems(buildIndex()));
-  layer('Presque finis', `<p class="say-b">${L.length ? 'Tout ce qui traîne à 90 %. Le dernier pas est le plus petit de tous : choisis-en un et finis-le pour de vrai.' : 'Rien à 90 % pour l’instant. Soit tu finis tout, soit tu ne commences rien. Je ne juge pas, je me demande juste.'}</p>${L.length ? `<div class="list">${L.map(ninRow).join('')}</div>` : ''}`);
+  layer('Presque finis', `${avIm(L.length ? 'presque' : 'repos', '', 'avs')}<p class="say-b">${L.length ? 'Tout ce qui traîne à 90 %. Le dernier pas est le plus petit de tous : choisis-en un et finis-le pour de vrai.' : 'Rien à 90 % pour l’instant. Soit tu finis tout, soit tu ne commences rien. Je ne juge pas, je me demande juste.'}</p>${L.length ? `<div class="list">${L.map(ninRow).join('')}</div>` : ''}`);
 }
 // Mémoire de Runa : fiches et récaps de 3-Ressources/Runa (lus depuis le dépôt privé, comme toute note)
 const runaNotes = () => buildIndex().idx.filter(x => x.path.startsWith(R() + '3-Ressources/Runa/'));
@@ -1090,7 +1090,7 @@ function memoireSheet() {
   const X = runaNotes(), rc = x => /\/Récaps\//.test(x.path), dig = x => /\/Digérés\//.test(x.path) || x.fm.digere === 'oui', recent = (a, b) => b.title.localeCompare(a.title, 'fr');
   const neufs = X.filter(x => rc(x) && !dig(x) && x.title !== 'README').sort(recent), vus = X.filter(x => rc(x) && dig(x)).sort(recent), fiches = X.filter(x => !rc(x)).sort(byTitle);
   const full = x => `<details class="para"><summary><b>${esc(x.title)}</b></summary><div class="doc">${md(x.body)}</div><div class="btns"><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></details>`;
-  layer('Mémoire de Runa', `<p class="say-b">${neufs.length ? 'Ce que j’ai retenu et que je n’ai pas encore rangé dans mes fiches.' : 'Tout est rangé dans mes fiches. Rien en attente.'}</p>${neufs.map(full).join('')}${lbl('Mes fiches')}<div class="list">${fiches.map(noteRow).join('') || '<p class="empty">Aucune fiche.</p>'}</div>${vus.length ? `<details class="para"><summary><b>Récaps déjà rangés</b><span class="c">${vus.length}</span></summary><div class="list">${vus.map(noteRow).join('')}</div></details>` : ''}`);
+  layer('Mémoire de Runa', `${avIm('memoire', '', 'avs')}<p class="say-b">${neufs.length ? 'Ce que j’ai retenu et que je n’ai pas encore rangé dans mes fiches.' : 'Tout est rangé dans mes fiches. Rien en attente.'}</p>${neufs.map(full).join('')}${lbl('Mes fiches')}<div class="list">${fiches.map(x => noteRow(x)).join('') || '<p class="empty">Aucune fiche.</p>'}</div>${vus.length ? `<details class="para"><summary><b>Récaps déjà rangés</b><span class="c">${vus.length}</span></summary><div class="list">${vus.map(x => noteRow(x)).join('')}</div></details>` : ''}`);
 }
 // Compteurs privés : nom, icône et valeurs viennent de JSON_COMPTEURS.json (dépôt privé), rien de perso dans ce code
 // { compteurs: [{ id, nom, icone: ["tracé SVG", ...], base: 0, jours: { "AAAA-MM-JJ": n } }] } ; affichés dans le récap, masqués par défaut
@@ -1201,9 +1201,9 @@ function maintenant(ignore = []) {
   const I = buildIndex(), near = new Set(presque(ninetyItems(I), 70).map(p => p.path));
   const cand = I.tasks.filter(t => !t.done && inS2(t)).map(t => ({ key: t.path + '#' + t.raw, text: plain(t.text), due: t.due, near: near.has(t.path), t }));
   const tc = tacheChrono(I), c = tc ? { text: plain(tc.text), due: tc.due, t: tc } : prochaine(cand, today(), ignore);
-  if (!c) { layer('Et maintenant ?', `<p class="say-b">${esc(ignore.length ? 'Plus rien d’autre à te proposer. Tu as fait le tour : respire, ou capture une idée.' : phrase('rien', today()))}</p><div class="btns"><button class="btn" data-cap>＋ Capturer une idée</button></div>`); return; }
+  if (!c) { layer('Et maintenant ?', `${avIm('repos', '', 'avs')}<p class="say-b">${esc(ignore.length ? 'Plus rien d’autre à te proposer. Tu as fait le tour : respire, ou capture une idée.' : phrase('rien', today()))}</p><div class="btns"><button class="btn" data-cap>＋ Capturer une idée</button></div>`); return; }
   const t = c.t, mn = minutes(c.text), seed = today() + ignore.length;
-  const pan = layer('Et maintenant ?', `<p class="say-b" id="mSay">${esc(tc && !resteChrono() ? FIN_CHRONO : defi(c, seed))}</p>
+  const pan = layer('Et maintenant ?', `${avIm('defi', c.text, 'avs')}<p class="say-b" id="mSay">${esc(tc && !resteChrono() ? FIN_CHRONO : defi(c, seed))}</p>
     <div class="defi"><h3>${inline(t.text)}</h3><div class="meta"><a href="#" data-open="${esc(t.path)}">${esc(t.note.title)}</a>${t.due ? ' · ' + dueLabel(t.due) : ''}</div></div>
     <div class="timer"${tc ? ' data-chrono' : ''}>${texteChrono(tc ? resteChrono() : mn * 60)}</div><div class="bigbar"><i id="mB" style="width:0"></i></div>
     <div class="btns"><button class="btn" id="mGo">${tc ? 'C’est fait ✓' : 'Je m’y mets'}</button><button class="btn line" id="mOther">${tc ? 'Arrêter' : 'Une autre'}</button></div>
@@ -1216,7 +1216,7 @@ function maintenant(ignore = []) {
     setChrono(null);
     ping($('#mGo', pan) || pan); render();
     const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length;
-    $('.pb', ov).innerHTML = `<p class="say-b">${esc(phrase('victoire', seed))}</p><div class="defi"><h3>${plural(n, 'victoire')} aujourd’hui</h3><div class="meta">« ${esc(c.text)} » est rayée.</div></div><div class="btns"><button class="btn" id="mAgain">Et maintenant ?</button><button class="btn line" data-close>Je souffle</button></div>`;
+    $('.pb', ov).innerHTML = `${avIm('victoire', c.text, 'avs')}<p class="say-b">${esc(phrase('victoire', seed))}</p><div class="defi"><h3>${plural(n, 'victoire')} aujourd’hui</h3><div class="meta">« ${esc(c.text)} » est rayée.</div></div><div class="btns"><button class="btn" id="mAgain">Et maintenant ?</button><button class="btn line" data-close>Je souffle</button></div>`;
     $('#mAgain', ov).onclick = () => maintenant();
   };
   $('#mGo', pan).onclick = () => {
@@ -1228,7 +1228,7 @@ function maintenant(ignore = []) {
 function delicat() {
   let type = MESSAGES[0][0], ton = TONS[0][0];
   const chips = (id, L) => `<div class="chips" id="${id}">${L.map(([v, l], i) => `<button type="button" class="chip ${i ? '' : 'on'}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
-  const pan = layer('Message délicat', `<p class="say-b">Dire non, relancer, annoncer un retard : on part d’un brouillon, tu le fais tien.</p>
+  const pan = layer('Message délicat', `${avIm('delicat', '', 'avs')}<p class="say-b">Dire non, relancer, annoncer un retard : on part d’un brouillon, tu le fais tien.</p>
     <span class="sub">Type de message</span>${chips('mdT', MESSAGES)}<span class="sub">Ton</span>${chips('mdN', TONS)}
     <div class="fld"><label for="mdW">À qui ? (prénom)</label><input id="mdW" autocomplete="off"></div>
     <div class="fld"><label for="mdS">De quoi ? (devis, facture, rendez-vous…)</label><input id="mdS" autocomplete="off"></div>
@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.95.2</p>
+      <p class="foot">Cerveau · v2.96.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1492,8 +1492,8 @@ function bindTuiles() {
 
 /* ---------- Boîte ---------- */
 function vBoite(I) {
-  if (!I.box.length) return rsay(parle('boite', 0, today())) + `<div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
-  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `${rsay(parle('boite', I.box.length, today()))}<p class="hint" style="margin:0 0 8px">Pour chaque élément, une seule question : une tâche, une note ou un projet ?</p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
+  if (!I.box.length) return rsay(parle('boite', 0, today()), 'victoire') + `<div class="btns"><button class="btn" data-cap>＋ Capturer</button></div>`;
+  return hudm(`À trier : <b>${z3(I.box.length)}</b> élément${I.box.length > 1 ? 's' : ''}`, '<span class="blink">● À trier</span>') + `${rsay(parle('boite', I.box.length, today()), 'boite')}<p class="hint" style="margin:0 0 8px">Pour chaque élément, une seule question : une tâche, une note ou un projet ?</p><div class="btns" style="margin-bottom:6px"><button class="btn" data-act="triall">Trier pas à pas (${I.box.length})</button></div>` +
     `<div class="list" style="margin-top:14px">${I.box.map(x => `<div class="row"><span class="gl">${dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t clk" data-open="${esc(x.path)}" style="cursor:pointer;white-space:normal;font-family:var(--serif);font-size:16.5px">${esc(x.title)}</span>${x.body.trim() ? `<div class="doc" data-bp="${esc(x.path)}" style="font-size:13.5px;color:var(--ink2);max-height:120px;overflow:hidden;margin-top:4px">${md(x.body)}</div>` : ''}<div class="btns" style="margin-top:8px"><button class="btn sm" data-classify="${esc(x.path)}" style="flex:0">Trier</button><button class="btn sm line" data-open="${esc(x.path)}" style="flex:0">Ouvrir</button></div></span><span class="r">${x.fm.cree ? frDate(x.fm.cree, { day: 'numeric', month: 'short' }) : ''}</span></div>`).join('')}</div>`;
 }
 
@@ -1511,12 +1511,12 @@ const ajoutHTML = I => `<div class="qadd"><span class="ck"></span><input id="qT"
 function vAFaire(I) {
   const all = I.tasks.filter(inS2), op = all.filter(t => !t.done), td = today();
   const lt = op.filter(t => t.due && t.due < td).length;
-  let h = domsHTML() + rsay(parle('afaire', op.length, today(), lt));
+  let h = domsHTML() + rsay(parle('afaire', op.length, today(), lt), lt ? 'retard' : op.length ? 'afaire' : 'repos');
   h += `<div class="seg3">${[['date', 'Par date'], ['projet', 'Par projet'], ['faites', 'Faites']].map(([k, l]) => `<button class="${todoMode === k ? 'on' : ''}" data-tm="${k}">${l}</button>`).join('')}</div>`;
   if (todoMode !== 'faites') h += ajoutHTML(I);
   if (todoMode === 'faites') {
     const D = all.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')).slice(0, 60);
-    return h + bt(`<div class="list">${D.length ? D.map(t => taskRow(t)).join('') : '<p class="empty">Aucune tâche faite pour l’instant.</p>'}</div>`);
+    return h + bt(`<div class="list">${D.length ? D.map(t => taskRow(t)).join('') : '<p class="empty avc">' + avIm('vide') + 'Aucune tâche faite pour l’instant.</p>'}</div>`);
   }
   if (todoMode === 'projet') {
     const act = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort((a, b) => (a.fm.echeance || '9').localeCompare(b.fm.echeance || '9') || byTitle(a, b));
@@ -1581,9 +1581,9 @@ function vNotes(I) {
   if (nq.trim()) {
     const vu = q => hits(q).filter(x => x.kind !== 'fil'), c = vu(nq).length ? '' : corrige(nq), X = vu(c || nq);
     if (X.length) return h + (c ? `<p class="hint">Rien pour « ${esc(nq.trim())} ». Voici « ${esc(c)} » :</p>` : '') + `<div class="list">${X.map((x, i) => noteRow(x, i, extrait(x, c || nq))).join('')}</div>`;
-    return h + `<p class="empty">Rien trouvé.</p><div class="btns"><button class="btn line" id="nqNew">＋ Créer « ${esc(nq.trim())} »</button></div>`;
+    return h + `<p class="empty avc">${avIm('cherche')}Rien trouvé.</p><div class="btns"><button class="btn line" id="nqNew">＋ Créer « ${esc(nq.trim())} »</button></div>`;
   }
-  if (ndir[0] !== '@') return h + (ndir ? '' : teteNotes(I)) + bento(I) + (ndir ? '' : plusNotes(I));
+  if (ndir[0] !== '@') return h + (ndir ? '' : rsay(parle('notes', notesOf(I).keep.length, today()), 'notes') + teteNotes(I)) + bento(I) + (ndir ? '' : plusNotes(I));
   // Tuile « spéciale » ouverte : projets, astuces, journal, archives
   const X = blocs(I)[ndir]?.X || [], tags = [...new Set(T.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'fr')), none = T.filter(x => !tagsOf(x).length), liste = L => `<div class="list">${L.map(ndir === '@projets' ? projRow : x => noteRow(x)).join('')}</div>`;
   h += filAriane();
@@ -1648,7 +1648,7 @@ function bento(I) {
   const ids = idsIn(ndir, I), nc = ids.filter(i => UI.cache?.[i]).length, L = nedit ? ids : ids.filter(i => !UI.cache?.[i]);
   return `${filAriane()}<div class="ntools">${nedit ? '' : `<button class="chip" data-newin="${esc(ndir.split(SEP).join('/'))}">＋ Note</button>`}<button class="chip" data-nnew>＋ Dossier</button>${here.length && !nedit ? `<button class="chip" data-vue="${def === 'l' ? 's' : 'l'}" aria-label="Afficher les notes en ${def === 'l' ? 'vignettes' : 'liste'}">${def === 'l' ? '▦' : '☰'}</button>` : ''}${nedit ? `${ndir ? '' : '<button class="chip" data-npin>＋ Raccourci</button>'}<button class="chip" data-nraz>↺ D’origine</button>` : ''}<button class="chip ${nedit ? 'on' : ''}" data-nedit>${nedit ? '✓ Terminé' : '✎ Organiser' + (nc ? ` · ${nc} masquée${nc > 1 ? 's' : ''}` : '')}</button></div>
     ${nedit ? '<p class="hint notes-hint">Maintiens une tuile et glisse-la : sur le bord d’une autre pour prendre sa place, au centre d’un dossier pour la ranger dedans. ⋯ : nom, couleur, masquer.</p>' : ''}
-    ${L.length ? `<div class="bento nb${nedit ? ' org' : ''}">${L.map(tile).join('')}</div>` : '<p class="empty">Dossier vide. Crée une note ou un sous-dossier.</p>'}`;
+    ${L.length ? `<div class="bento nb${nedit ? ' org' : ''}">${L.map(tile).join('')}</div>` : '<p class="empty avc">' + avIm('vide') + 'Dossier vide. Crée une note ou un sous-dossier.</p>'}`;
 }
 // « 2026-12-29 » → « 29 déc. » ; « 2026-12-28 08-39 - Titre » → « Titre »
 const nomCourt = t => isISO(t) ? frDate(t, { day: 'numeric', month: 'short', ...(t.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }) }) : t.replace(/^\d{4}-\d\d-\d\d( \d\d-\d\d)? - /, '');
@@ -2478,7 +2478,7 @@ function openNote(path) {
     <div class="nmeta">${metaBits}</div>
     ${subsHTML(x)}
     ${x.ask && x.fm.consigne ? `<div class="askbox"><span>◆ Consigne pour l’assistant</span>${esc(x.fm.consigne)}</div>` : ''}
-    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}${isProj ? ' pdoc' : ''}" id="nMd">${docHTML(x) || '<p class="empty">Note vide. Touche le crayon pour écrire.</p>'}</div>
+    <div class="doc scan${x.fm.type === 'liste' ? ' liste' : ''}${isProj ? ' pdoc' : ''}" id="nMd">${docHTML(x) || '<p class="empty avc">' + avIm('vide') + 'Note vide. Touche le crayon pour écrire.</p>'}</div>
     ${qaHTML(x)}
     ${isProj ? `<div class="bl">${back.length ? `<details><summary>${back.length} note${back.length > 1 ? 's la citent' : ' la cite'}</summary><div class="list">${back.map(y => noteRow(y)).join('')}</div></details>` : '<span class="hint">Aucune note ne la cite</span>'}<button class="btn line sm" data-neuron>◎ Voir le neurone</button></div>` : back.length ? lbl('Mentionnée dans') + `<div class="list">${back.map(y => noteRow(y)).join('')}</div>` : ''}
     ${isProj ? `<div class="btns pact"><button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>${x.dom === 'PhantStudio' && !x.fm.suivi ? '<button class="btn line" id="nCli">Relier à un client</button>' : ''}${x.fm.statut !== 'terminé' ? '<button class="btn line" id="nEnd">Projet terminé</button>' : ''}<button class="btn line" id="nMore" aria-label="Plus d’actions" aria-expanded="false">⋯</button></div><div class="pmenu" id="nMenu" hidden><button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${cfg.aiKey ? `<button class="btn line" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn bad" id="nDel">Supprimer…</button></div><p class="path">${esc(path)}</p>` : `<div class="btns" style="margin-top:26px">${x.fm.type === 'liste' && ts.some(t => t.done) ? '<button class="btn" id="nRaz">Tout décocher</button><button class="btn line" id="nOte">Retirer les cochés</button>' : ''}${x.kind === 'boite' ? '<button class="btn" id="nCl">Trier</button>' : ''}${['ressource', 'autre', 'boite', 'journal', 'archive'].includes(x.kind) ? `<button class="btn line" id="nTk" title="En faire une tâche">${ico('task', 16)} Tâche</button>` : ''}${x.sub === 'Modèles' ? '<button class="btn" id="nTpl">Utiliser ce modèle</button>' : ''}<button class="btn line" id="nDir">Dossier…</button><button class="btn line" id="nMv">Déplacer</button>${isTip(x) ? `<button class="btn line" id="nTip">${ico('tag', 16)} Tags</button>` : !isProj && !['domaine', 'fil'].includes(x.kind) ? `<button class="btn line" id="nTip" title="Trucs et astuces">${ico('bulb', 16)} Astuce</button>` : ''}${cfg.aiKey ? `<button class="btn line askbtn" id="nChat">${ico('chat', 16)} Discuter avec l’IA</button><button class="btn line askbtn" id="nGrill">${ico('help', 16)} Me questionner</button>` : ''}<button class="btn line askbtn" id="nAsk" title="Confier à l’assistant">◆ ${x.ask ? 'Consigne' : 'À l’assistant'}</button>
@@ -2631,7 +2631,7 @@ function openThread(path, line, raw) {
     <div class="thtask ${done ? 'done' : ''}"><button class="ck" id="thCk" aria-label="${done ? 'Rouvrir' : 'Cocher'}"></button><div><div class="ntitle" style="font-size:25px;margin:0">${inline(text)}</div>${due ? `<span class="due ${!done && due < today() ? 'late' : ''}">→ ${dueLabel(due)}</span>` : ''}</div></div>
     <button class="thparent" data-open="${esc(path)}">↩ ${esc(parent.title)}</button>
     ${tx?.ask ? `<div class="askbox"><span>◆ En attente de l’assistant</span>${esc(tx.fm.consigne || 'Réponse au dernier message')}</div>` : ''}
-    <div class="msgs" id="thM">${intro.trim() ? `<div class="doc">${md(intro.trim())}</div>` : ''}${msgs.map(msgHTML).join('') || '<p class="empty">Aucun message. Lance le fil : une idée, une question, une piste…</p>'}</div>
+    <div class="msgs" id="thM">${intro.trim() ? `<div class="doc">${md(intro.trim())}</div>` : ''}${msgs.map(msgHTML).join('') || '<p class="empty avc">' + avIm('chat') + 'Aucun message. Lance le fil : une idée, une question, une piste…</p>'}</div>
     <div class="composer"><div class="capw"><textarea class="big" id="thT" rows="3" placeholder="Écris dans le fil…" style="min-height:90px;font-size:17px"></textarea><span class="tag"><i class="wv"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Écoute</span></div>
       <div class="thumbs" id="thI"></div><div class="chips" style="margin-top:6px"><button type="button" class="chip" id="thP">${ico('camera', 16)} Photo / fichier</button></div>
       <label class="askchk"><input type="checkbox" id="thA"> ◆ Demander à l’assistant <small>réponse ou questionnaire dans le fil</small></label>
@@ -3374,7 +3374,7 @@ function chat(pre = '', about = '') {
   const draw = () => {
     const M = $('#chM', pan); if (!M) return;
     M.innerHTML = (conv.log.map(e => e.who === 'tool' ? `<p class="hint chtool">◆ ${esc(e.t)}${e.path ? ` · <a href="#" data-open="${esc(e.path)}">ouvrir</a>` : ''}</p>` : bubble(e.who, e.who === 'ai' ? md(e.t) : esc(e.t).replace(/\n/g, '<br>'))).join('') || '<p class="empty">Pose une question sur tes notes, tes projets, ta semaine…</p>')
-      + (chatBusy ? '<p class="hint chtool">◆ Runa réfléchit…</p>' : '') + (conv.log.length ? '' : rsay('Je t’écoute. Une question, une idée, un truc à débloquer ? Dis-moi tout, je ne mords pas. Enfin, pas trop.'));
+      + (chatBusy ? '<p class="hint chtool">◆ Runa réfléchit…</p>' : '') + (conv.log.length ? '' : rsay('Je t’écoute. Une question, une idée, un truc à débloquer ? Dis-moi tout, je ne mords pas. Enfin, pas trop.', 'chat'));
     hydrate(M);
     $('#chC', pan).textContent = conv.log.length ? `${AI_MODELS[conv.model].n.split(' ·')[0]} · cette discussion : ${cents(conv.cost)}` : AI_MODELS[conv.model].n;
     const pb = $('.ov .pb'); if (pb) pb.scrollTop = pb.scrollHeight;
@@ -3715,8 +3715,9 @@ async function avFichier(n) {
   }
   return avNoms?.[n];
 }
-async function avURL(pose) {
-  if (avUrls.has(pose)) return avUrls.get(pose);
+const avCours = {}; // un seul téléchargement par pose, même si l'écran se redessine entre-temps
+function avURL(pose) { return avUrls.has(pose) ? avUrls.get(pose) : avCours[pose] ||= avCharge(pose).finally(() => { avCours[pose] = null; }); }
+async function avCharge(pose) {
   let blob = await idbGet('media', 'avatar/v2/' + pose);
   if (!blob && ghReady()) {
     try { const nom = await avFichier(pose); if (!nom) return null; const j = await gh(`/contents/Avatar/v2/${nom}?ref=${encodeURIComponent(cfg.branch)}`), bin = atob(j.content.replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); blob = new Blob([u], { type: 'image/png' }); idbPut('media', 'avatar/v2/' + pose, blob).catch(() => { }); } catch { }
@@ -3740,6 +3741,14 @@ const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() 
 const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65'];
 const DOUX_MATIN = ['68', '69', '09', '82', '16', '55', '56', '93', '17', '37', '32'];
 const DOUX_NUIT = ['70', '71', '92', '08', '39', '07', '24', '55', '56', '93', '57', '58', '16'];
+// Runa ailleurs que sur l'accueil : quelques poses par lieu ; en mode discret, seulement les calmes
+const LIEUX = {
+  agenda: ['75', '83', '37', '32'], repos: ['33', '66', '91', '08', '28', '76'], retard: ['15', '50', '13', '51', '87', '79'], afaire: ['72', '16', '82', '10', '27'],
+  boite: ['17', '31', '51', '40'], notes: ['56', '16', '93', '59', '30'], chat: ['11', '31', '03', '78', '65'], presque: ['79', '75', '78', '04'], memoire: ['30', '56', '80', '02'],
+  defi: ['15', '94', '27', '74', '04', '44', '89', '29'], victoire: ['18', '25', '60', '62'], delicat: ['65', '83', '37', '17'], matin: ['09', '24', '33', '68', '69', '82'], soir: ['07', '08', '39', '57', '70', '92'],
+  vide: ['40', '31', '71', '24', '88'], cherche: ['17', '32', '38', '53', '54']
+};
+function avIm(lieu, seed = '', cls = '') { return `<img class="avp ${cls}" data-av="${pick(estDoux() ? DOUX_JOUR : LIEUX[lieu], SESSION + lieu + seed + Math.floor(Date.now() / 18e5))}" alt="">`; }
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
   if (estDoux()) { const hh = new Date().getHours(), L = hh >= 21 || hh < 6 ? DOUX_NUIT : hh < 10 ? DOUX_MATIN : DOUX_JOUR; return pick(L, SESSION + Math.floor(Date.now() / 12e5)); } // change à l'ouverture et toutes les 20 min
@@ -3799,10 +3808,11 @@ async function montrerBulle(pose, texte) {
   b.innerHTML = `<img src="${u}" alt="">${texte ? `<p>${esc(texte)}</p>` : ''}`;
   b.className = 'show'; clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 5200);
 }
-async function majAvatar() {
-  const im = $('img[data-av]'); if (!im) return;
-  const pose = im.dataset.av, u = await avURL(pose);
-  if (u && im.isConnected) { im.src = u; im.closest('.rune')?.classList.add('av'); }
+function majAvatar() {
+  $$('img[data-av]:not([src])').forEach(async im => {
+    const u = await avURL(im.dataset.av);
+    if (u && im.isConnected) { im.src = u; im.closest('.rune, .rn')?.classList.add('av'); }
+  });
 }
 function majFond() {
   const m = UI.fond ?? 'givre', on = m === 'givre' || (m === 'photo' && fondPhoto), el = $('#fond');
@@ -3906,7 +3916,7 @@ const enClair = n => {
   if (n.nodeType === 3) { if (/\d{4}-\d\d-\d\d/.test(n.data) && !n.parentElement?.closest('textarea,script,style,pre,code')) { const t = lisible(n.data); if (t !== n.data) n.data = t; } }
   else if (n.nodeType === 1) for (const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); w.nextNode();) enClair(w.currentNode);
 };
-new MutationObserver(M => M.forEach(m => m.type === 'characterData' ? enClair(m.target) : m.addedNodes.forEach(enClair))).observe(document.body, { childList: true, characterData: true, subtree: true });
+new MutationObserver(M => M.forEach(m => m.type === 'characterData' ? enClair(m.target) : m.addedNodes.forEach(n => { enClair(n); if (n.querySelector?.('img[data-av]') || n.matches?.('img[data-av]')) majAvatar(); }))).observe(document.body, { childList: true, characterData: true, subtree: true });
 demarrer();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   // Nouvelle version installée en arrière-plan : on recharge, sauf si quelque chose est ouvert, en cours de saisie ou pas encore envoyé
