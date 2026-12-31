@@ -13,6 +13,7 @@ import { DOSSIER as CARTES, motChoisi, lierMot, lierTitre, lierNieme, lierAuto, 
 import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier } from './rangement.js';
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
+import { fete } from './fetes.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier, recapFaites, lisible } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -1317,7 +1318,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.0.0</p>
+      <p class="foot">Cerveau · v3.1.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1335,6 +1336,7 @@ function render() {
   $('#kick').innerHTML = view === 'today' ? `<span data-sync class="sync"></span>${esc(cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })))}` : esc(sphere || 'Tous les domaines');
   const hi = new Date().getHours() < 18 && new Date().getHours() >= 5 ? 'Bonjour' : 'Bonsoir';
   $('#ttl').innerHTML = view === 'today' ? (cfg.prenom ? `${hi}<span class="nm">, ${esc(cfg.prenom)}.</span>` : hi + '.') : esc(VIEWS[view]);
+  poserFete();
   document.body.dataset.ecran = view; // pas data-view : réservé aux boutons de navigation
   const bdg = $('#bdg'); bdg.hidden = !I.box.length; bdg.textContent = I.box.length;
   const counts = { boite: I.box.length || '', afaire: I.tasks.filter(t => !t.done && t.due && t.due <= today() && inS2(t)).length || '', notes: notesOf(I).n };
@@ -1389,6 +1391,18 @@ function bootFX(root) {
 }
 
 /* ---------- Aujourd'hui ---------- */
+// Accueil de fête : ciel teinté, flocons/confettis et bandeau ; « × » le masque pour la journée (gardé sur l'appareil)
+const feteDuJour = () => { const f = fete(today()); return f && read('fetoff', '') !== today() ? f : null; };
+function poserFete() {
+  const b = document.body, f = view === 'today' ? feteDuJour() : null, s = b.style;
+  if (!f) { delete b.dataset.fete; ['--sky-a', '--sky-b', '--sky-c', '--fete-top'].forEach(k => s.removeProperty(k)); $('.fetefx')?.remove(); return; }
+  if (b.dataset.fete === f.id) return;
+  b.dataset.fete = f.id; f.c.slice(0, 3).forEach((c, i) => s.setProperty(['--sky-a', '--sky-b', '--sky-c'][i], c + '66')); s.setProperty('--fete-top', f.c[3]);
+  $('.fetefx')?.remove(); const fx = document.createElement('div'); fx.className = 'fetefx'; fx.setAttribute('aria-hidden', 'true');
+  fx.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 7.3 + 3) % 100}%;animation-delay:${-(i * 1.7 % 11).toFixed(1)}s;animation-duration:${9 + i % 5 * 2}s;font-size:${14 + i % 4 * 5}px">${f.e[i % f.e.length]}</i>`).join('');
+  b.appendChild(fx);
+}
+function feteHTML() { const f = feteDuJour(); return f ? `<div class="fete"><span class="fe">${f.e[0]}</span><p>${esc(f.mot)}</p><button class="fx" data-act="fetoff" aria-label="Masquer l’accueil de fête">×</button></div>` : ''; }
 function vToday(I, lateAll) {
   if (!ghReady() && !Object.keys(notes).length) return `<p class="lead">Bienvenue. Pour retrouver tes notes sur le téléphone <em>et</em> l'ordinateur, connecte-toi.</p><div class="btns"><button class="btn" data-act="login">Se connecter</button><button class="btn line" data-act="settings">Réglages</button></div>`;
   if (ghReady() && !meta.last && !Object.keys(notes).length) return sstate === 'err' ? `<p class="lead">Impossible d'ouvrir le dépôt : ${esc(serr)}.</p><div class="btns"><button class="btn" data-act="settings">Vérifier les réglages</button></div>` : `<div class="spin"></div><p class="hint" style="text-align:center">Chargement de tes notes…</p>`;
@@ -1411,7 +1425,7 @@ function vToday(I, lateAll) {
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
   tphGet();
   const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
-  W.runa = { n: 'Runa', h: runa };
+  W.runa = { n: 'Runa', h: feteHTML() + runa };
   W.maint = { n: 'Et maintenant ?', h: `<button class="cta" data-act="maintenant">${runeSvg('sowilo')}<span>${tc ? `<b data-chrono>${texteChrono(resteChrono())}</b><small>${esc(plain(tc.text))}</small>` : '<b>Et maintenant ?</b>'}</span></button>` };
   W.ajout = { n: 'Ajouter une tâche', h: ajoutHTML(I) };
   const rac = (act, ic, nom, plus = '') => `<button class="rchip" data-act="${act}" aria-label="${nom}" title="${nom}">${ico(ic, 22)}${plus}</button>`;
@@ -2124,7 +2138,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { fetoff: () => { write('fetoff', today()); render(); }, clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }

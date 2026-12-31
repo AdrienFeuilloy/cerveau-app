@@ -1028,3 +1028,12 @@ body.fond #view:has(>.bento) .search,body.fond[data-ecran="agenda"] #view>.calse
 #compagne{display:none}
 @media(min-width:1500px){#compagne{display:block;position:fixed;left:276px;bottom:28px;width:clamp(150px,calc((100vw - 1050px)/2 - 60px),300px);opacity:0;transform:translateY(20px);transition:opacity .35s,transform .35s;pointer-events:none}
 body.defile #compagne{opacity:1;transform:none}#compagne img{display:block;width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.28)}#compagne img:not([src]){display:none}}
+
+/* Accueils de fête (v3.1.0) : ciel teinté par poserFete(), bandeau, flocons ou confettis qui tombent doucement */
+html[data-theme="dark"] body[data-fete]{--sky-top:var(--fete-top)}
+.fete{display:flex;align-items:center;gap:10px;margin:14px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--sky-c) 70%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--sky-a) 45%,var(--sheet))}
+.fete .fe{font-size:24px;line-height:1}.fete p{flex:1;margin:0;font-size:14px;line-height:1.35}
+.fete .fx{min-width:44px;min-height:44px;margin:-8px -8px -8px 0;border:0;background:none;color:var(--mut);font-size:20px;cursor:pointer}
+.fetefx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.fetefx i{position:absolute;top:-8%;font-style:normal;opacity:.55;animation:fetefall linear infinite}
+@keyframes fetefall{from{transform:translateY(-8vh) rotate(0)}to{transform:translateY(112vh) rotate(300deg)}}
