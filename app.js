@@ -1126,6 +1126,12 @@ function phraseJour(cle, vars = {}) {
   return m.t[k];
 }
 // Elle ne commente pas tout : environ deux tuiles sur cinq chaque jour, jamais les mêmes
+// Phrase de l'accueil : une nouvelle à chaque ouverture et toutes les 30 min (pas gardée la journée), stable tant qu'on reste dessus
+const ptr = new Map();
+function phraseTranche(cle, vars = {}) {
+  if (estDoux() || !tph[cle]) return '';
+  const k = cle + (vars.n ?? '') + (etatR.humeur || '') + SESSION + Math.floor(Date.now() / 18e5); if (!ptr.has(k)) ptr.set(k, phraseR(tph[cle], vars)); return ptr.get(k);
+}
 const mot = k => { const t = hash(today() + k) % 5 < 2 ? phraseJour(k) : ''; return t ? `<i class="mot">${esc(t)}</i>` : ''; };
 async function chbGet() {
   if (chbDone || !ghReady()) return; chbDone = true;
@@ -1298,7 +1304,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.98.0</p>
+      <p class="foot">Cerveau · v2.98.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1378,7 +1384,7 @@ function vToday(I, lateAll) {
   const week = T.filter(t => t.due > today() && t.due <= addDays(today(), 7)).sort((a, b) => a.due.localeCompare(b.due));
   const projs = I.projs.filter(p => (p.fm.statut || 'actif') === 'actif' && inS(p)).sort((a, b) => (a.fm.echeance || '9').localeCompare(b.fm.echeance || '9'));
   const revDue = !UI.review || daysTo(UI.review) <= -7;
-  const seed = today(), em = t => esc(t).replace(/^(\d+\s+\S+)/, '<em>$1</em>'), ditA = (c, n) => ([...late, ...tod].some(t => delicate(t.text + ' ' + t.note.title)) ? '' : phraseJour('a_' + c, { n })) || accueil(c, n, seed);
+  const seed = today(), em = t => esc(t).replace(/^(\d+\s+\S+)/, '<em>$1</em>'), ditA = (c, n) => ([...late, ...tod].some(t => delicate(t.text + ' ' + t.note.title)) ? '' : phraseTranche('a_' + c, { n })) || accueil(c, n, seed);
   const lead = late.length ? em(ditA('retard', late.length)) + ` Par « ${esc(plain(late[0].text))} » ?`
     : I.box.length > 5 ? em(ditA('boite', I.box.length))
     : tod.length ? em(ditA('jour', tod.length))
