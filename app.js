@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.95.0</p>
+      <p class="foot">Cerveau · v2.95.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3736,9 +3736,13 @@ const POSES = {
 // Pour les bulles : une catégorie de contexte → quelques numéros, tirés au hasard
 const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94'], the: ['07', '08', '28', '39', '65', '66'], dos: ['06', '12', '34', '57', '58', '59'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86'], etonne: ['23', '38', '52', '53', '54', '88'] };
 const unePose = c => { const l = REAC[c]; return l ? l[Math.floor(Math.random() * l.length)] : c; };
+// Poses calmes du mode discret : lecture, café, plaid, rien de coquin ni de bouderie, selon le moment de la journée
+const DOUX_JOUR = ['16', '55', '56', '93', '17', '31', '32', '37', '10', '59', '72', '82', '40', '65'];
+const DOUX_MATIN = ['68', '69', '09', '82', '16', '55', '56', '93', '17', '37', '32'];
+const DOUX_NUIT = ['70', '71', '92', '08', '39', '07', '24', '55', '56', '93', '57', '58', '16'];
 const SESSION = String(Date.now()); // une nouvelle pose à chaque ouverture, stable tant que l'appli reste ouverte
 function humeurPose({ late, done }) {
-  if (estDoux()) return pick(['16', '55', '56', '93'], SESSION);
+  if (estDoux()) { const hh = new Date().getHours(), L = hh >= 21 || hh < 6 ? DOUX_NUIT : hh < 10 ? DOUX_MATIN : DOUX_JOUR; return pick(L, SESSION + Math.floor(Date.now() / 12e5)); } // change à l'ouverture et toutes les 20 min
   const h = new Date().getHours(), abs = absence(), s = SESSION;
   if (abs > 36 * 36e5) return pick(['20', '19', '21', '41', '46', '47', '48', '86'], s);
   if (done >= 3) return pick(['18', '25', '18', '60', '61', '62', '89', '90'], s);
