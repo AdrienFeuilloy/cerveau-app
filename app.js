@@ -1298,7 +1298,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v2.94.1</p>
+      <p class="foot">Cerveau · v2.94.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2948,7 +2948,7 @@ document.addEventListener('dblclick', e => {
 });
 // Sélection de plusieurs mots (lecture, titre, champs de texte) : pastille « Relier » qui rejoue le double-clic, donc le même menu de cartes
 {
-  const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'relpast'; bt.hidden = true; bt.textContent = '🔗 Relier'; document.body.appendChild(bt);
+  const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'relpast'; bt.hidden = true; bt.textContent = '🔗 Relier';
   let cible = null, tm;
   const cache = () => { bt.hidden = true; cible = null; };
   const montre = () => {
@@ -2958,6 +2958,7 @@ document.addEventListener('dblclick', e => {
     else if (sel.rangeCount && !sel.isCollapsed) { const n = sel.anchorNode?.parentElement?.closest('#nMd, .ntitle'); if (!n || n !== sel.focusNode?.parentElement?.closest('#nMd, .ntitle')) return cache(); txt = sel.toString(); cible = n; r = sel.getRangeAt(0).getBoundingClientRect(); }
     else return cache();
     if (!/\S\s+\S/.test(txt.trim())) return cache();
+    if (!bt.isConnected) document.body.appendChild(bt); // render() refait tout le body
     bt.hidden = false; bt.style.left = Math.max(8, Math.min(innerWidth - 100, r.left)) + 'px'; bt.style.top = Math.max(8, r.top - 44) + 'px';
   };
   document.addEventListener('selectionchange', () => { clearTimeout(tm); tm = setTimeout(montre, 300); });
