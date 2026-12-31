@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bonjour, BONJOURS, accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS, choisir, complicite } from '../runa.js';
+import { bonjour, BONJOURS, accueil, phrase, moment, prochaine, defi, minutes, presque, message, MESSAGES, TONS, choisir, complicite, episode } from '../runa.js';
 
 test('moment : matin, jour, soir', () => {
   assert.deepEqual([4, 5, 11, 12, 16, 17, 23].map(moment), ['soir', 'matin', 'matin', 'jour', 'jour', 'soir', 'soir']);
@@ -57,11 +57,11 @@ test('chaque phrase demandée par l’appli existe, quels que soient le nombre e
   const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), cles = f => new Set([...src.matchAll(new RegExp(`\\b${f}\\('([^']+)'`, 'g'))].map(m => m[1]));
   const ok = (v, k) => assert.ok(typeof v === 'string' && v.length > 5 && !/undefined|NaN/.test(v), k);
   const cA = [...src.matchAll(/\bditA\('([^']+)'/g)].map(m => m[1]);
-  assert.ok(cA.includes('calme') && cles('phrase').size > 3 && cles('parle').size > 1);
+  assert.ok(cA.includes('calme') && cles('phrase').size > 3 && cles('parleH').size > 1);
   for (let j = 0; j < 30; j++) for (const n of [0, 1, 2, 6]) {
     for (const k of cA) ok(accueil(k, n, 'j' + j), k);
     for (const k of [...cles('phrase'), 'matin', 'soir']) ok(phrase(k, 'j' + j), k);
-    for (const k of cles('parle')) for (const r of [0, 2]) ok(parle(k, n, 'j' + j, r), k);
+    for (const k of cles('parleH')) for (const r of [0, 2]) ok(parle(k, n, 'j' + j, r), k);
   }
 });
 
@@ -110,4 +110,20 @@ test('complicité : tâches récentes et différentes seulement', () => {
 test('voix : une même tournure ne revient pas partout', () => {
   const src = readFileSync(new URL('../runa.js', import.meta.url), 'utf8');
   for (const tic of [/je ne juge/gi, /je ne dis (pas|rien)/gi]) assert.ok((src.match(tic) || []).length <= 2, String(tic));
+});
+
+test('episode : la bonne humeur à la bonne heure, celle de la veille avant le premier passage', () => {
+  const e = { jour: '2027-01-05', fil: [{ a: 0, h: 'fatiguee' }, { a: 6.5, h: 'colere' }, { a: 9, h: 'joueuse' }, { a: 24.75, h: 'fatiguee' }] }, h = (j, v, x) => episode(e, j, v, x)?.h;
+  assert.equal(h('2027-01-05', '2027-01-04', 7), 'colere'); assert.equal(h('2027-01-05', '2027-01-04', 9), 'joueuse');
+  assert.equal(h('2027-01-06', '2027-01-05', 0.5), 'joueuse'); assert.equal(h('2027-01-06', '2027-01-05', 7), 'fatiguee');
+  assert.equal(h('2027-01-08', '2027-01-07', 7), undefined); assert.equal(episode({ jour: '2027-01-05' }, '2027-01-05', '', 7), null);
+});
+test('poses : chacune une ou deux humeurs, toutes rangées, rien de chaud en mode discret ni sur les écrans de travail', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), lis = n => new Function(`${/const DOUX_JOUR = .*/.exec(src)[0]}; return ${new RegExp(`const ${n} = (?:new Set\\()?([\\[{][\\s\\S]*?[\\]}])\\)?;\\n`).exec(src)[1]}`)();
+  const P = lis('POSES'), n = {}, chaudes = new Set(lis('CHAUDES'));
+  for (const L of Object.values(P)) for (const x of L) n[x] = (n[x] || 0) + 1;
+  assert.equal(Object.keys(n).length, 134); assert.ok(Object.values(n).every(k => k <= 2));
+  for (const L of ['DOUX_JOUR', 'DOUX_MATIN', 'DOUX_NUIT']) assert.ok(!lis(L).some(x => chaudes.has(x)), L);
+  for (const l of ['calme', 'delicat']) assert.ok(!lis('LIEUX')[l].some(x => chaudes.has(x)), l);
+  for (const [h, L] of Object.entries(P)) assert.ok(L.filter(x => !chaudes.has(x)).length >= 3, h);
 });

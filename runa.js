@@ -18,6 +18,11 @@ export function choisir(liste, { humeur = '', niveau = 0, dits = [], vars = {}, 
   dits.push(hash(pool[i].t)); if (dits.length > 120) dits.splice(0, dits.length - 120);
   return pool[i].t.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 }
+// Humeur à une heure donnée, lue dans le fil écrit par l'automate ([{ a: heure, h: humeur, c: cause }]). Celui de la veille sert jusqu'au premier passage du matin.
+export function episode(e, jour, veille, heure) {
+  const h = e?.jour === jour ? heure : e?.jour === veille ? heure + 24 : -1;
+  return (Array.isArray(e?.fil) ? e.fil : []).filter(x => x.a <= h).pop() || null;
+}
 // Palier de complicité : tâches différentes cochées depuis `depuis` (une tâche copiée dans deux notes compte une fois)
 export function complicite(tasks, depuis, paliers = [0, 10, 30, 60]) {
   const n = new Set(tasks.filter(t => t.done && t.doneAt >= depuis).map(t => t.text + t.doneAt)).size;
