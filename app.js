@@ -1146,21 +1146,36 @@ function offrir(c) {
   return { niveau: r.niveau, texte: t };
 }
 const cadIco = c => c.ico && /^data:image\/png;base64,[\w+/=]+$/.test(c.ico) ? `<img class="cadi" src="${c.ico}" alt="">` : esc(c.emoji);
+const CAD_PAL = [['#c0531a', '#f3d9c4'], ['#1f6b4a', '#d3e6da'], ['#7a3b69', '#ead8e5'], ['#2f5d8a', '#d6e3f0'], ['#a1382d', '#f1d6d2'], ['#8a6d1e', '#efe5c6']];
+// Gestes gratuits : 3 par jour, même accueil que les cadeaux (humeur × natures), un geste répété dans la journée compte moins
+const gestesRestants = () => { const g = read('gjour', null); return g?.jour === today() ? Math.max(0, 3 - g.ids.length) : 3; };
+function geste(g) {
+  if (!cad || !g || !gestesRestants()) return null;
+  const gj = read('gjour', null), ids = gj?.jour === today() ? gj.ids : [], h = humeurNow();
+  const r = accueilCadeau(h, { id: 'g' + g.id, natures: g.natures }, { recus: ids.map(id => ({ id, le: today() })), aujourdhui: today() }), apres = humeurApres(h, g, r.niveau);
+  write('gjour', { jour: today(), ids: [...ids, 'g' + g.id] });
+  if (apres) write('humo', { h: apres, jusqu: Date.now() + 2 * 36e5 });
+  const t = choisir(cad.reactionsG?.[r.niveau], { humeur: h, dits }) || g.nom; write('dits', dits);
+  return { niveau: r.niveau, texte: t };
+}
 const CAD_POSE = { adore: 'clin', bien: 'the', bof: 'dos', rate: 'dos' };
 function cadeauxSheet(tab = 'boutique', rep = null) {
   const L = cad?.cadeaux || [], pts = points();
   let sel = read('cadjour', null); // six au hasard, une seule fois par jour : pas de relance
   if (!sel || sel.jour !== today()) { sel = { jour: today(), ids: [...L].sort(() => Math.random() - .5).slice(0, 6).map(c => c.id) }; write('cadjour', sel); }
   const mel = sel.ids.map(id => L.find(c => c.id === id)).filter(Boolean);
-  const tabs = `<div class="cadtabs"><button class="${tab === 'boutique' ? 'on' : ''}" data-cadtab="boutique">Boutique</button><button class="${tab === 'inv' ? 'on' : ''}" data-cadtab="inv">Inventaire · ${inv.recus.length}</button></div>`;
+  const tabs = `<div class="cadtabs"><button class="${tab === 'boutique' ? 'on' : ''}" data-cadtab="boutique">Paquets</button><button class="${tab === 'gestes' ? 'on' : ''}" data-cadtab="gestes">Gestes</button><button class="${tab === 'inv' ? 'on' : ''}" data-cadtab="inv">Inventaire · ${inv.recus.length}</button></div>`;
   const body = tab === 'boutique'
-    ? `<div class="cadgrid">${mel.map(c => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><i>${cadIco(c)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
+    ? `<div class="cadgrid">${mel.map((c, k) => `<button class="cadg" style="--a:${CAD_PAL[k % 6][0]};--b:${CAD_PAL[k % 6][1]}" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><s class="rv"></s><s class="rh"></s><s class="bow"></s><i>${cadIco(c)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
+    : tab === 'gestes'
+    ? `<div class="cadges">${(cad?.gestes || []).map(g => `<button data-ges="${g.id}"${gestesRestants() ? '' : ' disabled'}><span>${esc(g.nom)}</span><small>gratuit</small></button>`).join('')}</div><p class="hint">${gestesRestants() ? plural(gestesRestants(), 'geste') + ' aujourd’hui' : 'Plus de geste aujourd’hui. Demain.'}</p>`
     : `<div class="cadinv">${[...inv.recus].reverse().map(r => { const c = L.find(x => x.id === r.id); return c ? `<div><span class="cadn">${cadIco(c)} ${esc(c.nom)}</span><small>${frDate(r.le, { day: 'numeric', month: 'short' })} · ${{ adore: 'adoré', bien: 'bien reçu', bof: 'bof', rate: 'raté' }[r.niveau]}</small></div>` : ''; }).join('') || '<p class="empty">Rien encore. Elle attend.</p>'}</div>`;
   const reac = rep ? `<div class="cadrep"><img data-av="${unePose(CAD_POSE[rep.niveau])}" alt=""><p>${esc(rep.texte)}</p></div>` : '';
   const html = `<p class="cadpts"><b>${pts}</b> points <small>(1 par tâche cochée)</small></p>${reac}${tabs}${body}`;
   const ouvert = ov && !ov.hidden && $('#ovT')?.textContent === 'Cadeaux pour Runa', pan = ouvert ? $('.pan', ov) : layer('Cadeaux pour Runa', '');
   $('.pb', pan).innerHTML = html;
   $$('[data-cadtab]', pan).forEach(b => b.onclick = () => cadeauxSheet(b.dataset.cadtab));
+  $$('[data-ges]', pan).forEach(b => b.onclick = () => { const r = geste((cad.gestes || []).find(x => x.id === +b.dataset.ges)); if (r) { cadeauxSheet(tab, r); $('.pb', ov).scrollTop = 0; } });
   $$('[data-cad]', pan).forEach(b => b.onclick = () => { const r = offrir(L.find(x => x.id === +b.dataset.cad)); if (r) { cadeauxSheet(tab, r); $('.pb', ov).scrollTop = 0; } });
 }
 let dits = read('dits', []) || [];
@@ -1374,7 +1389,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.6.0</p>
+      <p class="foot">Cerveau · v3.7.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3921,7 +3936,7 @@ function reagirOuverture() {
   const ep = episodeNow(), cle = ep && etatR.jour + ep.a, vu = read('humv', null);
   if (ep && vu?.c !== cle) {
     write('humv', { c: cle, h: ep.h });
-    if (ep.h === humeurNow() && ep.h !== vu?.h && ep.c !== 'apres' && ep.c !== 'base') { const t = phraseR(tph[ep.c === 'pied' ? 'r_reveil' : 'r_vire']); if (t) return apparaitre(poseH(), t, 0); }
+    if (ep.h === humeurNow() && ep.h !== vu?.h && ep.c !== 'apres' && ep.c !== 'base') { const t = ep.c === 'boost' && ep.t ? ep.t : phraseR(tph[ep.c === 'pied' ? 'r_reveil' : 'r_vire']); if (t) return apparaitre(poseH(), t, 0); }
   }
   if (etatR.jour === today() && etatR.souvenir && !['vexee', 'colere', 'etonnee'].includes(humeurNow()) && read('souv', '') !== etatR.souvenir && Math.random() < .5) { write('souv', etatR.souvenir); apparaitre(poseH(), etatR.souvenir, 0); }
 }
