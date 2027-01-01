@@ -1147,7 +1147,7 @@ function offrir(c) {
   return { niveau: r.niveau, texte: t };
 }
 const cadIco = c => c.ico && /^data:image\/png;base64,[\w+/=]+$/.test(c.ico) ? `<img class="cadi" src="${c.ico}" alt="">` : esc(c.emoji);
-const CAD_PAL = [['#c0531a', '#f3d9c4'], ['#1f6b4a', '#d3e6da'], ['#7a3b69', '#ead8e5'], ['#2f5d8a', '#d6e3f0'], ['#a1382d', '#f1d6d2'], ['#8a6d1e', '#efe5c6']];
+const cadPaquet = k => { const u = cad?.paquets?.[k % 6]; return u && /^data:image\/png;base64,[\w+/=]+$/.test(u) ? `<img class="pq" src="${u}" alt="">` : ''; };
 // Gestes gratuits : 3 par jour, même accueil que les cadeaux (humeur × natures), un geste répété dans la journée compte moins
 const gestesRestants = () => { const g = read('gjour', null); return g?.jour === today() ? Math.max(0, 3 - g.ids.length) : 3; };
 function geste(g) {
@@ -1167,7 +1167,7 @@ function cadeauxSheet(tab = 'boutique', rep = null) {
   const mel = sel.ids.map(id => L.find(c => c.id === id)).filter(Boolean);
   const tabs = `<div class="cadtabs"><button class="${tab === 'boutique' ? 'on' : ''}" data-cadtab="boutique">Paquets</button><button class="${tab === 'gestes' ? 'on' : ''}" data-cadtab="gestes">Gestes</button><button class="${tab === 'inv' ? 'on' : ''}" data-cadtab="inv">Inventaire · ${inv.recus.length}</button></div>`;
   const body = tab === 'boutique'
-    ? `<div class="cadgrid">${mel.map((c, k) => `<button class="cadg" style="--a:${CAD_PAL[k % 6][0]};--b:${CAD_PAL[k % 6][1]}" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><s class="rv"></s><s class="rh"></s><s class="bow"></s><i>${cadIco(c)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
+    ? `<div class="cadgrid">${mel.map((c, k) => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><span class="pk">${cadPaquet(k)}<i>${cadIco(c)}</i></span><span class="nm">${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
     : tab === 'gestes'
     ? `<div class="cadges">${(cad?.gestes || []).map(g => `<button data-ges="${g.id}"${gestesRestants() ? '' : ' disabled'}><span>${esc(g.nom)}</span><small>gratuit</small></button>`).join('')}</div><p class="hint">${gestesRestants() ? plural(gestesRestants(), 'geste') + ' aujourd’hui' : 'Plus de geste aujourd’hui. Demain.'}</p>`
     : `<div class="cadinv">${[...inv.recus].reverse().map(r => { const c = L.find(x => x.id === r.id); return c ? `<div><span class="cadn">${cadIco(c)} ${esc(c.nom)}</span><small>${frDate(r.le, { day: 'numeric', month: 'short' })} · ${{ adore: 'adoré', bien: 'bien reçu', bof: 'bof', rate: 'raté' }[r.niveau]}</small></div>` : ''; }).join('') || '<p class="empty">Rien encore. Elle attend.</p>'}</div>`;
