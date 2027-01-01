@@ -1389,7 +1389,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.7.1</p>
+      <p class="foot">Cerveau · v3.8.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3944,6 +3944,16 @@ function reagirOuverture() {
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') return noterVu(); ouvertA = Date.now(); vuAvant = +localStorage.getItem(P + 'vu') || 0; setTimeout(reagirOuverture, 4000); });
 setTimeout(() => { reagirOuverture(); noterVu(); }, 6000);
+// Envie : coquine, domina ou joueuse, elle se manifeste d'elle-même, sans rien lui demander. Jamais en mode discret, ni sur les écrans de travail, ni pendant qu'il écrit.
+const ENVIE = { coquine: [5, 9], domina: [8, 14], joueuse: [18, 30] }; // attente entre deux bulles, en minutes
+let envieT = Date.now() + 9e4;
+function envie() {
+  const g = ENVIE[humeurNow()];
+  if (!g || Date.now() < envieT || estDoux() || document.visibilityState !== 'visible' || (ov && !ov.hidden) || !['today', 'afaire', 'boite'].includes(view) || document.activeElement?.matches('input,textarea,[contenteditable]') || !repos('envie', 4 * 6e4)) return;
+  const t = phraseR(tph.r_envie); if (!t) return;
+  marquer('envie'); envieT = Date.now() + (g[0] + Math.random() * (g[1] - g[0])) * 6e4; montrerBulle(poseH(), t);
+}
+setInterval(envie, 3e4);
 async function montrerBulle(pose, texte) {
   const u = await avURL(unePose(pose)); if (!u) return;
   let b = $('#rbulle'); if (!b) { b = document.createElement('div'); b.id = 'rbulle'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
