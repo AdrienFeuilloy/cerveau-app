@@ -575,7 +575,8 @@ function toggleLine(path, idx, raw) {
   L[i] = done ? L[i].replace(/\[[xX]\]/, '[ ]').replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, '') : L[i].replace('[ ]', '[x]').replace(/\s*$/, '') + ' ✅ ' + today();
   if (!done) { const nx = suiteLigne(L[i], today()); if (nx) { L.splice(i + 1, 0, nx); toast('Elle revient : ' + dueLabel((/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(nx) || [])[1])); } } // shortcut: décocher ne retire pas la suivante
   saveNote(path, L.join('\n'));
-  if (!done) { vibrate(); reagir(plain(m[3]).replace(/[📅✅⏳🛫⏰]\s*\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2})?|🆔\s*[\w-]+|🔁\s*\S+|[🔺⏫🔼🔽⏬]/gu, '').replace(/\s+/g, ' ').trim(), titleOf(path)); }
+  const du = (/📅\s*(\d{4}-\d{2}-\d{2})/u.exec(m[3]) || [])[1], ctx = { retard: !done && !!du && du < today(), fini: !done && kindOf(path) === 'projet' && !L.some(l => /^\s*- \[ \]/.test(l)) };
+  if (!done) { vibrate(); reagir(plain(m[3]).replace(/[📅✅⏳🛫⏰]\s*\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2})?|🆔\s*[\w-]+|🔁\s*\S+|[🔺⏫🔼🔽⏬]/gu, '').replace(/\s+/g, ' ').trim(), titleOf(path), ctx); }
   return !done;
 }
 // Ajoute un bloc sous un titre « ## … » d'une note (créé à la fin s'il n'existe pas)
@@ -1389,7 +1390,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.8.2</p>
+      <p class="foot">Cerveau · v3.9.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3920,15 +3921,18 @@ function reagirMots(t) {
 }
 // Phrase de victoire : suit l'humeur et ne répète pas les dernières ; liste fixe de runa.js en dernier recours
 const motVictoire = (tache = '', seed = String(Date.now())) => (!estDoux() && phraseR(tph.r_fait, { tache: tache.length > 46 || delicate(tache) ? '' : tache })) || phrase('victoire', seed);
-function reagir(tache, note) { // une tâche vient d'être cochée
+function reagir(tache, note, ctx = {}) { // une tâche vient d'être cochée ; ctx : retard rattrapé, projet fini
   sedC.t = 0; if (estDoux() || !repos('rea', 8 * 6e4)) return;
   const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
   if (delicate(tache + ' ' + note)) { if (r < .4) apparaitre('the', phraseR(tph.r_doux)); return; }
   if (n >= 3 && r < .1 && repos('dos', 4 * 864e5)) { marquer('dos'); return apparaitre('dos', phraseR(tph.r_dos)); }
+  const vars = { n: n > 1 ? n : '', tache: tache.length > 46 ? '' : tache }; // une phrase qui cite une tâche trop longue est écartée
+  if (ctx.fini) return apparaitre(poseH(), phraseR(tph.r_fini, vars) || phraseR(tph.r_fait, vars));
   if (n === 5) return apparaitre('victoire', phraseR(tph.r_cinq));
   if (r > (n === 1 ? .7 : .25)) return;
-  const vars = { n: n > 1 ? n : '', tache: tache.length > 46 ? '' : tache }; // une phrase qui cite une tâche trop longue est écartée
-  if (r < .08) apparaitre('clin', phraseR(tph.r_clin)); else apparaitre(poseH(), phraseR(tph.r_fait, vars));
+  let corvee = false; try { corvee = !!tph.corvee && new RegExp(tph.corvee, 'iu').test(tache); } catch { }
+  // Occasion précise d'abord (retard rattrapé, corvée), sinon le bravo ordinaire ; listes vides selon l'humeur = repli
+  if (r < .08) apparaitre('clin', phraseR(tph.r_clin)); else apparaitre(poseH(), (ctx.retard && phraseR(tph.r_retard, vars)) || (corvee && phraseR(tph.r_corvee, vars)) || phraseR(tph.r_fait, vars));
 }
 // À l'ouverture : elle boude après une longue absence, ou ressort un souvenir (une fois)
 function reagirOuverture() {
