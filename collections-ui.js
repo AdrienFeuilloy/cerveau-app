@@ -11,14 +11,15 @@ let C = null; // { cfg, layer, closeLayer, toast, read, write } : fournis par ap
 export const initCollections = ctx => { C = ctx; };
 
 const FILE = 'JSON_COLLECTIONS.json', MEDIA = 'collections-media';
-const scope = () => document.querySelector('.ov:not([hidden]) .pb') || document;
+let inRender = false; // pendant le dessin de la vue Retrouver, les recherches restent dans la vue (un calque peut etre ouvert par-dessus)
+const scope = () => (inRender && V()?.parentElement) || document.querySelector('.ov:not([hidden]) .pb') || document;
 const $ = (s, r) => (r || scope()).querySelector(s);
 const $$ = (s, r) => [...(r || scope()).querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const now = () => Date.now();
 const toast = m => C.toast(m);
 const V = () => document.getElementById('coView');
-const setTitle = t => { const h = document.querySelector('.ov h2'); if (h && V()) h.textContent = t; };
+const setTitle = t => { const h = document.getElementById('coHead'); if (h) h.innerHTML = R.v === 'c' ? `<button data-r="home" class="co-back">‹ Collections</button> ${esc(t)}` : R.v === 'home' ? '' : esc(t); };
 
 /* ---------- Réglages de l'écran (gardés sur l'appareil) ---------- */
 const LS = { data: 'col.data', sync: 'col.sync', ui: 'col.ui' };
@@ -359,7 +360,7 @@ async function coverForItem(it) {
 let sheetOnClose = null;
 // Une feuille = un calque de Cerveau (le bouton retour les referme une par une)
 function openSheet(title, html, { onClose, re } = {}) {
-  const pan = C.layer(title, `<div class="co co-sheet">${html}</div>`, { onClose, re: re || null });
+  const pan = C.layer(title, `<div class="co co-sheet">${html}</div>`, { onClose: () => { onClose?.(); setTimeout(render); }, re: re || null });
   const body = $('.pb', pan); hydrateCovers(body); return body;
 }
 const closeSheet = then => C.closeLayer(then);
@@ -420,22 +421,18 @@ const filterItems = list => filterPure(list, ui);
 
 /* ---------- Vues ---------- */
 function render() {
-  if (!V()) return; // un calque est ouvert par-dessus : l'écran se redessine à son retour
-  $('#selbar')?.remove(); // la barre de sélection n'existe que dans les listes d'objets
-  const { v, id } = R;
-  $$('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (v === 'c' ? 'home' : v)));
-  if (v === 'c' && getColl(id)) renderList(id);
-  else if (v === 'all') renderList(null);
-  else if (v === 'suivi') renderSuivi();
-  else if (v === 'stats') renderStats();
-  else renderHome();
-  drawKpi();
-}
-function drawKpi() {
-  const items = data.items, k = document.getElementById('coKpi'); if (!k) return;
-  const n = [['Possédés', items.filter(i => i.status === 'possede').length, 'all'], ['Envies', items.filter(i => i.status !== 'possede').length, 'suivi'], ['Prêtés', items.filter(i => i.loan).length, 'suivi'], ['Collections', data.collections.length, 'home']];
-  k.innerHTML = n.map(([l, v, r]) => `<button data-kpi="${r}"><b>${v}</b><span>${l}</span></button>`).join('');
-  k.querySelectorAll('[data-kpi]').forEach(b => b.onclick = () => go(b.dataset.kpi));
+  if (!V()) return; // la vue n'est pas a l'ecran (autre page de Cerveau)
+  inRender = true;
+  try {
+    $('#selbar')?.remove(); // la barre de selection n'existe que dans les listes d'objets
+    const { v, id } = R;
+    $$('.co-tabs [data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (v === 'c' ? 'home' : v)));
+    if (v === 'c' && getColl(id)) renderList(id);
+    else if (v === 'all') renderList(null);
+    else if (v === 'suivi') renderSuivi();
+    else if (v === 'stats') renderStats();
+    else renderHome();
+  } finally { inRender = false; }
 }
 
 
@@ -994,27 +991,42 @@ function openSettings() {
 }
 
 
-/* ---------- Ouverture ---------- */
-let wired = false;
-export function openCollections(start) {
-  if (!C) return;
+/* ---------- Dans Retrouver › Collections, Capturer, Aller à et l'accueil ---------- */
+let loaded = false, wired = false;
+function ensure() {
+  if (!C || loaded) return; loaded = true; load();
   if (!wired) { wired = true; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gh.ok() && V()) sync(); }); }
-  if (!data.collections.length && !data.items.length) load(); else if (!Object.keys(ui).length) load();
-  if (start) R = start;
-  showMain();
+  if (gh.ok()) setTimeout(sync, 1500);
 }
-function showMain() {
-  C.layer('Collections', `<div class="co"><div class="co-top">
-      <nav class="co-tabs" aria-label="Collections">${[['home', 'Collections'], ['all', 'Tous'], ['suivi', 'Suivi'], ['stats', 'Stats']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}</nav>
-      <button class="btn sm" id="coAdd" aria-label="Ajouter un objet">＋</button><button class="co-sync local" id="coSync">Local</button><button class="ib" id="coSet" aria-label="Réglages des collections">⚙︎</button></div>
-    <div id="coKpi" class="co-kpi"></div><div id="coView"></div></div>`, { page: true, re: { path: '@collections', ouvre: showMain }, onClose: () => { $('#selbar')?.remove(); } });
-  $$('[data-r]').forEach(b => b.onclick = () => go(b.dataset.r));
-  $('#coAdd').onclick = () => openAddMenu(R.v === 'c' ? R.id : '');
-  $('#coSync').onclick = () => gh.ok() ? sync() : toast('Connecte-toi à GitHub dans les réglages de Cerveau');
-  $('#coSet').onclick = openSettings;
+export const collectionsHost = () => '<div class="co" id="coHost"><nav class="co-sub"><div class="co-tabs" aria-label="Collections">' + [['home', 'Collections'], ['all', 'Tous'], ['suivi', 'Suivi'], ['stats', 'Stats']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('') + '</div><button class="co-sync local" id="coSync">Local</button><button class="ib" id="coSet" aria-label="Réglages des collections">⚙︎</button></nav><h2 class="co-head" id="coHead"></h2><div id="coView"></div></div>';
+// A appeler apres chaque dessin de la page qui contient collectionsHost()
+export function mountCollections() {
+  ensure(); const h = document.getElementById('coHost'); if (!h) return;
+  h.onclick = e => { const b = e.target.closest('[data-r]'); if (b) go(b.dataset.r); };
+  document.getElementById('coSync').onclick = () => gh.ok() ? sync() : toast('Connecte-toi à GitHub dans les réglages de Cerveau');
+  document.getElementById('coSet').onclick = openSettings;
   setSync(gh.ok() ? (syncMeta.dirty ? 'pending' : syncMeta.lastSync ? 'ok' : 'local') : 'local');
   render();
-  if (gh.ok()) sync();
 }
-// Chiffres pour l'accueil et les rappels
-export function collectionsInfo() { if (C && !data.items.length) load(); return { n: data.items.length, retard: data.items.filter(i => i.loan?.due && i.loan.due < todayISO()), envies: data.items.filter(i => i.status !== 'possede').length }; }
+// Chiffres pour la tuile d'accueil
+export function collectionsInfo() { ensure(); return { n: data.items.length, retard: data.items.filter(i => i.loan?.due && i.loan.due < todayISO()), envies: data.items.filter(i => i.status !== 'possede').length }; }
+// Capturer : les collections comme destinations, et une photo = une fiche « à identifier »
+export function collectionsTargets() { ensure(); return data.collections.map(c => ({ k: 'coll', cid: c.id, label: `${c.icon || collType(c).icon} ${c.name}`, sub: 'Collection · nouvel objet' })); }
+export async function capturerCollection(cid, blobs, status, text) {
+  ensure(); status = status || ui.lastStatus || 'possede'; const made = [], titre = String(text || '').split('\n')[0].trim();
+  if (!blobs.length && !titre) return 0;
+  for (const b of blobs.length ? blobs : [null]) {
+    const it = { ...blankItem(cid), status, title: titre || 'À identifier', source: 'photo' }; if (!titre) it.tri = 'à identifier';
+    if (status === 'possede') it.acquiredAt = todayISO();
+    if (b) it.cover = await storeCoverBlob(it.id, b);
+    made.push(it);
+  }
+  ui.lastCollection = cid; ui.lastStatus = status; saveUI(); upsertItems(made); return made.length;
+}
+// Aller à : objets dont le titre, l'auteur, la serie ou l'ISBN correspond
+export function collectionsSearch(q) {
+  ensure(); const W = norm(q).split(/\s+/).filter(Boolean); if (!W.length) return [];
+  return data.items.filter(it => { const t = norm([it.title, it.creators, it.series, it.isbn, (it.tags || []).join(' ')].join(' ')); return W.every(w => t.includes(w)); }).slice(0, 6)
+    .map(it => ({ id: it.id, title: it.title || 'Sans titre', sub: `${getColl(it.collectionId)?.name || 'Collection'} · ${STATUS[it.status] || ''}` }));
+}
+export const openObject = id => { ensure(); openDetail(id); };
