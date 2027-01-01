@@ -73,3 +73,16 @@ test('date locale et objet vierge', () => {
   assert.equal(todayISO(new Date(2027, 0, 1, 0, 30)), '2027-01-01');
   const b = blankItem('c1', 'souhait'); assert.equal(b.status, 'souhait'); assert.equal(b.collectionId, 'c1');
 });
+
+test('tomes manquants : seulement les collections qui se lisent', async () => {
+  const { seriesGaps } = await import('../collections.js');
+  const l = [{ collectionId: 'j', series: 'Mario Kart', volume: '8' }, { collectionId: 'b', series: 'Saga', volume: '3' }];
+  assert.deepEqual(seriesGaps(l, [{ id: 'j', type: 'jeu_video' }, { id: 'b', type: 'bd' }]).map(g => g.series), ['Saga']);
+});
+test('propositions : jeux disponibles et pas finis, en cours d\'abord', async () => {
+  const { propositions } = await import('../collections.js');
+  const c = [{ id: 'j', type: 'jeu_video' }, { id: 'b', type: 'bd' }], o = (id, x = {}) => ({ id, collectionId: 'j', status: 'possede', ...x });
+  const l = [o('a'), o('pret', { loan: { to: 'Léa' } }), o('fini', { progress: 'termine' }), o('envie', { status: 'souhait' }), o('bd', { collectionId: 'b' }), o('d'), o('cours', { progress: 'en_cours' })];
+  const r = propositions(l, c, 'x').map(i => i.id);
+  assert.equal(r[0], 'cours'); assert.deepEqual([...r].sort(), ['a', 'cours', 'd']); assert.deepEqual(propositions(l, c, 'x').map(i => i.id), r);
+});

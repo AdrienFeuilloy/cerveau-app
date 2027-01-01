@@ -14,7 +14,7 @@ import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier 
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
 import { fete } from './fetes.js';
-import { initCollections, collectionsHost, mountCollections, collectionsInfo, collectionsTargets, capturerCollection, collectionsSearch, openObject } from './collections-ui.js';
+import { initCollections, collectionsHost, collectionsTitle, mountCollections, collectionsInfo, collectionsTargets, capturerCollection, collectionsSearch, openObject } from './collections-ui.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier, recapFaites, lisible } from './saisie.js';
 
 /* ---------- Outils ---------- */
@@ -75,6 +75,7 @@ const ICON = {
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
   tag: '<path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1"/>',
   camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
+  points: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', suite: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', jouer: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', tri: '<path d="M7 5v14m0 0-3-3m3 3 3-3M13 7h7M13 12h5M13 17h3"/>', liste: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   coll: '<path d="M5 4.5h4v15H5zM10 4.5h4v15h-4z"/><path d="m15.2 6 3.8-.9 3 13.6-3.8.9z"/>',
   help: '<circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 16.5h.01"/>',
 };
@@ -1296,7 +1297,14 @@ const groupDir = g => dirOf('ressource') + (g ? '/' + g.split(' / ').join('/') :
 const locOf = x => [x.dom, KIND(x.kind)?.short, x.sub].filter(Boolean).join(' › ');
 const noteRow = (x, _i, sub) => `<button class="row" data-open="${esc(x.path)}" data-dn="${esc(x.path)}"><span class="gl${x.ask ? ' ask' : ''}">${x.ask ? '◆' : dot(x.dom) || '<span class="dot" style="--c:var(--line)"></span>'}</span><span class="m"><span class="t">${esc(x.title)}</span><span class="s">${esc(sub || [locOf(x), excerpt(x)].filter(Boolean).join(' · '))}</span></span><span class="r">${x.stamp ? frDate(new Date(x.stamp).toISOString().slice(0, 10), { day: 'numeric', month: 'short' }) : ''}</span></button>`;
 
-initCollections({ cfg, layer, closeLayer, toast, read, write });
+const ditsCol = new Map(); // une phrase reste la même pendant une demi-heure, l'écran se redessine souvent
+initCollections({
+  cfg, layer, closeLayer, toast, read, write, ico, maj: () => render(),
+  aller: s => { markScroll(); view = 'notes'; ndir = '@collections' + (s ? '/' + s : ''); nq = ''; saveUI(); track(); scrollTo({ top: 0 }); render(); },
+  retrouver: () => { markScroll(); ndir = ''; track(); scrollTo({ top: 0 }); render(); }, voix: () => (tphGet(), Object.keys(tph).length + (estDoux() ? 'd' : '')),
+  pose: (lieu, graine = '') => avIm(lieu, graine, 'cut'),
+  dire: (cle, vars, defaut) => { if (estDoux() || !tph[cle]) return defaut; const k = cle + JSON.stringify(vars) + Math.floor(Date.now() / 18e5); if (!ditsCol.has(k)) ditsCol.set(k, phraseR(tph[cle], vars)); return ditsCol.get(k) || defaut; }
+});
 function shell() {
   document.body.innerHTML = `<div id="fond" aria-hidden="true"></div><div id="compagne" aria-hidden="true"></div><div class="app">
     <aside class="side">
@@ -1321,7 +1329,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.3.0</p>
+      <p class="foot">Cerveau · v3.4.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1336,9 +1344,10 @@ function render() {
   TK = [];
   const I = buildIndex();
   const late = I.tasks.filter(t => !t.done && t.due && t.due < today());
-  $('#kick').innerHTML = view === 'today' ? `<span data-sync class="sync"></span>${esc(cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })))}` : esc(sphere || 'Tous les domaines');
+  const enColl = view === 'notes' && ndir.startsWith('@collections'); document.body.classList.toggle('cozy', enColl);
+  $('#kick').innerHTML = enColl ? '' : view === 'today' ? `<span data-sync class="sync"></span>${esc(cap1(frDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })))}` : esc(sphere || 'Tous les domaines');
   const hi = new Date().getHours() < 18 && new Date().getHours() >= 5 ? 'Bonjour' : 'Bonsoir';
-  $('#ttl').innerHTML = view === 'today' ? (cfg.prenom ? `${hi}<span class="nm">, ${esc(cfg.prenom)}.</span>` : hi + '.') : esc(VIEWS[view]);
+  $('#ttl').innerHTML = view === 'today' ? (cfg.prenom ? `${hi}<span class="nm">, ${esc(cfg.prenom)}.</span>` : hi + '.') : esc(enColl ? collectionsTitle(ndir) : VIEWS[view]);
   poserFete();
   document.body.dataset.ecran = view; // pas data-view : réservé aux boutons de navigation
   const bdg = $('#bdg'); bdg.hidden = !I.box.length; bdg.textContent = I.box.length;
@@ -1350,7 +1359,7 @@ function render() {
   if (html !== lastHTML) {
     const q = $('#qT'), v = q?.value, f = q && document.activeElement === q && [q.selectionStart, q.selectionEnd]; // la synchro redessine : la saisie en cours reste
     vw.innerHTML = html; lastHTML = html; bindView(); hydrate(vw);
-    if (view === 'notes' && ndir === '@collections') mountCollections();
+    if (enColl) mountCollections(ndir);
     const n = v && $('#qT'); if (n) { n.value = v; n.oninput(); if (f) { n.focus({ preventScroll: true }); n.setSelectionRange(...f); } }
   }
   const clk = new Date().toLocaleTimeString('fr-FR'); $$('[data-clock]').forEach(c => c.textContent = clk);
@@ -1617,7 +1626,7 @@ function notesOf(I) {
 }
 function vNotes(I) {
   const { T } = notesOf(I);
-  if (ndir === '@collections') return filAriane() + collectionsHost();
+  if (ndir.startsWith('@collections')) return collectionsHost(ndir);
   let h = domsHTML() + `<label class="search">${ico('search')}<input id="nq" value="${esc(nq)}" placeholder="Chercher partout (notes, projets, tâches)…"></label>`;
   if (nq.trim()) {
     const vu = q => hits(q).filter(x => x.kind !== 'fil'), c = vu(nq).length ? '' : corrige(nq), X = vu(c || nq);
@@ -1662,7 +1671,7 @@ const pins = () => (UI.pins || []).filter(p => notes[p]);
 // Haut de page fixe : ce qui attend d'être rangé, puis la Boîte et les Projets
 function teteNotes(I) {
   const B = blocs(I), b = (id, attr) => `<button class="nt-b" ${attr} style="--c:var(${COULEURS[B[id].c]})"><b>${esc(B[id].n)}</b><span>${B[id].X.length}</span></button>`;
-  return `<div class="ntete">${hauts(I).map(x => `<div class="nt-h"><button data-open="${esc(x.path)}"><b>${esc(x.title)}</b><span>${esc(excerpt(x))}</span></button><button class="nt-x" data-unhaut="${esc(x.path)}" aria-label="Ne plus garder « ${esc(x.title)} » en haut">✕</button></div>`).join('')}${b('@boite', 'data-view="boite"')}${b('@projets', 'data-ndir="@projets"')}<button class="nt-b nt-coll" data-ndir="@collections"><b>${ico('coll', 16)} Collections</b><span>${collectionsInfo().n}</span></button></div>`;
+  return `<div class="ntete">${hauts(I).map(x => `<div class="nt-h"><button data-open="${esc(x.path)}"><b>${esc(x.title)}</b><span>${esc(excerpt(x))}</span></button><button class="nt-x" data-unhaut="${esc(x.path)}" aria-label="Ne plus garder « ${esc(x.title)} » en haut">✕</button></div>`).join('')}${b('@boite', 'data-view="boite"')}${b('@projets', 'data-ndir="@projets"')}<button class="nt-b nt-coll" data-ndir="@collections"><b>${ico('coll', 16)} Collections</b><span>${collectionsInfo().n || ''}</span></button></div>`;
 }
 // Bas de page : ce qu'on ouvre rarement, replié
 function plusNotes(I) {
@@ -1675,7 +1684,7 @@ function idsIn(dir, I = buildIndex()) {
   return ranger([...new Set(L)], UI.ord?.[dir || '/']);
 }
 function filAriane() {
-  const parts = ndir[0] === '@' ? [blocs(buildIndex())[ndir]?.n || (ndir === '@collections' ? 'Collections' : '')] : ndir ? ndir.split(SEP) : [];
+  const parts = ndir[0] === '@' ? [blocs(buildIndex())[ndir]?.n] : ndir ? ndir.split(SEP) : [];
   return ndir ? `<nav class="crumb">${[['', VIEWS.notes], ...parts.map((p, i) => [parts.slice(0, i + 1).join(SEP), p])].map(([k, l], i, a) => i < a.length - 1 ? `<button data-ndir="${esc(k)}" data-tdir="${esc(k)}">${esc(l)}</button><span>›</span>` : `<b>${esc(l)}</b>`).join('')}</nav>` : '';
 }
 function bento(I) {
@@ -3806,6 +3815,7 @@ const LIEUX = {
   agenda: ['75', '83', '37', '32'], repos: ['33', '66', '91', '08', '28', '76', '121', '122', '127', '111'], retard: ['15', '50', '13', '51', '87', '79', '100', '125'], afaire: ['72', '16', '82', '10', '27'],
   boite: ['17', '31', '51', '40', '99', '105'], notes: ['56', '16', '93', '59', '30', '101', '122'], chat: ['11', '31', '03', '78', '65', '109', '128', '121'], presque: ['79', '75', '78', '04', '119', '126'], memoire: ['30', '56', '80', '02', '123', '122'],
   defi: ['15', '94', '27', '74', '04', '44', '89', '29', '100', '126', '125'], victoire: ['18', '25', '60', '62', '133', '128'], delicat: ['65', '37', '17', '56', '121', '127'], matin: ['09', '24', '33', '68', '69', '82', '117', '120', '123'], soir: ['07', '08', '39', '57', '70', '92', '127', '122', '121'],
+  collec: ['01', '07', '08', '15', '16', '17', '18', '20', '22', '23', '24', '27', '28', '29', '31', '33', '39', '41', '42', '43', '47', '49', '53', '54', '56', '64', '65', '66', '74', '78', '81', '82', '107', '111', '119', '121', '122', '127'],
   calme: DOUX_JOUR, note: ['56', '16', '93', '37', '17', '65', '66', '101', '122', '123'], projet: ['72', '16', '80', '27', '75', '44', '82', '117', '120'],
   vide: ['40', '31', '71', '24', '88', '107', '123'], cherche: ['17', '32', '38', '53', '54', '105', '129']
 };
@@ -3878,9 +3888,32 @@ async function montrerBulle(pose, texte) {
   b.innerHTML = `<img src="${u}" alt="">${texte ? `<p>${esc(texte)}</p>` : ''}`;
   b.className = 'show'; clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 5200);
 }
+// Pose sans son fond gris, pour l'installer dans un décor : on efface le clair qui touche les bords du haut et des côtés
+const decoupes = new Map();
+function detourer(n, url) {
+  if (!decoupes.has(n)) decoupes.set(n, (async () => {
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const b = 4, c = document.createElement('canvas'), W = c.width = im.naturalWidth - 2 * b, H = c.height = im.naturalHeight - 2 * b, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, -b, -b);
+      const I = x.getImageData(0, 0, W, H), d = I.data, vu = new Uint8Array(W * H), P = [];
+      const clair = i => { const r = d[i * 4], g = d[i * 4 + 1], bl = d[i * 4 + 2]; return Math.min(r, g, bl) > 198 && Math.max(r, g, bl) - Math.min(r, g, bl) < 16; };
+      const voir = i => { if (!vu[i] && clair(i)) { vu[i] = 1; P.push(i); } };
+      for (let k = 0; k < W; k++) voir(k); for (let k = 0; k < H; k++) { voir(k * W); voir(k * W + W - 1); }
+      while (P.length) { const i = P.pop(), k = i % W; if (k) voir(i - 1); if (k < W - 1) voir(i + 1); if (i >= W) voir(i - W); if (i < W * (H - 1)) voir(i + W); }
+      // Les trous enfermés (entre un bras et le corps) ont exactement la teinte du fond
+      let s = [0, 0, 0], q = 0; for (let i = 0; i < W * H; i += 7) if (vu[i]) { q++; for (let k = 0; k < 3; k++) s[k] += d[i * 4 + k]; } s = s.map(v => v / (q || 1));
+      const fond = i => !vu[i] && s.every((v, k) => Math.abs(d[i * 4 + k] - v) < 7);
+      for (let i0 = 0; i0 < W * H; i0++) if (fond(i0)) { const L = [i0]; vu[i0] = 1; for (let m = 0; m < L.length; m++) { const i = L[m], k = i % W; for (const j of [k ? i - 1 : i, k < W - 1 ? i + 1 : i, i - W, i + W]) if (j >= 0 && j < W * H && fond(j)) { vu[j] = 1; L.push(j); } } if (L.length < 90) L.forEach(i => vu[i] = 2); }
+      for (let i = 0; i < W * H; i++) if (vu[i] === 2) vu[i] = 0;
+      for (let i = 0; i < W * H; i++) { if (vu[i]) { d[i * 4 + 3] = 0; continue; } const k = i % W; if ((k && vu[i - 1]) || (k < W - 1 && vu[i + 1]) || (i >= W && vu[i - W]) || (i < W * (H - 1) && vu[i + W])) d[i * 4 + 3] = 90; }
+      x.putImageData(I, 0, 0); return URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/png')));
+    } catch { return url; }
+  })());
+  return decoupes.get(n);
+}
 function majAvatar() {
   $$('img[data-av]:not([src])').forEach(async im => {
-    const u = await avURL(im.dataset.av);
+    let u = await avURL(im.dataset.av); if (u && im.classList.contains('cut')) u = await detourer(im.dataset.av, u);
     if (u && im.isConnected) { im.src = u; im.closest('.rune, .rn')?.classList.add('av'); }
   });
 }

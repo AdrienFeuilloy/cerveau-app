@@ -3,8 +3,8 @@
 // Le calcul pur est dans collections.js (testé) ; ici : stockage, synchro GitHub, écrans et recherche de couvertures en ligne.
 import {
   norm, money, fmtDate, todayISO, TYPES, STATUS, PROGRESS, CONDITION, cleanCode, isbn10to13, isbn13to10, isBookCode, wordsOf, numsOf, seqOf, sameVolume, volScore,
-  uid, emptyData, collType, blankItem as blankPure, mergeData, canon, filterItems as filterPure, seriesGaps as seriesGapsPure, missingAsWishes, findDuplicate as findDuplicatePure,
-  splitVolume, stats as statsPure, toCSV, parseCSV, csvItem, typeOf,
+  uid, emptyData, collType, blankItem as blankPure, mergeData, canon, filterItems as filterPure, seriesGaps as seriesGapsPure, missingAsWishes, pretsEnRetard, findDuplicate as findDuplicatePure,
+  splitVolume, propositions, stats as statsPure, toCSV, parseCSV, csvItem, typeOf,
 } from './collections.js';
 
 let C = null; // { cfg, layer, closeLayer, toast, read, write } : fournis par app.js
@@ -19,13 +19,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const now = () => Date.now();
 const toast = m => C.toast(m);
 const V = () => document.getElementById('coView');
-const setTitle = t => { const h = document.getElementById('coHead'); if (h) h.innerHTML = R.v === 'c' ? `<button data-r="home" class="co-back">‹ Collections</button> ${esc(t)}` : R.v === 'home' ? '' : esc(t); };
+const setTitle = t => { const h = V() && document.getElementById('ttl'); if (h) h.textContent = t; };
 
 /* ---------- Réglages de l'écran (gardés sur l'appareil) ---------- */
 const LS = { data: 'col.data', sync: 'col.sync', ui: 'col.ui' };
 let ui = { view: 'grid', sort: 'recent', filter: 'all', q: '', lastCollection: '', lastStatus: 'possede' };
 let data = emptyData();
 let syncMeta = { sha: null, dirty: false, lastSync: 0, pendingMedia: [] };
+let chercher = false;
 let R = { v: 'home', id: '' }; // écran affiché : home | all | c (id) | suivi | stats
 const saveUI = () => C.write(LS.ui, ui);
 const saveSync = () => C.write(LS.sync, syncMeta);
@@ -130,7 +131,7 @@ async function sync() {
       const localChanged = canon(merged) !== canon(data);
       const needPush = !remoteData || canon(merged) !== canon(remoteData);
       data = merged; C.write(LS.data, data);
-      if (localChanged) render();
+      if (localChanged) { render(); C.maj(); }
       if (!needPush) { syncMeta.sha = remote.sha; break; }
       try {
         syncMeta.sha = await gh.put(FILE, utf8ToB64(JSON.stringify(data, null, 1)), remote?.sha, `Collections : ${data.items.length} objets (${new Date().toLocaleString('fr-FR')})`);
@@ -364,31 +365,31 @@ function openSheet(title, html, { onClose, re } = {}) {
   const body = $('.pb', pan); hydrateCovers(body); return body;
 }
 const closeSheet = then => C.closeLayer(then);
-function go(v, id = '') { R = { v, id }; render(); }
-
-// Sans image : Rocket garde la place, sur un fond aux couleurs de la collection
-const rocketPH = (color, title = '') => `<div class="cph" style="--c:${color}"><i class="crn">ᚱ</i>${title ? `<span>${esc(title.slice(0, 40))}</span>` : ''}</div>`;
-function placeholder(it) {
-  const c = getColl(it.collectionId); const t = collType(c);
-  return rocketPH(c?.color || t.color, it.title || '');
+// Chaque écran a son adresse dans l'historique : le bouton retour du téléphone revient à l'étagère
+function go(v, id = '') {
+  const f = () => v === 'retrouver' ? C.retrouver() : C.aller(v === 'home' ? '' : v === 'c' ? 'c/' + id : v);
+  document.querySelector('.ov:not([hidden])') ? C.closeLayer(f) : f();
 }
+
+// Sans image : une reliure en toile, avec le titre et le numéro du tome
+const TOILES = ['#5b2430', '#24453a', '#2b3a5c', '#5a3a1c', '#46305a', '#1f4a50'];
+function placeholder(it) {
+  const tome = String(it.volume || '').trim(), lu = /^(livre|bd|manga)$/.test(getColl(it.collectionId)?.type) && it.series && tome;
+  const nom = lu ? it.series.split(' : ')[0] : (it.title || 'Sans titre').split(' (')[0]; let h = 0; for (const c of norm(nom)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<span class="toile" style="--h:${TOILES[h % TOILES.length]}"><b>${esc(nom.slice(0, 46))}</b><i>${lu ? esc(tome) : 'ᚱ'}</i></span>`;
+}
+// La jaquette garde ses vraies proportions ; une photo prise sur place est recadrée en portrait
+function poserImage(el, it, img) { const ph = el?.querySelector('.toile'); if (!ph) return; if (it.cover?.type === 'url') el.style.setProperty('--r', Math.min(2.1, Math.max(.6, img.naturalWidth / img.naturalHeight || .7))); ph.replaceWith(img); }
 function coverHTML(it, { badges = true } = {}) {
-  let b = '';
-  if (badges) {
-    if (it.tri) b += `<span class="badge pre">🛠️ ${esc(it.tri)}</span>`;
-    else if (it.loan) b += `<span class="badge loan">Prêté</span>`;
-    else if (it.status === 'souhait') b += `<span class="badge wish">Souhait</span>`;
-    else if (it.status === 'precommande') b += `<span class="badge pre">Précommande</span>`;
-    if (it.volume) b += `<span class="vol">#${esc(it.volume)}</span>`;
-  }
-  return `<div class="cover" data-cover="${esc(it.id)}">${placeholder(it)}${b}</div>`;
+  const b = !badges ? '' : it.tri ? 'À identifier' : it.loan ? 'Prêté' : it.status === 'precommande' ? 'Précommande' : it.status === 'souhait' ? 'Envie' : '';
+  return `<span class="cover" data-cover="${esc(it.id)}">${placeholder(it)}${b ? `<span class="badge">${b}</span>` : ''}</span>`;
 }
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(ents => { for (const e of ents) if (e.isIntersecting) { io.unobserve(e.target); loadCover(e.target); } }, { rootMargin: '200px' }) : null;
 async function loadCover(el) {
   const it = getItem(el.dataset.cover) || el._item; if (!it?.cover) return;
   const u = await coverURL(it.cover); if (!u) return;
   const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; // pas de loading=lazy : une image hors page ne se charge jamais (l'observateur gère déjà le différé)
-  img.onload = () => { const ph = el.querySelector('.cph'); if (ph) ph.replaceWith(img); };
+  img.onload = () => poserImage(el, it, img);
   img.onerror = () => healCover(it, u, el); // image en ligne disparue ou refusée : on en cherche une autre
   img.src = u;
 }
@@ -402,19 +403,19 @@ async function healCover(it, badUrl, el) {
   if (!u || u === badUrl) return;
   it.cover = { type: 'url', src: u }; upsertItem(it);
   const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer';
-  img.onload = () => { const ph = el?.querySelector('.cph'); if (ph) ph.replaceWith(img); };
+  img.onload = () => poserImage(el, it, img);
   img.src = u;
 }
 function hydrateCovers(root = document) { for (const el of $$('.cover[data-cover]', root)) io ? io.observe(el) : loadCover(el); }
 const creatorsOf = it => it.creators || '';
-function itemCard(it) { return `<div class="it" data-open="${esc(it.id)}">${coverHTML(it)}<div class="ct">${esc(it.title || 'Sans titre')}</div><div class="cc">${esc(creatorsOf(it) || it.series || '')}</div></div>`; }
+function itemCard(it, badges = true) { return `<button class="it" data-obj="${esc(it.id)}" aria-label="${esc(it.title || 'Sans titre')}">${coverHTML(it, { badges: badges === true })}</button>`; }
 function itemRow(it) {
   const c = getColl(it.collectionId);
   const sub = [creatorsOf(it), it.series ? `${it.series}${it.volume ? ' #' + it.volume : ''}` : '', it.year].filter(Boolean).join(' · ');
-  const st = it.loan ? `🤝 ${esc(it.loan.to)}` : it.status !== 'possede' ? STATUS[it.status] : (it.rating ? '★'.repeat(it.rating) : '');
-  return `<div class="li" data-open="${esc(it.id)}">${coverHTML(it, { badges: false })}<div class="cmeta"><b>${esc(it.title || 'Sans titre')}</b><small>${esc(sub)}</small><small>${collType(c).icon} ${esc(c?.name || '')} ${st ? '· ' + st : ''}</small></div></div>`;
+  const st = it.loan ? `prêté à ${esc(it.loan.to)}` : it.status !== 'possede' ? STATUS[it.status] : (it.rating ? '★'.repeat(it.rating) : '');
+  return `<div class="li" data-obj="${esc(it.id)}">${coverHTML(it, { badges: false })}<div class="cmeta"><b>${esc(it.title || 'Sans titre')}</b><small>${esc(sub)}</small><small>${esc(c?.name || '')}${st ? ' · ' + st : ''}</small></div></div>`;
 }
-function bindOpen(root) { root.addEventListener('click', e => { const el = e.target.closest('[data-open]'); if (el) openDetail(el.dataset.open); }); }
+function bindOpen(root) { root.addEventListener('click', e => { const el = e.target.closest('[data-obj]'); if (el) openDetail(el.dataset.obj); }); }
 
 /* ---------- Filtres / tri ---------- */
 const filterItems = list => filterPure(list, ui);
@@ -426,67 +427,82 @@ function render() {
   try {
     $('#selbar')?.remove(); // la barre de selection n'existe que dans les listes d'objets
     const { v, id } = R;
-    $$('.co-tabs [data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === (v === 'c' ? 'home' : v)));
     if (v === 'c' && getColl(id)) renderList(id);
     else if (v === 'all') renderList(null);
     else if (v === 'suivi') renderSuivi();
     else if (v === 'stats') renderStats();
+    else if (v === 'envies') renderList(null, 'envies');
     else renderHome();
   } finally { inRender = false; }
 }
 
 
+const barre = (retour, label, outils) => `<div class="co-bar"><button class="co-ret" ${retour}>${C.ico('back')}${label}</button><span></span>${outils}</div>`;
+const LOUPE = () => `<button class="ib" id="bLoupe" aria-label="Chercher un objet">${C.ico('search')}</button>`, PLUS = () => `<button class="ib" id="bPlus" aria-label="Plus d'options">${C.ico('points')}</button>`;
+const rangee = (titre, n, items, attr, badges) => `<section class="etag"><button class="etag-t" ${attr}><h2>${esc(titre)}</h2><span>${n}</span>${C.ico('suite', 16)}</button><div class="rang">${items.map(i => itemCard(i, badges)).join('')}</div><div class="planche"></div></section>`;
+let idee = 0;
+const GRAINE = String(Date.now()); // l'ordre des idées change à chaque ouverture
+function heros() {
+  const p = playing(), enJeu = p && getItem(p.id), P = propositions(data.items, data.collections, GRAINE), it = enJeu || P[idee % (P.length || 1)];
+  const h = new Date().getHours(), quand = enJeu ? 'Partie en cours' : it?.progress === 'en_cours' ? 'À reprendre' : h < 5 || h >= 18 ? 'Pour ce soir' : h < 11 ? 'Pour un matin mou' : 'Pour cet après-midi';
+  const retard = pretsEnRetard(data.items)[0], dit = retard ? C.dire('col_pret', { qui: retard.loan.to, titre: retard.title }, `${retard.loan.to} a toujours « ${retard.title} ».`)
+    : C.dire(h < 5 || h >= 18 ? 'col_soir' : h < 11 ? 'col_matin' : 'col_jour', {}, 'Regarde ce qui traîne sur l’étagère.');
+  return `<div class="heros">${C.pose('collec')}<p class="dit">${esc(dit)}</p>${it ? `<div class="idee"><button class="it" data-obj="${esc(it.id)}" aria-label="Ouvrir ${esc(it.title)}">${coverHTML(it, { badges: false })}</button>
+    <div><small>${quand}</small><b>${esc(it.title)}</b><div class="hb">${enJeu ? `<button class="verre" id="hStop">Terminer <span id="pTime">${clock(Math.round((now() - p.t0) / 1000))}</span></button>` : `<button class="verre" id="hJouer">${C.ico('jouer', 17)}Jouer</button>${P.length > 1 ? `<button class="verre clair" id="hAutre">Autre idée</button>` : ''}`}</div></div></div>` : ''}</div>`;
+}
+function bindHeros() {
+  const p = playing(), P = propositions(data.items, data.collections, GRAINE);
+  if ($('#hJouer')) $('#hJouer').onclick = () => { const it = P[idee % P.length]; C.write('col.play', { id: it.id, t0: now() }); render(); openDetail(it.id); };
+  if ($('#hAutre')) $('#hAutre').onclick = () => { idee++; const h = V().querySelector('.heros .idee'), t = document.createElement('div'); t.innerHTML = heros(); h.replaceWith(t.querySelector('.idee')); inRender = true; try { bindHeros(); hydrateCovers(V()); } finally { inRender = false; } document.getElementById('hAutre')?.focus({ preventScroll: true }); };
+  if ($('#hStop')) $('#hStop').onclick = () => { finirPartie(getItem(p.id)); render(); };
+  tictac();
+}
 function renderHome() {
   setTitle('Collections');
-  const items = data.items;
-  const owned = items.filter(i => i.status === 'possede').length;
-  const wish = items.filter(i => i.status !== 'possede').length;
-  const lent = items.filter(i => i.loan).length;
-  const recent = [...items].sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
-  const toId = items.filter(i => i.tri);
-  const tiles = data.collections.map(c => {
-    const n = items.filter(i => i.collectionId === c.id).length;
-    return `<button class="ctile" data-coll="${esc(c.id)}" style="--c:${c.color || collType(c).color}"><span class="ic">${c.icon || collType(c).icon}</span><span><b>${esc(c.name)}</b><small>${n} objet${n > 1 ? 's' : ''}</small></span></button>`;
-  }).join('');
-  V().innerHTML = `
-    <label class="csearch">🔎<input id="homeQ" placeholder="Rechercher dans toutes les collections…" enterkeyhint="search"></label>
-    <h2 class="sec">Mes collections</h2>
-    ${data.collections.length ? '' : `<div class="card" style="margin-bottom:12px"><b>Bienvenue 👋</b><p class="chint" style="margin:6px 0 10px">Crée ta première collection en un tap, puis ajoute tes objets en photo : ils arrivent « à identifier » et le tri 🛠️ de l'accueil remplit les fiches.</p><div class="btns">${['livre', 'bd', 'manga', 'musique', 'film', 'jeu_video'].map(t => `<button class="btn line sm" data-preset="${t}">${TYPES[t].icon} ${TYPES[t].label}</button>`).join('')}</div></div>`}
-    <div class="tiles">${tiles}<button class="ctile add" id="addColl"><span class="ic">＋</span><b>Nouvelle collection</b></button></div>
-    ${toId.length ? `<h2 class="sec">🛠️ ${toId.length} à identifier</h2><p class="chint" style="margin-top:-4px">Le tri 🛠️ de l'accueil remplit ces fiches.</p><div class="row-scroll" id="toId">${toId.map(itemCard).join('')}</div>` : ''}
-    ${recent.length ? `<h2 class="sec">Ajouts récents</h2><div class="row-scroll" id="recent">${recent.map(itemCard).join('')}</div>` : ''}`;
-  $('#homeQ').addEventListener('keydown', e => { if (e.key === 'Enter') { ui.q = e.target.value; ui.filter = 'all'; saveUI(); go('all'); } });
+  const items = data.items, recents = l => filterPure(l, { sort: l.filter(i => i.volume && i.series).length * 2 > l.length ? 'series' : 'recent' }).slice(0, 14);
+  const de = c => items.filter(i => i.collectionId === c.id), aMoi = l => l.filter(i => i.status === 'possede'), envies = items.filter(i => i.status !== 'possede'), toId = items.filter(i => i.tri);
+  const pleines = data.collections.filter(c => aMoi(de(c)).length), autres = data.collections.filter(c => !aMoi(de(c)).length);
+  V().innerHTML = barre('data-r="retrouver"', 'Retrouver', LOUPE() + PLUS()) + (items.length ? heros() : `<div class="heros">${C.pose('collec')}<p class="dit">L’étagère est vide. Pose-y ton premier objet.</p></div>`)
+    + (data.collections.length ? '' : `<div class="btns">${['livre', 'bd', 'manga', 'musique', 'film', 'jeu_video'].map(t => `<button class="btn line sm" data-preset="${t}">${TYPES[t].label}</button>`).join('')}</div>`)
+    + (toId.length ? rangee('À identifier', toId.length, recents(toId), 'data-r="all"', false) : '')
+    + pleines.map(c => rangee(c.name, aMoi(de(c)).length, recents(aMoi(de(c))), `data-coll="${esc(c.id)}"`)).join('')
+    + (envies.length ? rangee('Mes envies', envies.length, recents(envies), 'data-r="envies"', false) : '')
+    + (autres.length ? `<div class="co-lignes">${autres.map(c => { const n = de(c).length; return `<button data-coll="${esc(c.id)}"><b>${esc(c.name)}</b><span>${n ? `${n} envie${n > 1 ? 's' : ''}` : 'vide'}</span>${C.ico('suite', 16)}</button>`; }).join('')}</div>` : '');
   V().querySelectorAll('[data-coll]').forEach(b => b.onclick = () => go('c', b.dataset.coll));
   V().querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { newCollection(b.dataset.preset); render(); });
-  $('#addColl').onclick = () => openCollectionForm();
-  if ($('#recent')) bindOpen($('#recent'));
-  if ($('#toId')) bindOpen($('#toId'));
-  hydrateCovers(V());
+  V().querySelectorAll('.rang,.idee>.it').forEach(bindOpen);
+  $('#bLoupe').onclick = () => { chercher = true; ui.q = ''; ui.filter = 'all'; saveUI(); go('all'); };
+  $('#bPlus').onclick = () => menu('Collections', [['plus', 'Ajouter un objet', () => openAddMenu()], ['coll', 'Nouvelle collection', () => openCollectionForm()], ['today', 'Prêts, parties et séries', () => go('suivi')], ['notes', 'Le carnet de chiffres', () => go('stats')], ['set', 'Images et synchro', openSettings]]);
+  bindHeros(); hydrateCovers(V());
+}
+function menu(titre, L) {
+  openSheet(titre, `<div class="menu">${L.map(([i, t], k) => `<button data-m="${k}">${C.ico(i)}<b>${t}</b></button>`).join('')}</div>`);
+  $$('[data-m]').forEach(b => b.onclick = () => L[+b.dataset.m][2]());
 }
 
 /* ---------- Sélection multiple et modifications en lot ---------- */
 let selMode = false; const sel = new Set();
 function bindSelection(root, list, redraw) {
-  root.querySelectorAll('[data-open]').forEach(el => el.classList.toggle('picked', sel.has(el.dataset.open)));
+  root.querySelectorAll('[data-obj]').forEach(el => el.classList.toggle('picked', sel.has(el.dataset.obj)));
   let timer = null, longDone = false;
   // appui long sur un objet : passe en mode sélection
-  root.addEventListener('pointerdown', e => { const el = e.target.closest('[data-open]'); if (!el || selMode) return; longDone = false; timer = setTimeout(() => { longDone = true; selMode = true; sel.add(el.dataset.open); navigator.vibrate?.(15); redraw(); }, 480); });
+  root.addEventListener('pointerdown', e => { const el = e.target.closest('[data-obj]'); if (!el || selMode) return; longDone = false; timer = setTimeout(() => { longDone = true; selMode = true; sel.add(el.dataset.obj); navigator.vibrate?.(15); redraw(); }, 480); });
   ['pointerup', 'pointerleave', 'pointercancel', 'scroll'].forEach(ev => root.addEventListener(ev, () => clearTimeout(timer), { passive: true }));
   root.addEventListener('click', e => {
-    const el = e.target.closest('[data-open]'); if (!el) return;
+    const el = e.target.closest('[data-obj]'); if (!el) return;
     if (longDone) { longDone = false; return; }
-    if (!selMode) return openDetail(el.dataset.open);
-    const id = el.dataset.open; sel.has(id) ? sel.delete(id) : sel.add(id); el.classList.toggle('picked', sel.has(id)); drawSelBar(list, redraw);
+    if (!selMode) return openDetail(el.dataset.obj);
+    const id = el.dataset.obj; sel.has(id) ? sel.delete(id) : sel.add(id); el.classList.toggle('picked', sel.has(id)); drawSelBar(list, redraw);
   });
   drawSelBar(list, redraw);
 }
 function drawSelBar(list, redraw) {
   let bar = $('#selbar');
   if (!selMode) { bar?.remove(); return; }
-  if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; $('.co').appendChild(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; document.getElementById('coHost').appendChild(bar); }
   const n = sel.size;
   bar.innerHTML = `<div class="crow"><b>${n} sélectionné${n > 1 ? 's' : ''}</b><button class="btn line sm" data-s="all">${n === list.length ? 'Aucun' : 'Tout'}</button><button class="btn line sm" data-s="close">✕</button></div>
-    <div class="crow"><button class="btn sm" data-s="edit" ${n ? '' : 'disabled'}>✎ Modifier</button><button class="btn line sm" data-s="images" ${n ? '' : 'disabled'}>🌐 Images auto</button><button class="btn line sm" data-s="tri" ${n ? '' : 'disabled'}>🛠️ À identifier</button><button class="btn line sm" data-s="del" style="color:#ff4f5e" ${n ? '' : 'disabled'}>🗑</button></div>`;
+    <div class="crow"><button class="btn sm" data-s="edit" ${n ? '' : 'disabled'}>Modifier</button><button class="btn line sm" data-s="images" ${n ? '' : 'disabled'}>Images auto</button><button class="btn line sm" data-s="tri" ${n ? '' : 'disabled'}>À identifier</button><button class="btn line sm" data-s="del" style="color:var(--bad)" ${n ? '' : 'disabled'}>Supprimer</button></div>`;
   bar.onclick = async e => {
     const a = e.target.closest('[data-s]')?.dataset.s; if (!a) return;
     const items = data.items.filter(i => sel.has(i.id));
@@ -545,73 +561,69 @@ function markToIdentify(items, redraw) {
   upsertItems(items); toast(`${items.length} objet(s) à identifier 🛠️`); redraw();
 }
 
-function renderList(collId) {
-  const c = collId ? getColl(collId) : null;
-  setTitle(c ? `${c.icon || collType(c).icon} ${c.name}` : 'Tous les objets');
-  const base = c ? data.items.filter(i => i.collectionId === c.id) : data.items;
-  const list = filterItems(base);
-  const F = { all: 'Tous', possede: 'Possédés', souhait: 'Souhaits', pret: 'Prêtés', encours: 'À faire / en cours' };
-  V().innerHTML = `
-    <label class="csearch">🔎<input id="q" value="${esc(ui.q)}" placeholder="Titre, auteur, série, ISBN, tag…" enterkeyhint="search"><button class="chip" id="clearQ" ${ui.q ? '' : 'hidden'}>✕</button></label>
-    <div class="cchips">${Object.entries(F).map(([k, v]) => `<button class="chip ${ui.filter === k ? 'on' : ''}" data-f="${k}">${v}</button>`).join('')}</div>
-    <div class="toolbar">
-      <select id="sort">${Object.entries({ recent: 'Ajout récent', title: 'Titre', creator: 'Auteur / artiste', series: 'Série & tome', year: 'Année', rating: 'Note' }).map(([k, v]) => `<option value="${k}" ${ui.sort === k ? 'selected' : ''}>Tri : ${v}</option>`).join('')}</select>
-      <div class="cseg"><button data-v="grid" class="${ui.view === 'grid' ? 'on' : ''}">▦</button><button data-v="list" class="${ui.view === 'list' ? 'on' : ''}">☰</button></div>
-      <button class="btn line sm" id="selToggle" title="Sélectionner plusieurs objets">${selMode ? 'Terminer' : '☑︎ Sélection'}</button>
-      ${c ? `<button class="btn line sm" id="editColl">⋯</button>` : ''}
-    </div>
-    <div class="count">${list.length} objet${list.length > 1 ? 's' : ''}${list.length !== base.length ? ` sur ${base.length}` : ''}</div>
-    <div id="items" class="${ui.view === 'grid' ? 'grid' : 'clist'}${selMode ? ' selmode' : ''}">${list.map(ui.view === 'grid' ? itemCard : itemRow).join('')}</div>
-    ${!base.length ? `<div class="cempty"><div class="big">${c ? c.icon || collType(c).icon : '📚'}</div><p>Rien ici pour l'instant.</p><button class="btn" id="emptyAdd">＋ Ajouter un objet</button></div>` : ''}`;
-  let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { ui.q = e.target.value; saveUI(); const pos = e.target.selectionStart; renderList(collId); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); }, 250); });
-  $('#clearQ').onclick = e => { e.preventDefault(); ui.q = ''; saveUI(); renderList(collId); };
-  V().querySelectorAll('[data-f]').forEach(b => b.onclick = () => { ui.filter = b.dataset.f; saveUI(); renderList(collId); });
-  V().querySelectorAll('[data-v]').forEach(b => b.onclick = () => { ui.view = b.dataset.v; saveUI(); renderList(collId); });
-  $('#sort').onchange = e => { ui.sort = e.target.value; saveUI(); renderList(collId); };
-  if ($('#editColl')) $('#editColl').onclick = () => openCollectionForm(c);
+function renderList(collId, mode) {
+  const c = collId ? getColl(collId) : null, encore = () => { inRender = true; try { renderList(collId, mode); } finally { inRender = false; } };
+  const base = c ? data.items.filter(i => i.collectionId === c.id) : mode === 'envies' ? data.items.filter(i => i.status !== 'possede') : data.items;
+  setTitle(c ? c.name : mode === 'envies' ? 'Mes envies' : 'Tous les objets');
+  // Un filtre n'apparaît que s'il trie vraiment quelque chose
+  const F = Object.entries({ possede: 'À moi', encours: 'En cours', fini: 'Finis', souhait: 'Envies', pret: 'Prêtés' }).filter(([k]) => { const n = filterPure(base, { filter: k }).length; return n && n < base.length; });
+  const filtre = F.some(([k]) => k === ui.filter) ? ui.filter : 'all', cherche = chercher || !!ui.q, list = filterPure(base, { ...ui, filter: filtre }), grille = ui.view === 'grid';
+  V().innerHTML = barre('data-r="home"', 'Collections', `<button class="ib" id="bLoupe" aria-label="Chercher" aria-pressed="${cherche}">${C.ico('search')}</button><label class="ib tri" title="Trier">${C.ico('tri')}<select id="sort" aria-label="Trier par">${Object.entries({ recent: 'Ajout récent', title: 'Titre', creator: 'Auteur ou studio', series: 'Série et tome', year: 'Année', rating: 'Note' }).map(([k, v]) => `<option value="${k}" ${ui.sort === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>${PLUS()}`)
+    + (cherche ? `<label class="csearch">${C.ico('search', 18)}<input id="q" value="${esc(ui.q)}" placeholder="Titre, auteur, série, ISBN…" aria-label="Chercher un objet" enterkeyhint="search"><button class="ib" id="clearQ" aria-label="Fermer la recherche">${C.ico('x', 18)}</button></label>` : '')
+    + (F.length ? `<div class="cchips">${[['all', 'Tous'], ...F].map(([k, v]) => `<button class="cf ${filtre === k ? 'on' : ''}" aria-pressed="${filtre === k}" data-f="${k}">${v}</button>`).join('')}</div>` : '')
+    + `<p class="count" aria-live="polite">${list.length} objet${list.length > 1 ? 's' : ''}${list.length !== base.length ? ` sur ${base.length}` : ''}</p>
+    <div id="items" class="${grille ? 'murs' : 'clist'}${selMode ? ' selmode' : ''}">${list.map(i => grille ? itemCard(i, mode !== 'envies') : itemRow(i)).join('')}</div>
+    ${!list.length ? `<div class="cempty"><p>${base.length ? 'Rien de ce nom sur les étagères.' : 'L’étagère est vide.'}</p>${base.length ? '' : '<button class="verre" id="emptyAdd">Ajouter un objet</button>'}</div>` : ''}`;
+  let qt; const q = $('#q');
+  if (q) {
+    q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; saveUI(); const pos = q.selectionStart; encore(); const n = document.getElementById('q'); n?.focus(); n?.setSelectionRange(pos, pos); }, 250); });
+    $('#clearQ').onclick = e => { e.preventDefault(); chercher = false; ui.q = ''; saveUI(); encore(); };
+    if (chercher && !ui.q) q.focus();
+  }
+  $('#bLoupe').onclick = () => { chercher = !cherche; if (!chercher) { ui.q = ''; saveUI(); } encore(); };
+  V().querySelectorAll('[data-f]').forEach(b => b.onclick = () => { ui.filter = b.dataset.f; saveUI(); encore(); });
+  $('#sort').onchange = e => { ui.sort = e.target.value; saveUI(); encore(); };
+  $('#bPlus').onclick = () => menu(c?.name || 'Objets', [['plus', 'Ajouter un objet', () => openAddMenu(collId)], ['task', 'Sélectionner plusieurs objets', () => { selMode = true; closeSheet(); }], [grille ? 'liste' : 'coll', grille ? 'Voir en liste' : 'Voir en étagères', () => { ui.view = grille ? 'list' : 'grid'; saveUI(); closeSheet(); }], ...(c ? [['edit', 'Modifier la collection', () => openCollectionForm(c)]] : [])]);
   if ($('#emptyAdd')) $('#emptyAdd').onclick = () => openAddMenu(collId);
-  bindSelection($('#items'), list, () => renderList(collId));
-  $('#selToggle').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); renderList(collId); };
+  bindSelection($('#items'), list, encore);
   hydrateCovers(V());
 }
 
 function renderSuivi() {
   setTitle('Suivi');
   const loans = data.items.filter(i => i.loan).sort((a, b) => (a.loan.due || '9') < (b.loan.due || '9') ? -1 : 1);
-  const wish = data.items.filter(i => i.status !== 'possede').sort((a, b) => b.createdAt - a.createdAt);
   const inprog = data.items.filter(i => i.progress === 'en_cours');
   const gaps = seriesGaps();
   const t = todayISO();
-  V().innerHTML = `<div id="suiviWrap">
-    <h2 class="sec">🤝 Prêts en cours <span>${loans.length}</span></h2>
-    ${loans.length ? loans.map(it => `<div class="li card" style="display:flex;gap:12px;align-items:center;margin-bottom:8px">${coverHTML(it, { badges: false }).replace('class="cover"', 'class="cover" style="width:48px;flex:none"')}<div class="cmeta" style="flex:1;min-width:0" data-open="${esc(it.id)}"><b>${esc(it.title)}</b><small>à <b>${esc(it.loan.to)}</b> depuis le ${esc(it.loan.date ? new Date(it.loan.date).toLocaleDateString('fr-FR') : '?')}</small>${it.loan.due ? `<small class="${it.loan.due < t ? 'overdue' : ''}">retour prévu : ${new Date(it.loan.due).toLocaleDateString('fr-FR')}${it.loan.due < t ? ' — en retard' : ''}</small>` : ''}</div><button class="btn sm" data-ret="${esc(it.id)}">Rendu</button></div>`).join('') : '<p class="chint">Aucun prêt en cours.</p>'}
-    <h2 class="sec">📖 En cours <span>${inprog.length}</span></h2>
-    ${inprog.length ? `<div class="row-scroll" id="inprog">${inprog.map(itemCard).join('')}</div>` : '<p class="chint">Rien en cours.</p>'}
-    <h2 class="sec">🧩 Séries incomplètes <span>${gaps.length}</span></h2>
-    ${gaps.length ? `<div class="card">${gaps.map((g, i) => `<div class="gap"><div><b>${esc(g.series)}</b><br><small class="chint">${g.vols.size}/${g.max} · manquants : ${g.missing.slice(0, 15).join(', ')}${g.missing.length > 15 ? '…' : ''}</small></div><button class="btn line sm" data-gap="${i}">＋ Souhaits</button></div>`).join('')}</div>` : '<p class="chint">Aucun trou détecté dans tes séries numérotées.</p>'}
-    <h2 class="sec">💜 Liste de souhaits <span>${wish.length}</span></h2>
-    ${wish.length ? `<div class="clist" id="wish">${wish.map(itemRow).join('')}</div>` : '<p class="chint">Ta liste de souhaits est vide.</p>'}</div>`;
-  V().querySelectorAll('[data-ret]').forEach(b => b.onclick = e => { e.stopPropagation(); const it = getItem(b.dataset.ret); addHistory(it, `Rendu par ${it.loan.to}`); it.loan = null; upsertItem(it); toast('Marqué comme rendu'); render(); });
+  const date = d => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  V().innerHTML = barre('data-r="home"', 'Collections', '') + `<div id="suiviWrap">
+    <h2 class="sec">Prêts en cours <span>${loans.length}</span></h2>
+    ${loans.length ? loans.map(it => `<div class="li">${coverHTML(it, { badges: false })}<button class="cmeta" data-obj="${esc(it.id)}"><b>${esc(it.title)}</b><small>à ${esc(it.loan.to)}${it.loan.date ? ` depuis le ${date(it.loan.date)}` : ''}</small>${it.loan.due ? `<small class="${it.loan.due < t ? 'overdue' : ''}">${it.loan.due < t ? 'En retard, prévu' : 'Retour prévu'} le ${date(it.loan.due)}</small>` : ''}</button><button class="verre clair" data-ret="${esc(it.id)}">Rendu</button></div>`).join('') : '<p class="chint">Tout est à la maison.</p>'}
+    <h2 class="sec">En cours <span>${inprog.length}</span></h2>
+    ${inprog.length ? `<div class="rang">${inprog.map(i => itemCard(i, false)).join('')}</div><div class="planche"></div>` : '<p class="chint">Rien de commencé. Lance une partie, elle apparaîtra ici.</p>'}
+    <h2 class="sec">Séries incomplètes <span>${gaps.length}</span></h2>
+    ${gaps.length ? `<div class="card">${gaps.map((g, i) => `<div class="gap"><div><b>${esc(g.series)}</b><br><small class="chint">Tomes manquants : ${g.missing.slice(0, 15).join(', ')}${g.missing.length > 15 ? '…' : ''}</small></div><button class="verre clair" data-gap="${i}">Ajouter aux envies</button></div>`).join('')}</div>` : '<p class="chint">Aucun tome ne manque dans tes BD et tes livres.</p>'}</div>`;
+  V().querySelectorAll('[data-ret]').forEach(b => b.onclick = e => { e.stopPropagation(); const it = getItem(b.dataset.ret); addHistory(it, `Rendu par ${it.loan.to}`); it.loan = null; upsertItem(it); toast('Marqué comme rendu'); render(); C.maj(); });
   V().querySelectorAll('[data-gap]').forEach(b => b.onclick = () => { const g = gaps[+b.dataset.gap]; addMissingAsWish(g); render(); });
   bindOpen($('#suiviWrap'));
   hydrateCovers(V());
 }
-const seriesGaps = () => seriesGapsPure(data.items);
-function addMissingAsWish(g) { const list = missingAsWishes(g); upsertItems(list); toast(`${list.length} tome(s) ajouté(s) aux souhaits`); }
+const seriesGaps = () => seriesGapsPure(data.items, data.collections);
+function addMissingAsWish(g) { const list = missingAsWishes(g); upsertItems(list); toast(`${list.length} tome(s) ajouté(s) à tes envies`); }
 
 function renderStats() {
-  setTitle('Statistiques');
+  setTitle('Le carnet');
   const items = data.items, st = statsPure(items, data.collections);
   const maxC = Math.max(1, ...st.byColl.map(x => x.n)), maxCr = Math.max(1, ...st.topCr.map(x => x[1])), maxM = Math.max(1, ...st.months.map(m => m.n));
   V().innerHTML = `
-    <div class="kpis"><div class="kpi"><b>${st.owned}</b><span>objets possédés</span></div><div class="kpi"><b>${data.collections.length}</b><span>collections</span></div><div class="kpi"><b>${st.done}</b><span>terminés</span></div></div>
-    <div class="kpis two"><div class="kpi"><b>${money(st.paid) || '0 €'}</b><span>dépensés</span></div><div class="kpi"><b>${money(st.value) || '0 €'}</b><span>valeur estimée</span></div></div>
-    <h2 class="sec">Par collection</h2><div class="card bars">${st.byColl.map(x => `<div class="cbar"><span>${esc(`${x.c.icon || collType(x.c).icon} ${x.c.name}`)}</span><span class="b"><i style="width:${x.n / maxC * 100}%"></i></span><em>${x.n}</em></div>`).join('') || '<p class="chint">—</p>'}</div>
+    ${barre('data-r="home"', 'Collections', '')}
+    <div class="kpis">${[[st.owned, 'à moi'], [items.length - st.owned, 'envies'], [playTxtTotal(items), 'de jeu'], ...(st.done ? [[st.done, 'terminés']] : []), ...(st.paid ? [[money(st.paid), 'dépensés']] : []), ...(st.value ? [[money(st.value), 'valeur estimée']] : [])].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+    <h2 class="sec">Par collection</h2><div class="card bars">${st.byColl.map(x => `<div class="cbar"><span>${esc(x.c.name)}</span><span class="b"><i style="width:${x.n / maxC * 100}%"></i></span><em>${x.n}</em>${x.envies ? `<small>et ${x.envies} envie${x.envies > 1 ? 's' : ''}</small>` : ''}</div>`).join('') || '<p class="chint">Aucune collection</p>'}</div>
     <h2 class="sec">Ajouts sur 12 mois</h2>
-    <div class="card months">${st.months.map(m => `<div><small class="chint">${m.n || ''}</small><i style="height:${m.n / maxM * 80}%"></i><small class="chint">${esc(m.label)}</small></div>`).join('')}</div>
-    <h2 class="sec">Auteurs / artistes favoris</h2><div class="card bars">${st.topCr.map(([n, c]) => `<div class="cbar"><span>${esc(n)}</span><span class="b"><i style="width:${c / maxCr * 100}%"></i></span><em>${c}</em></div>`).join('') || '<p class="chint">—</p>'}</div>
+    <div class="card months">${st.months.map(m => `<div><small class="chint">${m.n || ''}</small><i style="height:${m.n / maxM * 80}%"></i><small class="chint">${esc(m.label[0].toUpperCase())}</small></div>`).join('')}</div>
+    <h2 class="sec">Auteurs et studios favoris</h2><div class="card bars">${st.topCr.map(([n, c]) => `<div class="cbar"><span>${esc(n)}</span><span class="b"><i style="width:${c / maxCr * 100}%"></i></span><em>${c}</em></div>`).join('') || '<p class="chint">—</p>'}</div>
     <h2 class="sec">Données</h2>
-    <div class="card"><div class="btns"><button class="btn line sm" id="expJson">⬇︎ Sauvegarde JSON</button><button class="btn line sm" id="expCsv">⬇︎ Export CSV</button><button class="btn line sm" id="imp">⬆︎ Importer (JSON / CSV Libib)</button></div><p class="chint">${items.length} objets · fichier <code>${esc(FILE)}</code></p></div>`;
+    <div class="card"><div class="btns"><button class="btn line sm" id="expJson">Sauvegarde JSON</button><button class="btn line sm" id="expCsv">Export CSV</button><button class="btn line sm" id="imp">Importer (JSON ou CSV Libib)</button></div><p class="chint">${items.length} objets · fichier <code>${esc(FILE)}</code></p></div>`;
   $('#expJson').onclick = () => download(`collections-${todayISO()}.json`, JSON.stringify(data, null, 1), 'application/json');
   $('#expCsv').onclick = () => download(`collections-${todayISO()}.csv`, toCSV(data.items, id => getColl(id)?.name), 'text/csv');
   $('#imp').onclick = openImport;
@@ -622,21 +634,29 @@ function renderStats() {
 const playTxt = sec => sec >= 3600 ? `${Math.floor(sec / 3600)} h ${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(sec / 60))} min`;
 const playTotal = it => (it.sessions || []).reduce((a, x) => a + x.s, 0);
 const playing = () => C.read('col.play', null);
+const playTxtTotal = l => { const s = l.reduce((a, i) => a + playTotal(i), 0); return s ? playTxt(s) : '0 h'; };
 const clock = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 const canPlay = c => ['jeu_video', 'jeu_societe'].includes(c?.type);
 function playHTML(it, c) {
   const p = playing();
-  if (p?.id === it.id) return `<div class="playbox">🎮 En jeu depuis <b id="pTime">${clock(Math.round((now() - p.t0) / 1000))}</b><button class="btn sm" id="pStop">Terminer la session</button></div>`;
-  return canPlay(c) ? `<button class="btn line sm" id="play">🎮 Jouer</button>` : '';
+  if (p?.id === it.id) return `<button class="verre gros" id="pStop">Terminer la partie <span id="pTime">${clock(Math.round((now() - p.t0) / 1000))}</span></button>`;
+  return canPlay(c) && it.status === 'possede' && !it.loan ? `<button class="verre gros" id="play">${C.ico('jouer')}Jouer</button>` : '';
+}
+function finirPartie(it) {
+  const p = playing(); C.write('col.play', null); idee = 0; if (!p || !it) return;
+  const sec = Math.max(60, Math.round((now() - p.t0) / 1000));
+  it.sessions = [...(it.sessions || []), { d: todayISO(), s: sec }].slice(-200); if (it.progress !== 'termine') it.progress = 'en_cours';
+  upsertItem(it); toast(`Partie de ${playTxt(sec)} notée. Au total : ${playTxt(playTotal(it))}.`);
+}
+let tic = 0;
+function tictac() { // une seule horloge, pour la fiche et pour l'accueil
+  clearInterval(tic); if (!playing()) return;
+  tic = setInterval(() => { const p = playing(), E = document.querySelectorAll('#pTime'); if (!p || !E.length) return clearInterval(tic); E.forEach(e => e.textContent = clock(Math.round((now() - p.t0) / 1000))); }, 1000);
 }
 function playBind(it) {
-  if ($('#play')) $('#play').onclick = () => { if (playing()) return toast('Une session est déjà en cours sur un autre jeu'); C.write('col.play', { id: it.id, t0: now() }); openDetail(it.id); };
-  if ($('#pStop')) $('#pStop').onclick = () => {
-    const p = playing(), sec = Math.max(60, Math.round((now() - p.t0) / 1000)); C.write('col.play', null);
-    it.sessions = [...(it.sessions || []), { d: todayISO(), s: sec }].slice(-200); if (!it.progress) it.progress = 'en_cours';
-    upsertItem(it); toast(`Session de ${playTxt(sec)} notée. Au total : ${playTxt(playTotal(it))}.`); openDetail(it.id);
-  };
-  if ($('#pTime')) { const p = playing(), t = setInterval(() => { const e = document.getElementById('pTime'); if (!e) return clearInterval(t); e.textContent = clock(Math.round((now() - p.t0) / 1000)); }, 1000); }
+  if ($('#play')) $('#play').onclick = () => { const p = playing(); if (p && getItem(p.id)) return toast(`Une partie tourne déjà : ${getItem(p.id).title}`); C.write('col.play', { id: it.id, t0: now() }); openDetail(it.id); };
+  if ($('#pStop')) $('#pStop').onclick = () => { finirPartie(it); openDetail(it.id); };
+  tictac();
 }
 function addHistory(it, txt) { it.history = [...(it.history || []), { at: now(), txt }].slice(-30); }
 function openDetail(id) {
@@ -646,35 +666,32 @@ function openDetail(id) {
   const rows = [
     [T.creator, it.creators], ['Série', it.series ? `${it.series}${it.volume ? ' — tome ' + it.volume : ''}` : ''], ['Éditeur', it.publisher], ['Année', it.year], ['Format', it.format], ['Genre', it.genre], ['Langue', it.language],
     ['ISBN / EAN', it.isbn], ['État', it.condition ? CONDITION[it.condition] : ''], ['Avancement', it.progress ? PROGRESS[it.progress] : ''], ['Emplacement', it.location], ['Exemplaires', it.copies > 1 ? it.copies : ''],
-    ['Temps de jeu', playTotal(it) ? `${playTxt(playTotal(it))} en ${it.sessions.length} session${it.sessions.length > 1 ? 's' : ''}` : ''], ['Prix payé', money(it.pricePaid)], ['Valeur', money(it.value)], ['Acquis le', it.acquiredAt ? new Date(it.acquiredAt).toLocaleDateString('fr-FR') : ''], ['Ajouté le', fmtDate(it.createdAt)],
+    ['Prix payé', money(it.pricePaid)], ['Valeur', money(it.value)], ['Acquis le', it.acquiredAt ? new Date(it.acquiredAt).toLocaleDateString('fr-FR') : ''], ['Ajouté le', fmtDate(it.createdAt)],
   ].filter(r => r[1]);
-  const body = openSheet(it.title || 'Objet', `
-    <div class="detail-top">${coverHTML(it)}<div><h3>${esc(it.title)}</h3>${it.subtitle ? `<div class="chint">${esc(it.subtitle)}</div>` : ''}<div style="margin:6px 0">${esc(it.creators)}</div>
-      <span class="ctag">${T.icon} ${esc(c?.name || '')}</span><span class="ctag">${STATUS[it.status]}</span>
-      <div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<button data-r="${n}" class="${n <= (it.rating || 0) ? 'on' : ''}">★</button>`).join('')}</div></div></div>
-    ${it.loan ? `<div class="loanbox">🤝 Prêté à <b>${esc(it.loan.to)}</b> le ${new Date(it.loan.date).toLocaleDateString('fr-FR')}${it.loan.due ? ` · retour ${new Date(it.loan.due).toLocaleDateString('fr-FR')} ${it.loan.due < t ? '<span class="overdue">(en retard)</span>' : ''}` : ''}<div style="margin-top:8px"><button class="btn sm" id="ret">Marquer comme rendu</button></div></div>` : ''}
-    ${playHTML(it, c)}
+  const n = (it.sessions || []).length, dit = it.loan ? '' : n ? C.dire('col_joue', { temps: playTxt(playTotal(it)), titre: it.title }, '') : it.status === 'possede' && canPlay(c) ? C.dire('col_neuf', { titre: it.title }, '') : it.status !== 'possede' ? C.dire('col_envie', { titre: it.title }, '') : '';
+  const body = openSheet(c?.name || 'Objet', `<div class="fiche">
+    <div class="vitrine">${coverHTML(it, { badges: false })}<div class="planche"></div></div>
+    <h3 class="ft">${esc(it.title)}</h3>${it.subtitle ? `<p class="fm">${esc(it.subtitle)}</p>` : ''}<p class="fm">${[esc((it.creators || '').split(',').slice(0, 2).join(',')), esc((it.format || '').replace('Boîtier Amaray ', '')), it.status !== 'possede' ? STATUS[it.status] : ''].filter(Boolean).join(' · ')}</p>
+    <div class="stars" id="stars" role="group" aria-label="Ma note">${[1, 2, 3, 4, 5].map(k => `<button data-r="${k}" aria-label="${k} sur 5" class="${k <= (it.rating || 0) ? 'on' : ''}">★</button>`).join('')}</div>
+    ${it.loan ? `<div class="loanbox">Prêté à <b>${esc(it.loan.to)}</b> le ${new Date(it.loan.date).toLocaleDateString('fr-FR')}${it.loan.due ? `, retour ${new Date(it.loan.due).toLocaleDateString('fr-FR')} ${it.loan.due < t ? '<span class="overdue">(en retard)</span>' : ''}` : ''}</div><button class="verre gros" id="ret">C’est rendu</button>` : ''}
+    ${playHTML(it, c)}${it.status !== 'possede' ? '<button class="verre gros" id="got">Je l’ai</button>' : ''}
+    ${n || it.progress ? `<div class="trio">${n ? `<div><b>${playTxt(playTotal(it))}</b><small>de jeu</small></div><div><b>${n}</b><small>partie${n > 1 ? 's' : ''}</small></div>` : ''}${it.progress ? `<div><b>${it.progress === 'a_faire' ? 'Pas commencé' : PROGRESS[it.progress]}</b><small>avancement</small></div>` : ''}</div>` : ''}
+    ${dit ? `<div class="mot">${C.pose('collec', it.id)}<p>${esc(dit)}</p></div>` : ''}
+    <div class="duo">${it.loan || it.status !== 'possede' ? '' : '<button class="verre clair" id="lend">Prêter</button>'}<button class="verre clair" id="edit">Modifier</button></div>
+    <details class="cmore"><summary>Détails de l’objet</summary>
     ${it.description ? `<p>${esc(it.description)}</p>` : ''}
     <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-    ${(it.tags || []).length ? `<div>${it.tags.map(x => `<span class="ctag"># ${esc(x)}</span>`).join('')}</div>` : ''}
+    ${(it.tags || []).length ? `<div>${it.tags.map(x => `<span class="ctag">${esc(x)}</span>`).join('')}</div>` : ''}
     ${it.notes ? `<div class="card" style="margin:12px 0;white-space:pre-wrap">${esc(it.notes)}</div>` : ''}
-    <div class="btns" style="margin-top:14px">
-      <button class="btn" id="edit">✏️ Modifier</button>
-      ${it.loan ? '' : `<button class="btn line" id="lend">🤝 Prêter</button>`}
-      ${it.status !== 'possede' ? `<button class="btn line" id="got">✅ Je l'ai !</button>` : ''}
-    </div>
-    <div class="btns" style="margin-top:8px">
-      ${it.series && parseInt(it.volume) ? `<button class="btn line sm" id="next">＋ Tome ${parseInt(it.volume) + 1}</button>` : ''}
-      <button class="btn line sm" id="dup">⧉ Dupliquer</button>
-      <button class="btn bad sm" id="del">🗑 Supprimer</button>
-    </div>
-    ${(it.history || []).length ? `<details class="cmore"><summary>Historique</summary>${it.history.slice().reverse().map(h => `<div class="chint">${fmtDate(h.at)} — ${esc(h.txt)}</div>`).join('')}</details>` : ''}`, { re: { path: '@coi:' + it.id, ouvre: () => openDetail(it.id) } });
+    ${(it.history || []).map(h => `<div class="chint">${fmtDate(h.at)} : ${esc(h.txt)}</div>`).reverse().join('')}
+    <div class="btns">${it.series && parseInt(it.volume) && /^(livre|bd|manga)$/.test(c?.type) ? `<button class="btn line sm" id="next">Ajouter le tome ${parseInt(it.volume) + 1}</button>` : ''}
+      <button class="btn line sm" id="dup">Dupliquer</button><button class="btn bad sm" id="del">Supprimer</button></div></details></div>`, { re: { path: '@coi:' + it.id, ouvre: () => openDetail(it.id) } });
   playBind(it);
   body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const n = +b.dataset.r; it.rating = it.rating === n ? 0 : n; upsertItem(it); body.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', +x.dataset.r <= it.rating)); render(); });
   $('#edit').onclick = () => openItemForm(it);
   if ($('#lend')) $('#lend').onclick = () => openLend(it);
   if ($('#ret')) $('#ret').onclick = () => { addHistory(it, `Rendu par ${it.loan.to}`); it.loan = null; upsertItem(it); render(); openDetail(it.id); };
-  if ($('#got')) $('#got').onclick = () => { it.status = 'possede'; it.acquiredAt = it.acquiredAt || todayISO(); addHistory(it, 'Acquis'); upsertItem(it); render(); openDetail(it.id); toast('Ajouté à ta collection 🎉'); };
+  if ($('#got')) $('#got').onclick = () => { it.status = 'possede'; it.acquiredAt = it.acquiredAt || todayISO(); addHistory(it, 'Acquis'); upsertItem(it); render(); openDetail(it.id); toast('Ajouté à ta collection'); };
   if ($('#next')) $('#next').onclick = () => { const v = parseInt(it.volume) + 1; openItemForm({ ...blankItem(it.collectionId), title: `${it.series} — Tome ${v}`, series: it.series, volume: String(v), creators: it.creators, publisher: it.publisher, format: it.format, genre: it.genre, language: it.language }, true); };
   $('#dup').onclick = () => openItemForm({ ...structuredClone(it), id: uid(), cover: it.cover?.type === 'url' ? it.cover : null, loan: null, history: [], createdAt: now() }, true);
   $('#del').onclick = () => { if (confirm(`Supprimer « ${it.title} » ?`)) { deleteItem(it.id); closeSheet(); render(); toast('Supprimé'); } };
@@ -818,7 +835,7 @@ function openAddMenu(preColl) {
     <div class="cols"><div class="field"><label>Dans la collection</label><select id="aColl">${collOptions(sel)}</select></div>
     <div class="field"><label>Statut</label><select id="aStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === ui.lastStatus ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
     <div class="menu">
-      <button class="ai" id="mTriCam"><span class="ic">📸</span><span><b>Photo → à identifier</b><small>Prends l'objet en photo : la fiche est créée avec la photo, le tri 🛠️ de l'accueil la remplit ensuite</small></span></button>
+      <button class="ai" id="mTriCam"><span class="ic">📸</span><span><b>Photo → à identifier</b><small>Prends l'objet en photo : la fiche est créée avec la photo, tu lui donnes son nom plus tard</small></span></button>
       <button class="ai" id="mTriGal"><span class="ic">🖼️</span><span><b>Depuis la galerie → à identifier</b><small>Une ou plusieurs photos : une fiche par photo</small></span></button>
       <button id="mPhoto"><span class="ic">📷</span><span><b>Photo + je tape le titre</b><small>La photo devient l'image de la fiche, tu remplis toi-même</small></span></button>
       <button id="mScan"><span class="ic">▦</span><span><b>Scanner des codes-barres</b><small>En rafale, comme Libib : ISBN → fiche + couverture</small></span></button>
@@ -836,7 +853,7 @@ function openAddMenu(preColl) {
       try { const it = { ...blankItem(cid), status: o.status, title: 'À identifier', tri: 'à identifier', source: 'photo' }; it.cover = await storeCoverBlob(it.id, await canvasToBlob(drawScaled(await fileToImage(f), 1568), 0.85)); made.push(it); } catch { }
     }
     if (!made.length) return toast('Photo illisible');
-    upsertItems(made); closeSheet(); toast(`${made.length} objet${made.length > 1 ? 's' : ''} à identifier 🛠️`);
+    upsertItems(made); toast(`${made.length} objet${made.length > 1 ? 's' : ''} à identifier`);
     go('c', cid);
   };
   $('#mTriCam').onclick = () => toIdentify(true);
@@ -853,7 +870,7 @@ function openAddMenu(preColl) {
     // plusieurs photos : une fiche « À nommer » par photo, à compléter ensuite
     const made = [];
     for (let k = 0; k < blobs.length; k++) { const it = { ...blankItem(cid), status: o.status, title: `À nommer ${k + 1}`, tags: ['à nommer'] }; it.cover = await storeCoverBlob(it.id, blobs[k]); made.push(it); }
-    upsertItems(made); closeSheet(); toast(`${made.length} fiches créées avec leur photo : touche-les pour taper le titre`);
+    upsertItems(made); toast(`${made.length} fiches créées avec leur photo : touche-les pour taper le titre`);
     go('c', cid);
   };
   $('#mManual').onclick = () => { const o = opts(); let cid = o.coll || data.collections[0]?.id || ''; openItemForm({ ...blankItem(cid), status: o.status }, true); };
@@ -960,14 +977,15 @@ function openImport() {
 function openSettings() {
   const sansImage = data.items.filter(i => !i.cover).length;
   const b = openSheet('Réglages des collections', `
-    <h3>☁︎ Synchronisation</h3>
+    <h3>Synchronisation</h3>
     <p class="chint">Les collections sont dans <code>${esc(FILE)}</code> et les photos dans <code>${esc(MEDIA)}/</code>, dans ton dépôt privé, avec la connexion de Cerveau. L'ancienne appli lit le même fichier : rien n'est copié ni perdu.</p>
-    <div class="btns"><button class="btn line sm" id="sPull">Synchroniser maintenant</button></div>
-    <h3>🌐 Belles images</h3>
+    <div class="btns"><button class="btn line sm" id="sPull">Synchroniser maintenant</button><span class="co-sync" id="coSync"></span></div>
+    <h3>Belles images</h3>
     <p class="chint">${sansImage} objet(s) sans image. Cerveau cherche leur couverture, jaquette ou affiche en ligne, et revérifie les tomes qui partagent la même couverture.</p>
     <div class="btns"><button class="btn line sm" id="sCovers">Trouver et corriger les images</button></div>
-    <h3>🧹 Cet appareil</h3>
+    <h3>Cet appareil</h3>
     <button class="btn bad block" id="sReset">Vider les données locales de cet appareil</button>`);
+  etatSync();
   $('#sPull').onclick = () => { if (!gh.ok()) return toast('Connecte-toi à GitHub dans les réglages de Cerveau'); sync(); closeSheet(); };
   $('#sCovers').onclick = async () => {
     // objets sans image, et tomes différents qui partagent la même couverture (à revérifier un par un)
@@ -998,14 +1016,15 @@ function ensure() {
   if (!wired) { wired = true; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gh.ok() && V()) sync(); }); }
   if (gh.ok()) setTimeout(sync, 1500);
 }
-export const collectionsHost = () => '<div class="co" id="coHost"><nav class="co-sub"><div class="co-tabs" aria-label="Collections">' + [['home', 'Collections'], ['all', 'Tous'], ['suivi', 'Suivi'], ['stats', 'Stats']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('') + '</div><button class="co-sync local" id="coSync">Local</button><button class="ib" id="coSet" aria-label="Réglages des collections">⚙︎</button></nav><h2 class="co-head" id="coHead"></h2><div id="coView"></div></div>';
+// ndir = '@collections' puis l'écran : '', 'c/<id>', 'all', 'envies', 'suivi', 'stats'
+const lireR = ndir => { const [v, id] = ndir.split('/').slice(1); const n = { v: v || 'home', id: id || '' }; if (n.v !== R.v || n.id !== R.id) { if (n.v !== 'all') { ui.q = ''; chercher = false; } selMode = false; sel.clear(); } R = n; };
+export function collectionsTitle(ndir) { ensure(); const [v, id] = ndir.split('/').slice(1); return v === 'c' && getColl(id)?.name || { all: 'Tous les objets', envies: 'Mes envies', suivi: 'Suivi', stats: 'Le carnet' }[v] || 'Collections'; }
+export const collectionsHost = ndir => `<div class="co" id="coHost" data-e="${esc(ndir)}" data-v="${C.voix()}"><div id="coView"></div></div>`;
+const etatSync = () => setSync(gh.ok() ? (syncMeta.dirty ? 'pending' : syncMeta.lastSync ? 'ok' : 'local') : 'local');
 // A appeler apres chaque dessin de la page qui contient collectionsHost()
-export function mountCollections() {
-  ensure(); const h = document.getElementById('coHost'); if (!h) return;
+export function mountCollections(ndir) {
+  ensure(); const h = document.getElementById('coHost'); if (!h) return; lireR(ndir);
   h.onclick = e => { const b = e.target.closest('[data-r]'); if (b) go(b.dataset.r); };
-  document.getElementById('coSync').onclick = () => gh.ok() ? sync() : toast('Connecte-toi à GitHub dans les réglages de Cerveau');
-  document.getElementById('coSet').onclick = openSettings;
-  setSync(gh.ok() ? (syncMeta.dirty ? 'pending' : syncMeta.lastSync ? 'ok' : 'local') : 'local');
   render();
 }
 // Chiffres pour la tuile d'accueil

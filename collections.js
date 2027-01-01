@@ -65,6 +65,7 @@ export function filterItems(list, ui) {
   if (ui.filter === 'souhait') out = out.filter(it => it.status === 'souhait' || it.status === 'precommande');
   if (ui.filter === 'pret') out = out.filter(it => it.loan);
   if (ui.filter === 'encours') out = out.filter(it => it.progress === 'en_cours' || it.progress === 'a_faire');
+  if (ui.filter === 'fini') out = out.filter(it => it.progress === 'termine');
   const cmp = {
     recent: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
     title: (a, b) => norm(a.title).localeCompare(norm(b.title), 'fr', { numeric: true }),
@@ -77,9 +78,11 @@ export function filterItems(list, ui) {
 }
 
 // Tomes manquants dans les séries numérotées (un trou = un numéro absent sous le plus grand possédé)
-export function seriesGaps(items) {
-  const g = new Map();
+// Seulement pour ce qui se lit dans l'ordre : le 8 de Mario Kart 8 n'est pas un tome
+export function seriesGaps(items, collections) {
+  const g = new Map(), lus = collections && new Set(collections.filter(c => /^(livre|bd|manga)$/.test(c.type)).map(c => c.id));
   for (const it of items) {
+    if (lus && !lus.has(it.collectionId)) continue;
     const v = parseInt(it.volume); if (!it.series || !v || v > 500) continue;
     const k = it.collectionId + '|' + norm(it.series);
     if (!g.has(k)) g.set(k, { series: it.series, collectionId: it.collectionId, vols: new Set(), sample: it });
@@ -111,7 +114,7 @@ export function stats(items, collections, now = new Date()) {
   const owned = items.filter(i => i.status === 'possede');
   const paid = owned.reduce((s, i) => s + (parseFloat(i.pricePaid) || 0), 0);
   const value = owned.reduce((s, i) => s + (parseFloat(i.value || i.pricePaid) || 0), 0);
-  const byColl = collections.map(c => ({ c, n: owned.filter(i => i.collectionId === c.id).length })).sort((a, b) => b.n - a.n);
+  const byColl = collections.map(c => ({ c, n: owned.filter(i => i.collectionId === c.id).length, envies: items.filter(i => i.collectionId === c.id && i.status !== 'possede').length })).sort((a, b) => b.n - a.n);
   const cr = {}; for (const i of owned) for (const a of (i.creators || '').split(',').map(x => x.trim()).filter(Boolean)) cr[a] = (cr[a] || 0) + 1;
   const topCr = Object.entries(cr).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const months = [];
@@ -154,4 +157,12 @@ export function csvItem(r, cid) {
     status: /wish|souhait/.test(st) ? 'souhait' : 'possede', progress: /complet|termin|finished|read/.test(st) ? 'termine' : /progress|cours/.test(st) ? 'en_cours' : /not.?begun|a.?lire/.test(st) ? 'a_faire' : '', source: 'import' };
   if (!it.series) Object.assign(it, splitVolume(title) || {});
   return it;
+}
+
+// Propositions de l'accueil : jeux possédés, disponibles et pas terminés ; ceux en cours d'abord, puis un ordre tiré au sort (stable pour une même graine)
+export function propositions(items, collections, graine = '') {
+  const jeux = new Set(collections.filter(c => /^jeu_/.test(c.type)).map(c => c.id));
+  const rang = id => { let h = 2166136261; for (const ch of graine + id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 15; return Math.imul(h, 2246822519) >>> 0; };
+  return items.filter(i => i.status === 'possede' && jeux.has(i.collectionId) && !i.loan && !i.tri && i.progress !== 'termine')
+    .sort((a, b) => (b.progress === 'en_cours') - (a.progress === 'en_cours') || rang(a.id) - rang(b.id));
 }
