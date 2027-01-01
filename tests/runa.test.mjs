@@ -122,7 +122,7 @@ test('poses : chacune une ou deux humeurs, toutes rangées, rien de chaud en mod
   const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), lis = n => new Function(`${/const DOUX_JOUR = .*/.exec(src)[0]}; return ${new RegExp(`const ${n} = (?:new Set\\()?([\\[{][\\s\\S]*?[\\]}])\\)?;\\n`).exec(src)[1]}`)();
   const P = lis('POSES'), n = {}, chaudes = new Set(lis('CHAUDES'));
   for (const L of Object.values(P)) for (const x of L) n[x] = (n[x] || 0) + 1;
-  assert.equal(Object.keys(n).length, 134); assert.ok(Object.values(n).every(k => k <= 2));
+  assert.equal(Object.keys(n).length, 154); assert.ok(Object.values(n).every(k => k <= 2));
   for (const L of ['DOUX_JOUR', 'DOUX_MATIN', 'DOUX_NUIT']) assert.ok(!lis(L).some(x => chaudes.has(x)), L);
   for (const l of ['calme', 'delicat']) assert.ok(!lis('LIEUX')[l].some(x => chaudes.has(x)), l);
   for (const [h, L] of Object.entries(P)) assert.ok(L.filter(x => !chaudes.has(x)).length >= 3, h);

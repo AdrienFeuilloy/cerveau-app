@@ -1390,7 +1390,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.9.1</p>
+      <p class="foot">Cerveau · v3.10.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -3819,7 +3819,7 @@ function givre() {
   for (let i = 0; i < 30; i++) br(r() * 780, r() * 1688, -.9 + r() * .5 + (r() > .5 ? Math.PI / 2 : -Math.PI / 2), 70 + r() * 70, 2.4, 0);
   return c.toDataURL('image/jpeg', .82);
 }
-/* Avatar de Runa : 134 poses numérotées, stockées dans le dépôt privé (Avatar/v2/NN-nom.png), gardées sur l'appareil après le premier chargement.
+/* Avatar de Runa : 154 poses numérotées, stockées dans le dépôt privé (Avatar/v2/NN-nom.png), gardées sur l'appareil après le premier chargement.
    Le code ne connaît que les numéros : les noms de fichiers viennent de la liste du dossier. La pose suit l'humeur du jour et ce qui se passe, sans qu'on puisse la commander. Toucher l'avatar = mode discret. */
 let vuAvant = +localStorage.getItem(P + 'vu') || 0; // dernière fois que l'appli était à l'écran
 const noterVu = () => { try { localStorage.setItem(P + 'vu', String(Date.now())); } catch { } };
@@ -3845,22 +3845,22 @@ async function avCharge(pose) {
 }
 // Les poses rangées par humeur (une ou deux chacune), d'après le tableau des humeurs. Les favorites reviennent deux fois plus souvent.
 const POSES = {
-  petillante: ['01', '10', '11', '18', '25', '27', '29', '30', '43', '55', '58', '60', '61', '62', '69', '73', '76', '80', '81', '88', '89', '90', '94', '117'],
-  joueuse: ['01', '02', '04', '05', '09', '11', '36', '42', '55', '77', '79', '93', '94', '95', '97', '101', '109', '111', '117', '118', '119', '128', '129', '132', '133'],
+  petillante: ['01', '10', '11', '18', '25', '27', '29', '30', '43', '55', '58', '60', '61', '62', '69', '73', '76', '80', '81', '88', '89', '90', '94', '117', '137', '139', '143'],
+  joueuse: ['01', '02', '04', '05', '09', '11', '36', '42', '55', '77', '79', '93', '94', '95', '97', '101', '109', '111', '117', '118', '119', '128', '129', '132', '133', '141'],
   coquine: ['06', '10', '12', '34', '42', '57', '70', '77', '95', '96', '98', '99', '100', '101', '102', '103', '104', '105', '108', '109', '110', '111', '112', '113', '114', '115', '116', '118', '119', '124', '126', '130', '131'],
-  domina: ['14', '26', '27', '62', '74', '79', '96', '99', '100', '105', '120', '125', '129'],
-  tendre: ['02', '05', '08', '28', '31', '33', '35', '43', '56', '57', '58', '65', '66', '67', '70', '91', '92', '103', '107', '115', '116', '121', '122', '128', '134'],
+  domina: ['14', '26', '27', '62', '74', '79', '96', '99', '100', '105', '120', '125', '129', '150'],
+  tendre: ['02', '05', '08', '28', '31', '33', '35', '43', '56', '57', '58', '65', '66', '67', '70', '91', '92', '103', '107', '115', '116', '121', '122', '128', '134', '138'],
   seche: ['03', '07', '13', '16', '17', '32', '40', '51', '59', '72', '75', '82', '83', '85', '93', '123'],
-  vexee: ['03', '13', '19', '20', '26', '34', '41', '48', '50', '63', '64', '75', '78', '83', '85', '106', '107'],
-  triste: ['21', '41', '46', '47', '48', '63', '86', '106', '127'],
-  colere: ['04', '15', '22', '44', '45', '49', '50', '51', '64', '78', '84', '87'],
-  fatiguee: ['08', '09', '24', '33', '39', '40', '47', '56', '68', '71', '82', '84', '91', '92', '97', '104', '110', '120', '121', '122', '123', '125', '127', '134'],
-  faim: ['07', '39', '65', '108', '114', '131', '132', '133'],
-  etonnee: ['17', '23', '37', '38', '52', '53', '54', '88', '130']
+  vexee: ['03', '13', '19', '20', '26', '34', '41', '48', '50', '63', '64', '75', '78', '83', '85', '106', '107', '148'],
+  triste: ['21', '41', '46', '47', '48', '63', '86', '106', '127', '151', '152', '153', '154'],
+  colere: ['04', '15', '22', '44', '45', '49', '50', '51', '64', '78', '84', '87', '147', '148', '149', '150'],
+  fatiguee: ['08', '09', '24', '33', '39', '40', '47', '56', '68', '71', '82', '84', '91', '92', '97', '104', '110', '120', '121', '122', '123', '125', '127', '134', '154'],
+  faim: ['07', '39', '65', '108', '114', '131', '132', '133', '135', '136', '137', '138', '139', '140', '141', '142'],
+  etonnee: ['17', '23', '37', '38', '52', '53', '54', '88', '130', '140', '143', '144', '145', '146']
 };
 const FAV = new Set(['04', '13', '07', '28', '25']);
 // Pour les bulles : une catégorie de contexte → quelques numéros. « clin » et « victoire » se plient à l'humeur, les autres vont avec une phrase précise.
-const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94', '111', '114', '119', '128'], the: ['07', '08', '28', '39', '65', '66', '121', '122', '127'], dos: ['06', '12', '34', '57', '58', '59', '115', '123', '130'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90', '133'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86', '106', '107'], etonne: ['23', '38', '52', '53', '54', '88'] };
+const REAC = { clin: ['01', '02', '03', '05', '25', '28', '36', '42', '94', '111', '114', '119', '128'], the: ['07', '08', '28', '39', '65', '66', '121', '122', '127'], dos: ['06', '12', '34', '57', '58', '59', '115', '123', '130'], victoire: ['18', '25', '26', '60', '61', '62', '89', '90', '133'], boude: ['19', '20', '21', '41', '46', '47', '48', '63', '64', '84', '85', '86', '106', '107', '148', '151', '152'], etonne: ['23', '38', '52', '53', '54', '88'] };
 // Les plus chaudes : jamais sur les écrans de travail (LIEUX_CALMES) ni en mode discret, quelle que soit l'humeur
 const CHAUDES = new Set(['06', '12', '95', '96', '97', '98', '99', '102', '103', '104', '105', '109', '110', '111', '112', '113', '115', '116', '118', '120', '122', '124', '125', '126', '130', '131', '132', '133', '134']);
 const poseH = () => POSES[humeurNow()] ? humeurNow() : 'petillante';
