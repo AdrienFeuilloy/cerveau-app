@@ -1145,6 +1145,7 @@ function offrir(c) {
   const t = choisir(cad.reactions?.[r.niveau], { humeur: h, dits, vars: { cadeau: c.nom } }) || c.nom; write('dits', dits);
   return { niveau: r.niveau, texte: t };
 }
+const cadIco = c => c.ico && /^data:image\/png;base64,[\w+/=]+$/.test(c.ico) ? `<img class="cadi" src="${c.ico}" alt="">` : esc(c.emoji);
 const CAD_POSE = { adore: 'clin', bien: 'the', bof: 'dos', rate: 'dos' };
 function cadeauxSheet(tab = 'boutique', rep = null) {
   const L = cad?.cadeaux || [], pts = points();
@@ -1153,8 +1154,8 @@ function cadeauxSheet(tab = 'boutique', rep = null) {
   const mel = sel.ids.map(id => L.find(c => c.id === id)).filter(Boolean);
   const tabs = `<div class="cadtabs"><button class="${tab === 'boutique' ? 'on' : ''}" data-cadtab="boutique">Boutique</button><button class="${tab === 'inv' ? 'on' : ''}" data-cadtab="inv">Inventaire · ${inv.recus.length}</button></div>`;
   const body = tab === 'boutique'
-    ? `<div class="cadgrid">${mel.map(c => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><i>${esc(c.emoji)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
-    : `<div class="cadinv">${[...inv.recus].reverse().map(r => { const c = L.find(x => x.id === r.id); return c ? `<div><span>${esc(c.emoji)} ${esc(c.nom)}</span><small>${frDate(r.le, { day: 'numeric', month: 'short' })} · ${{ adore: 'adoré', bien: 'bien reçu', bof: 'bof', rate: 'raté' }[r.niveau]}</small></div>` : ''; }).join('') || '<p class="empty">Rien encore. Elle attend.</p>'}</div>`;
+    ? `<div class="cadgrid">${mel.map(c => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><i>${cadIco(c)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
+    : `<div class="cadinv">${[...inv.recus].reverse().map(r => { const c = L.find(x => x.id === r.id); return c ? `<div><span class="cadn">${cadIco(c)} ${esc(c.nom)}</span><small>${frDate(r.le, { day: 'numeric', month: 'short' })} · ${{ adore: 'adoré', bien: 'bien reçu', bof: 'bof', rate: 'raté' }[r.niveau]}</small></div>` : ''; }).join('') || '<p class="empty">Rien encore. Elle attend.</p>'}</div>`;
   const reac = rep ? `<div class="cadrep"><img data-av="${unePose(CAD_POSE[rep.niveau])}" alt=""><p>${esc(rep.texte)}</p></div>` : '';
   const html = `<p class="cadpts"><b>${pts}</b> points <small>(1 par tâche cochée)</small></p>${reac}${tabs}${body}`;
   const ouvert = ov && !ov.hidden && $('#ovT')?.textContent === 'Cadeaux pour Runa', pan = ouvert ? $('.pan', ov) : layer('Cadeaux pour Runa', '');
@@ -1373,7 +1374,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.5.2</p>
+      <p class="foot">Cerveau · v3.6.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>

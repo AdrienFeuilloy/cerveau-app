@@ -1129,3 +1129,4 @@ img.cut:not([src]){visibility:hidden}
 .cadinv div{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}.cadinv small{color:var(--mut)}
 .cadrep{display:flex;gap:12px;align-items:center;background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}.cadrep img{width:72px;height:84px;object-fit:cover;border-radius:12px}.cadrep p{margin:0;font-size:16px}
 .cadmore{margin-top:12px;width:100%}
+.cadi{width:44px;height:44px;display:block}.cadn{display:flex;align-items:center;gap:8px}.cadn .cadi{width:28px;height:28px}
