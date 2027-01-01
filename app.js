@@ -1146,22 +1146,21 @@ function offrir(c) {
   return { niveau: r.niveau, texte: t };
 }
 const CAD_POSE = { adore: 'clin', bien: 'the', bof: 'dos', rate: 'dos' };
-let cadSel = [];
-function cadeauxSheet(tab = 'boutique', rep = null, neuf = false) {
+function cadeauxSheet(tab = 'boutique', rep = null) {
   const L = cad?.cadeaux || [], pts = points();
-  if (neuf || !cadSel.length) cadSel = [...L].sort(() => Math.random() - .5).slice(0, 6).map(c => c.id); // six au hasard, jamais tout le catalogue
-  const mel = cadSel.map(id => L.find(c => c.id === id)).filter(Boolean);
+  let sel = read('cadjour', null); // six au hasard, une seule fois par jour : pas de relance
+  if (!sel || sel.jour !== today()) { sel = { jour: today(), ids: [...L].sort(() => Math.random() - .5).slice(0, 6).map(c => c.id) }; write('cadjour', sel); }
+  const mel = sel.ids.map(id => L.find(c => c.id === id)).filter(Boolean);
   const tabs = `<div class="cadtabs"><button class="${tab === 'boutique' ? 'on' : ''}" data-cadtab="boutique">Boutique</button><button class="${tab === 'inv' ? 'on' : ''}" data-cadtab="inv">Inventaire · ${inv.recus.length}</button></div>`;
   const body = tab === 'boutique'
-    ? `<div class="cadgrid">${mel.map(c => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><i>${esc(c.emoji)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div><button class="btn line cadmore" data-cadmore>↻ Autres idées</button>`
+    ? `<div class="cadgrid">${mel.map(c => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><i>${esc(c.emoji)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
     : `<div class="cadinv">${[...inv.recus].reverse().map(r => { const c = L.find(x => x.id === r.id); return c ? `<div><span>${esc(c.emoji)} ${esc(c.nom)}</span><small>${frDate(r.le, { day: 'numeric', month: 'short' })} · ${{ adore: 'adoré', bien: 'bien reçu', bof: 'bof', rate: 'raté' }[r.niveau]}</small></div>` : ''; }).join('') || '<p class="empty">Rien encore. Elle attend.</p>'}</div>`;
   const reac = rep ? `<div class="cadrep"><img data-av="${unePose(CAD_POSE[rep.niveau])}" alt=""><p>${esc(rep.texte)}</p></div>` : '';
   const html = `<p class="cadpts"><b>${pts}</b> points <small>(1 par tâche cochée)</small></p>${reac}${tabs}${body}`;
   const ouvert = ov && !ov.hidden && $('#ovT')?.textContent === 'Cadeaux pour Runa', pan = ouvert ? $('.pan', ov) : layer('Cadeaux pour Runa', '');
   $('.pb', pan).innerHTML = html;
-  $$('[data-cadmore]', pan).forEach(b => b.onclick = () => cadeauxSheet(tab, null, true));
   $$('[data-cadtab]', pan).forEach(b => b.onclick = () => cadeauxSheet(b.dataset.cadtab));
-  $$('[data-cad]', pan).forEach(b => b.onclick = () => { const r = offrir(L.find(x => x.id === +b.dataset.cad)); if (r) { cadeauxSheet(tab, r, true); $('.pb', ov).scrollTop = 0; } });
+  $$('[data-cad]', pan).forEach(b => b.onclick = () => { const r = offrir(L.find(x => x.id === +b.dataset.cad)); if (r) { cadeauxSheet(tab, r); $('.pb', ov).scrollTop = 0; } });
 }
 let dits = read('dits', []) || [];
 // Une phrase selon l'humeur, la complicité et ce qui a déjà été dit
@@ -1374,7 +1373,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.5.1</p>
+      <p class="foot">Cerveau · v3.5.2</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2199,7 +2198,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { fetoff: () => { write('fetoff', today()); render(); }, clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), cadeaux: () => { cadSel = []; cadeauxSheet(); }, orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), collections: () => { const f = () => { view = 'notes'; ndir = '@collections'; nq = ''; saveUI(); track(); scrollTo({ top: 0 }); render(); }; ov && !ov.hidden ? leaveLayers(f) : f(); }, delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { fetoff: () => { write('fetoff', today()); render(); }, clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), cadeaux: () => cadeauxSheet(), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), collections: () => { const f = () => { view = 'notes'; ndir = '@collections'; nq = ''; saveUI(); track(); scrollTo({ top: 0 }); render(); }; ov && !ov.hidden ? leaveLayers(f) : f(); }, delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
