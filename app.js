@@ -14,6 +14,7 @@ import { lireNotes, deplacer, nouveauDossier, renommerDossier, supprimerDossier 
 import { STATUTS_PH, TYPES_PH, corpsProjet, nomClient, societe, euros, duree, majClient, creerProjet, majProjet, parts, ACOMPTE, ecoule, pause, noterTemps, noterJournal, relances, caisse } from './phant.js';
 import { QUESTIONNAIRES, FICHES, ficheText } from './fiches.js';
 import { fete } from './fetes.js';
+import { solde, accueilCadeau, humeurApres } from './cadeaux.js';
 import { initCollections, collectionsHost, collectionsTitle, mountCollections, collectionsInfo, collectionsTargets, capturerCollection, collectionsSearch, openObject } from './collections-ui.js';
 import { motProche, comprendre, pourListe, articles, rayon, suiteLigne, ferie, conges, courrier, recapFaites, lisible } from './saisie.js';
 
@@ -1115,16 +1116,56 @@ let tph = read('voix', {}) || {}, etatR = read('runa', {}) || {}, tphAt = 0;
 async function tphGet() {
   if (!ghReady() || Date.now() - tphAt < 3 * 36e5) return; tphAt = Date.now();
   const lire = async (f, k) => { try { const j = JSON.parse(b64d((await gh(`/contents/${f}?ref=${encodeURIComponent(cfg.branch)}`)).content)); write(k, j); return j; } catch (e) { if (e.status !== 404) console.warn('voix de Runa', e); } };
-  const [v, e] = await Promise.all([lire('JSON_VOIX.json', 'voix'), lire('JSON_RUNA.json', 'runa')]);
-  if (v) tph = v; if (e) etatR = e; if (v || e) render();
+  const [v, e, c, iv] = await Promise.all([lire('JSON_VOIX.json', 'voix'), lire('JSON_RUNA.json', 'runa'), lire('JSON_CADEAUX.json', 'cad'), lire(INV_F, 'inv')]);
+  if (c) cad = c; if (iv && !invPend.length) inv = iv;
+  if (v) tph = v; if (e) etatR = e; if (v || e || c) render();
 }
 const estDoux = () => (read('doux', '') || '') >= today();
+/* Cadeaux pour Runa : catalogue et phrases dans JSON_CADEAUX.json, ce qu'elle a reçu dans JSON_CADEAUX_RECUS.json (dépôt privé), rien de perso dans ce code */
+const INV_F = 'JSON_CADEAUX_RECUS.json';
+let cad = read('cad', null), inv = read('inv', null) || { depense: 0, recus: [] }, invPend = read('invp', []), invBusy = false;
+const points = () => cad ? solde(buildIndex().tasks, cad, inv.depense || 0) : 0;
+async function invFlush() {
+  if (invBusy || !invPend.length || !ghReady()) return; invBusy = true;
+  try {
+    for (let k = 0; k < 3; k++) {
+      let f, d = { depense: 0, recus: [] }; try { f = await gh(`/contents/${INV_F}?ref=${encodeURIComponent(cfg.branch)}`); d = JSON.parse(b64d(f.content)); } catch (e) { if (e.status !== 404) throw e; }
+      invPend.forEach(o => { d.depense = (d.depense || 0) + o.cout; d.recus.push({ id: o.id, le: o.le, h: o.h, niveau: o.niveau }); });
+      try { await gh('/contents/' + INV_F, { method: 'PUT', body: { message: 'Cerveau : cadeau', content: b64e(JSON.stringify(d, null, 1) + '\n'), branch: cfg.branch, ...(f ? { sha: f.sha } : {}) } }); inv = d; invPend = []; write('inv', inv); write('invp', invPend); break; }
+      catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
+    }
+  } catch (e) { console.warn('cadeaux', e); } finally { invBusy = false; }
+}
+function offrir(c) {
+  if (!cad || !c || points() < c.cout) return null;
+  const h = humeurNow(), r = accueilCadeau(h, c, { recus: inv.recus, aujourdhui: today() }), apres = humeurApres(h, c, r.niveau);
+  const o = { id: c.id, le: today(), h, niveau: r.niveau, cout: c.cout };
+  inv = { depense: (inv.depense || 0) + c.cout, recus: [...inv.recus, { id: o.id, le: o.le, h, niveau: o.niveau }] }; invPend.push(o); write('inv', inv); write('invp', invPend); invFlush();
+  if (apres) write('humo', { h: apres, jusqu: Date.now() + 2 * 36e5 });
+  const t = choisir(cad.reactions?.[r.niveau], { humeur: h, dits, vars: { cadeau: c.nom } }) || c.nom; write('dits', dits);
+  return { niveau: r.niveau, texte: t };
+}
+const CAD_POSE = { adore: 'clin', bien: 'the', bof: 'dos', rate: 'dos' };
+function cadeauxSheet(tab = 'boutique', rep = null) {
+  const L = cad?.cadeaux || [], pts = points(), mel = [...L].sort((a, b) => hash(today() + a.id) - hash(today() + b.id));
+  const tabs = `<div class="cadtabs"><button class="${tab === 'boutique' ? 'on' : ''}" data-cadtab="boutique">Boutique</button><button class="${tab === 'inv' ? 'on' : ''}" data-cadtab="inv">Inventaire · ${inv.recus.length}</button></div>`;
+  const body = tab === 'boutique'
+    ? `<div class="cadgrid">${mel.map(c => `<button class="cadg" data-cad="${c.id}"${c.cout > pts ? ' disabled' : ''}><i>${esc(c.emoji)}</i><span>${esc(c.nom)}</span><b>${c.cout ? c.cout + ' pts' : 'gratuit'}</b></button>`).join('')}</div>`
+    : `<div class="cadinv">${[...inv.recus].reverse().map(r => { const c = L.find(x => x.id === r.id); return c ? `<div><span>${esc(c.emoji)} ${esc(c.nom)}</span><small>${frDate(r.le, { day: 'numeric', month: 'short' })} · ${{ adore: 'adoré', bien: 'bien reçu', bof: 'bof', rate: 'raté' }[r.niveau]}</small></div>` : ''; }).join('') || '<p class="empty">Rien encore. Elle attend.</p>'}</div>`;
+  const reac = rep ? `<div class="cadrep"><img data-av="${unePose(CAD_POSE[rep.niveau])}" alt=""><p>${esc(rep.texte)}</p></div>` : '';
+  const html = `<p class="cadpts"><b>${pts}</b> points <small>(1 par tâche cochée)</small></p>${reac}${tabs}${body}`;
+  const ouvert = ov && !ov.hidden && $('#ovT')?.textContent === 'Cadeaux pour Runa', pan = ouvert ? $('.pan', ov) : layer('Cadeaux pour Runa', '');
+  $('.pb', pan).innerHTML = html;
+  $$('[data-cadtab]', pan).forEach(b => b.onclick = () => cadeauxSheet(b.dataset.cadtab));
+  $$('[data-cad]', pan).forEach(b => b.onclick = () => { const r = offrir(L.find(x => x.id === +b.dataset.cad)); if (r) { cadeauxSheet(tab, r); $('.pb', ov).scrollTop = 0; } });
+}
 let dits = read('dits', []) || [];
 // Une phrase selon l'humeur, la complicité et ce qui a déjà été dit
 /* Humeur du moment. L'automate écrit chaque matin le fil de la journée dans JSON_RUNA.json (lever, glissements, sautes d'humeur, faim, fatigue) :
    l'appli le lit à l'heure qu'il est, donc même humeur partout. Seuls deux cas se décident ici : elle boude après une longue absence, elle sursaute s'il revient aussitôt. */
 let ouvertA = Date.now(); // dernière fois que l'appli est revenue à l'écran
 function humeurNow() {
+  const ho = read('humo', null); if (ho && ho.jusqu > Date.now()) return ho.h;
   const abs = absence();
   if (abs > 36 * 36e5) return 'vexee';
   if (abs && abs < 10 * 6e4 && hash(vuAvant) % 4 === 0 && Date.now() - ouvertA < 2 * 6e4) return 'etonnee';
@@ -1329,7 +1370,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.4.0</p>
+      <p class="foot">Cerveau · v3.5.0</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -1434,7 +1475,7 @@ function vToday(I, lateAll) {
   const done0 = I.tasks.filter(t => t.done && t.doneAt === today() && inF(t)).length, nin = presque(ninetyItems(I));
   const vic = `<div class="vic lk" data-act="recap" role="button" tabindex="0">${Array.from({ length: Math.max(5, Math.min(done0, 10)) }, (_, i) => `<i class="${i < done0 ? '' : 'o'}"></i>`).join('')}<span>${done0 ? plural(done0, 'victoire') : 'Aucune victoire pour l’instant'}${sedNiv() && !estDoux() ? ` · niveau ${sedNiv()}` : ''}</span></div>`;
   const pose = humeurPose();
-  const runa = `<div class="runa"><div class="rune" data-act="doux" role="button" tabindex="0" aria-pressed="${estDoux()}" aria-label="Mode discret">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div><div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p>${vic}</div></div>`;
+  const runa = `<div class="runa"><div class="rune" data-act="doux" role="button" tabindex="0" aria-pressed="${estDoux()}" aria-label="Mode discret">${runeSvg('raidho')}<img data-av="${pose}" alt=""></div>${cad && !estDoux() ? '<button class="cadarr" data-act="cadeaux" aria-label="Cadeaux pour Runa">‹</button>' : ''}<div class="say"><p class="lead${typingDone ? '' : ' wait'}"><span class="pr">›</span>${lead}</p>${vic}</div></div>`;
   const mo = moment(new Date().getHours()), tc = tacheChrono(I), nT = late.length + tod.length, W = {};
   tphGet();
   const stat = (go, k, big, sub, warn, m = '') => `<button class="wst" ${go}><small>${k}</small><b>${big}</b><span${warn ? ' class="warn"' : ''}>${sub}</span>${m}</button>`;
@@ -2154,7 +2195,7 @@ async function lancerClaude() {
   } catch (e) { toast('✗ ' + (e.message || 'lancement impossible')); }
 }
 const WORK_MSG = 'Tu es Runa, l’assistante de mon Cerveau. Avant de répondre, lis d’abord ta fiche « Runa - essentiel » dans Cerveau/3-Ressources/Runa/ (dépôt donnees-privees), et n’ouvre « Runa - dossier complet » que si le sujet l’exige. Ensuite, traite mes demandes du Cerveau : les notes et les fils « à traiter », puis passe-les à « fait ». S’il n’y en a pas, demande-moi sur quoi on travaille.';
-const ACTS = { fetoff: () => { write('fetoff', today()); render(); }, clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), collections: () => { const f = () => { view = 'notes'; ndir = '@collections'; nq = ''; saveUI(); track(); scrollTo({ top: 0 }); render(); }; ov && !ov.hidden ? leaveLayers(f) : f(); }, delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
+const ACTS = { fetoff: () => { write('fetoff', today()); render(); }, clients: () => clientsSheet(), doux: () => modeDoux(!estDoux()), cadeaux: () => cadeauxSheet(), orga: () => { if (view !== 'today') go('today'); tedit = !tedit; render(); }, maintenant: () => maintenant(), presque: () => presqueSheet(), memoire: () => memoireSheet(), collections: () => { const f = () => { view = 'notes'; ndir = '@collections'; nq = ''; saveUI(); track(); scrollTo({ top: 0 }); render(); }; ov && !ov.hidden ? leaveLayers(f) : f(); }, delicat: () => delicat(), chat: () => chat(), reseau: () => openNet(), settings: () => settings(), search: () => search(), review: () => review(), newproj: () => newProject(), oldproj: () => oldProjects(), calguide: () => calGuide(), recap: () => recapDay(), loginlink: () => loginLinkSheet(), loginsetup: () => loginSetupSheet(), logoutall: () => loginSetupSheet(true), login: () => startLogin(), calhide: () => { UI.noCal = true; saveUI(); render(); }, calkey: () => settings('cal'), accueil: () => accueilBouton(), musique: () => { toast('Colle d’abord le lien de ta musique'); settings('musique'); }, work: () => { if (!cfg.work) return settings('work'); navigator.clipboard?.writeText(WORK_MSG).then(() => toast('Message copié : colle-le et envoie'), () => {}); open(cfg.work, '_blank', 'noopener'); }, newnote: () => editNote(null), sync: () => ghReady() ? sync() : settings(), triall: () => { const b = buildIndex().box[0]; if (b) classify(b.path, true); } };
 document.addEventListener('click', e => {
   const xi = e.target.closest('[data-ximg]'); if (xi) { e.preventDefault(); const im = Object.assign(document.createElement('img'), { className: 'att', src: xi.dataset.ximg, alt: xi.dataset.alt, referrerPolicy: 'no-referrer' }); im.onclick = () => window.open(im.src, '_blank', 'noopener'); return xi.replaceWith(im); }
   const sp0 = e.target.closest('.spoil'); if (sp0) { e.preventDefault(); const on = sp0.dataset.on !== '1'; sp0.dataset.on = on ? '1' : ''; sp0.textContent = on ? unesc(sp0.dataset.s) : '••••'; sp0.classList.toggle('open', on); return; }
