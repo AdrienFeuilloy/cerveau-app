@@ -1299,7 +1299,7 @@ function maintenant(ignore = []) {
     setChrono(null);
     ping($('#mGo', pan) || pan); render();
     const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length;
-    $('.pb', ov).innerHTML = `${avIm('victoire', c.text, 'avs')}<p class="say-b">${esc(phrase('victoire', seed))}</p><div class="defi"><h3>${plural(n, 'victoire')} aujourd’hui</h3><div class="meta">« ${esc(c.text)} » est rayée.</div></div><div class="btns"><button class="btn" id="mAgain">Et maintenant ?</button><button class="btn line" data-close>Je souffle</button></div>`;
+    $('.pb', ov).innerHTML = `${avIm('victoire', c.text, 'avs')}<p class="say-b">${esc(motVictoire(c.text, seed))}</p><div class="defi"><h3>${plural(n, 'victoire')} aujourd’hui</h3><div class="meta">« ${esc(c.text)} » est rayée.</div></div><div class="btns"><button class="btn" id="mAgain">Et maintenant ?</button><button class="btn line" data-close>Je souffle</button></div>`;
     $('#mAgain', ov).onclick = () => maintenant();
   };
   $('#mGo', pan).onclick = () => {
@@ -1389,7 +1389,7 @@ function shell() {
       </header>
       <div id="view"></div>
       <details class="appsd"><summary>Mes applis</summary><nav class="apps" aria-label="Mes applis">${APPS.map(([n, e, u, s]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}" aria-label="${n}">${ico(e)}<span>${s}</span></a>`).join('')}<a href="#" data-act="work" title="Parler à Runa (session Claude)" aria-label="Parler à Runa (session Claude)">${ico('rune')}<span>Runa</span></a></nav></details>
-      <p class="foot">Cerveau · v3.7.0</p>
+      <p class="foot">Cerveau · v3.7.1</p>
     </div></main>
     <nav class="tabs">
       <button data-view="today">${ico('today')}Aujourd’hui</button><button data-view="afaire">${ico('task')}À faire</button>
@@ -2225,7 +2225,7 @@ document.addEventListener('click', e => {
   const pp = e.target.closest('[data-pp]'); if (pp) { const t = TK[+pp.dataset.pp]; if (t) { dater(t, addDays(today(), 1)); render(); } return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { const t = TK[+tm.dataset.tmenu]; if (t) taskSheet(t); return; }
   const th = e.target.closest('[data-th]'); if (th) { const t = TK[+th.dataset.th]; if (t) openThread(t.path, t.line, t.raw); return; }
-  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { const av = notes[t.path]?.text, fait = toggleLine(t.path, t.line, t.raw), ap = notes[t.path]?.text; if (fait) { ping(tk); undoToast(repos('rea', 3e3) ? phrase('victoire', String(Date.now())) : 'Cochée', () => { if (notes[t.path]?.text !== ap) return toast('La note a changé depuis : décoche-la dans « Faites »'); saveNote(t.path, av); render(); }); } render(); } return; }
+  const tk = e.target.closest('[data-tk]'); if (tk) { const t = TK[+tk.dataset.tk]; if (t) { const av = notes[t.path]?.text, fait = toggleLine(t.path, t.line, t.raw), ap = notes[t.path]?.text; if (fait) { ping(tk); undoToast(repos('rea', 3e3) ? motVictoire(t.text) : 'Cochée', () => { if (notes[t.path]?.text !== ap) return toast('La note a changé depuis : décoche-la dans « Faites »'); saveNote(t.path, av); render(); }); } render(); } return; }
   const sp = e.target.closest('[data-sph]'); if (sp) { sphere = sp.dataset.sph; saveUI(); return render(); }
   const inOv = !!e.target.closest('.ov'), nav = f => inOv ? leaveLayers(f) : f();
   const vw = e.target.closest('[data-view]'); if (vw) return nav(() => go(vw.dataset.view));
@@ -3918,6 +3918,8 @@ function reagirMots(t) {
   const m = (tph.mots || []).find(x => { try { return new RegExp(x.re, 'iu').test(t); } catch { return false; } }); if (!m) return;
   marquer('rea2'); apparaitre(poseH(), phraseR(m.dit));
 }
+// Phrase de victoire : suit l'humeur et ne répète pas les dernières ; liste fixe de runa.js en dernier recours
+const motVictoire = (tache = '', seed = String(Date.now())) => (!estDoux() && phraseR(tph.r_fait, { tache: tache.length > 46 || delicate(tache) ? '' : tache })) || phrase('victoire', seed);
 function reagir(tache, note) { // une tâche vient d'être cochée
   sedC.t = 0; if (estDoux() || !repos('rea', 8 * 6e4)) return;
   const n = buildIndex().tasks.filter(x => x.done && x.doneAt === today()).length, r = Math.random();
