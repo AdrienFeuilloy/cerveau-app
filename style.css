@@ -1128,3 +1128,4 @@ img.cut:not([src]){visibility:hidden}
 .cadgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cadg{border:1px solid var(--line);background:var(--sheet);border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:12px;color:var(--ink);min-height:44px}.cadg i{font-style:normal;font-size:32px}.cadg b{color:var(--hud);font-size:12px}.cadg:disabled{opacity:.4}
 .cadinv div{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}.cadinv small{color:var(--mut)}
 .cadrep{display:flex;gap:12px;align-items:center;background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}.cadrep img{width:72px;height:84px;object-fit:cover;border-radius:12px}.cadrep p{margin:0;font-size:16px}
+.cadmore{margin-top:12px;width:100%}
