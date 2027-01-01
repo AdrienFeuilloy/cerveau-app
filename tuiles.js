@@ -6,7 +6,7 @@ import { ranger } from './dossiers.js';
 export const TUILES = {
   runa: ['Runa', 'f'], perso: ['Menu de Violette', 'h'], boulot: ['Horaires de travail', 'h'], maint: ['Et maintenant ?', 'f'], ajout: ['Ajouter une tâche', 'f'], acces: ['Raccourcis de Runa', 'f'],
   n_faire: ['Chiffre : à faire', 'h'], n_rdv: ['Chiffre : prochain rendez-vous', 'h'], n_boite: ['Chiffre : boîte', 'h'], n_presque: ['Chiffre : presque finis', 'h'],
-  n_semaine: ['Chiffre : cette semaine', 'h', 0], n_fait: ['Chiffre : faites aujourd’hui', 'h', 0],
+  n_semaine: ['Chiffre : cette semaine', 'h', 0], n_coll: ['Chiffre : collections', 'h', 0], n_fait: ['Chiffre : faites aujourd’hui', 'h', 0],
   g_courbe: ['Courbe : tâches faites en 14 jours', 'h'], prog: ['Progression du jour', 'h'], g_semaine: ['Barres : charge de la semaine', 'f'],
   g_domaines: ['Anneau : répartition par domaine', 'h', 0], g_projets: ['Avancement des projets', 'h', 0],
   taches: ['À faire aujourd’hui', 'f'], agenda: ['Agenda du jour', 'f'], sansdate: ['Une tâche sans date', 'f'],

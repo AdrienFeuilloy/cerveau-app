@@ -6,6 +6,7 @@ Pour retrouver où modifier quoi. Tout le code est dans `app.js` (un seul fichie
 - `runa.js` : la voix et les calculs de Runa (phrases, « Et maintenant ? », presque finis, messages délicats), sans réseau ni dépendance, testés dans `tests/runa.test.mjs`.
 - `dossiers.js` : calculs purs des dossiers de l'écran Notes (clés « Parent / Enfant », ordre, renommage), testés dans `tests/dossiers.test.mjs`.
 - `cartes.js` : calculs purs des cartes thématiques (double-clic sur un mot dans `editNote` → lien `[[ ]]` vers une carte de `3-Ressources/Cartes`, mention datée ajoutée à l'enregistrement par `majCartes`), testés dans `tests/cartes.test.mjs`.
+- `collections.js` : calculs purs de l'écran Collections (fusion, filtres, séries incomplètes, stats, CSV), testés dans `tests/collections.test.mjs`. `collections-ui.js` : écrans, synchro de `JSON_COLLECTIONS.json` et des photos `collections-media/` (même dépôt privé, même connexion que les notes), recherche de couvertures en ligne (Google Books, Open Library, Wikipédia, iTunes : ajoutés à `connect-src`), sessions de jeu (chrono par objet, `sessions` sur la fiche). Ouvert par `data-act="collections"` ; tuile d'accueil `n_coll` (masquée par défaut). L'ancienne appli du hub lit le même fichier : la fusion se fait objet par objet.
 - `index.html` : coquille minimale. `style.css` : styles. `sw.js` : cache hors ligne. `manifest.webmanifest` : installation.
 - Les notes ne sont pas ici : ce sont des fichiers Markdown d'un dépôt privé (voir `README.md`).
 
