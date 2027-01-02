@@ -1135,3 +1135,6 @@ img.cut:not([src]){visibility:hidden}
 .cadrep{display:flex;gap:12px;align-items:center;background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}.cadrep img{width:72px;height:84px;object-fit:cover;border-radius:12px}.cadrep p{margin:0;font-size:16px}
 .cadmore{margin-top:12px;width:100%}
 .cadi{width:34px;height:34px;display:block;object-fit:contain}.cadn{display:flex;align-items:center;gap:8px}.cadn .cadi{width:28px;height:28px}
+/* Avatars : pose entière, jamais rognée (les images n'ont pas toutes les mêmes proportions) */
+.rune.av img,#rbulle img,.cadrep img,.avp,.nhaut .avp,.rsay .rn .avp,.avc .avp{object-fit:contain;object-position:center bottom}
+.runa:has(.cadarr) .say{padding-right:30px}
